@@ -112,13 +112,13 @@ const Swing = (() => {
   function grade(r, base, left) {
     if (r.putt || r.turn != null || !gyro(r.src)) return r;
     const b = base || { face: 0, low: 0 }, open = left ? -1 : 1, what = r.src === 'pad' ? 'controller' : 'phone';
-    r.turn = clamp(r.face - b.face, -90, 90);
+    const set = r.addr || 0; r.turn = clamp(r.face + set - b.face, -90, 90); const early = Math.abs(set) > 5 && set * r.turn > 0 && Math.abs(set) > Math.abs(r.turn) * .6, ns = Math.round(Math.abs(set));
     r.z = clamp(r.low - b.low - Math.max(0, r.release - .3) * 35 - Math.max(0, .75 - r.slow) * 40 + Math.max(0, 1.8 - r.ratio) * 8, -40, 40);
     r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4) / 32, 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4) / 16, 0, 1);
     r.score = Math.round(r.arc * (.35 + .4 * r.parts.face / 100 + .25 * r.parts.low / 100));
     const lf = (100 - r.parts.face) * .4, lz = (100 - r.parts.low) * .25, n = Math.round(Math.abs(r.turn));
     if (Math.max(lf, lz) > Math.max(6, 100 - r.arc)) r.tip = lf >= lz
-      ? r.turn * open > 0 ? ['Face left open', `The ${what} was twisted ${n}° open at the ball. Turn your forearms back to where they started.`] : ['Face turned shut', `The ${what} was twisted ${n}° closed at the ball. Keep your wrists quiet through it.`]
+      ? r.turn * open > 0 ? ['Face left open', early ? `You set up with the face ${ns}° open and it stayed open. Twist it square before you swing.` : `The ${what} was twisted ${n}° open at the ball. Turn your forearms back to square.`] : ['Face turned shut', early ? `You set up with the face ${ns}° shut and it stayed shut. Twist it square before you swing.` : `The ${what} was twisted ${n}° shut at the ball. Keep your wrists quiet through it.`]
       : r.z < 0 ? ['Hit the ground first', 'The club bottomed out before the ball. Keep turning and carry your speed through it.'] : ['Came up out of it', 'The club rose before the ball. Stay down and keep the same height.'];
     else if (/^Cantik|^Good swing/.test(r.tip[0]) && r.score < 86) r.tip = ['Nearly there', n > 4 ? `The face was ${n}° off square at the ball.` : 'The strike was a little off the middle.'];
     return r;
@@ -173,9 +173,26 @@ const Swing = (() => {
     }
   }
 
+  /* where the club face points, from gravity alone. The club end is the phone's top edge or the controller's trigger side. The face is the
+     left edge for a right-hander and the right edge for a left-hander. u: up, in the device's own axes. face: degrees open, negative is shut */
+  function facing(u, pad, left) {
+    const s = pad ? [0, 0, -1] : [0, 1, 0], tilt = Math.asin(clamp(-V.dot(u, s), -1, 1)) * DEG, L = V.cross(u, s), l = Math.hypot(...L); if (l < .2) return { tilt, face: null, ok: false };
+    const side = left ? -1 : 1, to = V.mul(L, side / l), c = [-side, 0, 0], face = Math.atan2(V.dot(V.cross(to, c), s), V.dot(to, c)) * DEG * side; return { tilt, face, ok: tilt > 15 && tilt < 78 && Math.abs(face) <= 45 };
+  }
+  /* follows which way is up while the device moves: the gyroscope for quick turns, gravity to keep it true */
+  class Level {
+    constructor() { this.u = null; this.t = null; this.l = 0; }
+    push(w, a, t, sign = 1) {
+      const l = Math.hypot(...a); if (!(l > 0)) return; const m = V.mul(a, sign / l); if (!this.u || t - this.t > .5 || t < this.t) { this.u = m; this.l = l; this.t = t; return; }
+      const dt = clamp(t - this.t, 0, .1), k = Math.min(1, dt * (Math.hypot(...w) < 2 && Math.abs(l / this.l - 1) < .15 ? 5 : .4)); this.t = t; this.l += (l - this.l) * Math.min(1, dt * .5);
+      this.u = V.norm(V.add(V.mul(V.add(this.u, V.mul(V.cross(this.u, w), dt)), 1 - k), V.mul(m, k)));
+    }
+  }
+
   /* ---- phone: integrate the gyroscope into a club direction ---- */
   const V = {
     dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
     cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
     mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
     norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -248,6 +265,7 @@ const Swing = (() => {
       const n = this.acc.length, m = [0, 0, 0, 0, 0, 0]; for (const r of this.acc) r.forEach((v, i) => m[i] += v / n);
       this.up = V.norm(V.mul(m.slice(3), this.gravity)); this.bias = m.slice(0, 3); this.q = [1, 0, 0, 0]; this.fresh();
       const y = this.up[1], m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.s0 = this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : Math.abs(y) > .3 ? [0, y > 0 ? -1 : 1, 0] : V.mul(this.up, -1);     // the lower end of the phone is the club end
+      const o = facing(this.up, this.anyAxis, this.left); this.addr = o.ok ? o.face * (this.left ? -1 : 1) : 0; if (o.ok && this.anyAxis) this.s0 = [0, 0, -1];      // how far right of the target the face starts
       this.set = true; this.d.address(this.lt);
     }
   }
@@ -309,6 +327,6 @@ const Swing = (() => {
     }
   }
 
-  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight };
+  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

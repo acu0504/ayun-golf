@@ -8,13 +8,14 @@ const Input = (() => {
   /* the hosting page may have to say yes before the browser asks */
   async function allow(what) { if (!perm || !perm.request) return; try { if (perm.state && await perm.state(what) === 'unavailable') throw Object.assign(new Error('unavailable'), { blocked: true }); await perm.request([what]); } catch (e) { if (e.blocked) throw e; } }
   function make(src) {
+    level = face = null;
     det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
     det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
-  const last = { t: 0 };
+  let level = null, face = null; const flat = (w, a, t, pad) => { level = level || new Swing.Level(); level.push(w, a, t, pad ? 1 : trk.gravity); if (level.u) face = Swing.facing(level.u, pad, left); };
   function onMotion(e) {
     const r = e.rotationRate, a = e.accelerationIncludingGravity; if (!r || r.alpha == null || !a || a.x == null) return; seen++;
-    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion' || !armed) return;
+    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; flat(w, [a.x, a.y, a.z], e.timeStamp / 1000, false); if (!armed) return;
     const s = trk.push(w, [a.x, a.y, a.z], e.timeStamp / 1000); h.hint(det.state === 'idle' ? trk.hint || 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
   }
   async function motion() {
@@ -32,7 +33,7 @@ const Input = (() => {
   async function pad() {
     await Pad.open({
       key: k => { if (omega < 1.4) h.key(k); }, motion: r => {
-        omega = Math.hypot(...r.w); if (mode !== 'pad' || !armed) return; const s = trk.push(r.w, r.a, r.t); h.hint(det.state === 'idle' ? 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
+        omega = Math.hypot(...r.w); if (mode !== 'pad') return; flat(r.w, r.a, r.t, true); if (!armed) return; const s = trk.push(r.w, r.a, r.t); h.hint(det.state === 'idle' ? 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
       }
     }); stopCam(); make('pad'); lock();
   }
@@ -92,6 +93,6 @@ const Input = (() => {
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
-    buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();

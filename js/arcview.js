@@ -1,7 +1,7 @@
 /* Draws the swing arc: the ideal ring, your trace, and what to aim for. Also turns a finger into a swing. */
 const ArcView = (() => {
   const cv = document.getElementById('arc'), g = cv.getContext('2d'); let W = 0, H = 0, D = 1;
-  const v = { mode: 'touch', left: false, live: null, trail: [], last: null, target: null, putt: false, cam: null, ready: false };
+  const v = { mode: 'touch', left: false, live: null, trail: [], last: null, target: null, putt: false, cam: null, ready: false, face: null };
   const good = d => { d = Math.abs(d); return d < 9 ? '#c8f07a' : d < 18 ? '#ffc53d' : '#ff5a5f'; };
   function size(w, h) { D = Math.min(2, devicePixelRatio || 1); W = w; H = h; cv.width = w * D; cv.height = h * D; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
   const geo = () => ({ cx: W / 2, cy: H * .485, R: Math.min(W * .4, H * .4) });
@@ -15,13 +15,17 @@ const ArcView = (() => {
     arc(G, -115, top, 0); g.strokeStyle = 'rgba(200,240,122,.17)'; g.lineWidth = G.R * tol / 40; g.stroke();
     arc(G, -115, top, 0); g.strokeStyle = 'rgba(255,253,246,.55)'; g.setLineDash([2, 8]); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
     if (v.target) { const a = at(v.target, -13, G), b = at(v.target, 13, G); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = '#fffdf6'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fffdf6'; g.font = '700 13px Archivo,sans-serif'; g.textAlign = 'center'; const c = at(v.target, v.putt ? -30 : 20, G); g.textAlign = v.putt ? 'center' : v.left ? 'right' : 'left'; g.fillText(v.putt ? 'Back to here' : 'Top', c[0], c[1] + 4); }
-    // the player, as a quiet figure in the middle
+    const live = v.trail.length > 1, still = !live || !v.live || Math.abs(v.live.th) < 6, face = v.face && (v.face.at || still) ? v.face : null, dial = face && face.a != null;
+    // in the middle: where the club face points, or a quiet figure when nothing can tell
+    if (dial) Grip.dial(g, G.cx, G.cy - G.R * .1, G.R * .5, face.a, v.left, face.at ? 'at the ball' : '');
+    else {
     g.strokeStyle = 'rgba(255,253,246,.32)'; g.lineWidth = G.R * .1; g.beginPath(); g.arc(G.cx, G.cy - G.R * .42, G.R * .08, 0, 7); g.moveTo(G.cx, G.cy - G.R * .18); g.lineTo(G.cx, G.cy + G.R * .18); g.moveTo(G.cx, G.cy + G.R * .18); g.lineTo(G.cx - G.R * .17, G.cy + G.R * .72); g.moveTo(G.cx, G.cy + G.R * .18); g.lineTo(G.cx + G.R * .17, G.cy + G.R * .72); g.stroke();
-    const live = v.trail.length > 1;
+    if (face) { g.fillStyle = 'rgba(255,253,246,.85)'; g.font = '600 13px Archivo,sans-serif'; g.textAlign = 'center'; g.fillText(face.pad ? 'Triggers at the ball, buttons up,' : 'Top edge at the ball, screen up,', G.cx, G.cy + G.R * .44); g.fillText('to see your club face', G.cx, G.cy + G.R * .44 + 17); }
+    }
     if (!live && v.last) { trace(G, v.last.trace.slice(0, v.last.split), 3, 'rgba(120,205,235,.95)'); trace(G, v.last.trace.slice(v.last.split - 1), 6); }
     if (live) trace(G, v.trail, 6);
     const b = at(0, 0, G); g.beginPath(); g.arc(b[0], b[1], 8, 0, 7); g.fillStyle = '#fff'; g.fill(); if (v.ready) { g.beginPath(); g.arc(b[0], b[1], 14, 0, 7); g.strokeStyle = '#c8f07a'; g.lineWidth = 3; g.stroke(); }
-    const p = v.live ? at(v.live.th, v.live.dev, G) : null;
+    const p = v.live && !dial ? at(v.live.th, v.live.dev, G) : null;
     if (p) { g.beginPath(); g.moveTo(G.cx, G.cy - G.R * .12); g.lineTo(...p); g.strokeStyle = '#fffdf6'; g.lineWidth = 3; g.stroke(); g.beginPath(); g.arc(p[0], p[1], 9, 0, 7); g.fillStyle = '#d8202c'; g.fill(); }
     if (!live && v.last) { g.font = '600 13px Archivo,sans-serif'; g.textAlign = v.left ? 'right' : 'left'; const x = v.left ? W - 4 : 4; g.fillStyle = '#8fd6f0'; g.fillText('Back', x, 14); g.fillStyle = '#c8f07a'; g.fillText('Down', x, 32); }
   }
