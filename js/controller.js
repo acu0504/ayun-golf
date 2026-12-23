@@ -37,7 +37,7 @@ const Pad = (() => {
     for (let i = 0; i < 25 && !got; i++) await new Promise(r => setTimeout(r, 100));
     if (!got) { close(); throw fail('The controller connected but sent no motion. Unplug it, plug it in again and retry. Some copies of PS4 controllers have no motion sensor.'); }
   }
-  function close() { if (dev) dev.removeEventListener('inputreport', report); dev = null; cb = null; }
+  function close() { if (dev && level) drive(0); clearTimeout(stopT); until = 0; if (dev) dev.removeEventListener('inputreport', report); dev = null; cb = null; }
   function crc32(bytes) { let c = ~0; for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; }
   function packet(left, right, wireless) {
     if (four) {                                   // flags 3: vibration and a green light together
@@ -47,7 +47,12 @@ const Pad = (() => {
     if (!wireless) { const u = new Uint8Array(47); u[0] = 3; u[2] = right; u[3] = left; return [2, u]; }
     const u = new Uint8Array(77); seq = seq + 1 & 15; u[0] = seq << 4; u[1] = 0x10; u[2] = 3; u[4] = right; u[5] = left; new DataView(u.buffer).setUint32(73, crc32([0xA2, 0x31, ...u.subarray(0, 73)]), true); return [0x31, u];
   }
-  function buzz(ms, strong = 120) { if (!dev) return; const d = dev, send = (l, r) => d.sendReport(...packet(l, r, bt)).catch(() => { }); send(strong, strong); setTimeout(() => send(0, 0), ms); }
-  return { open, close, buzz, parse, calibration, packet, crc32 };
+  /* vibration: rumble follows the swing from moment to moment, buzz is one hit that nothing interrupts */
+  let level = 0, sent = 0, until = 0, stopT = 0; const now = () => performance.now();
+  function drive(v) { level = v; sent = now(); if (dev) dev.sendReport(...packet(v, v, bt)).catch(() => { }); }
+  function halt(ms) { clearTimeout(stopT); stopT = setTimeout(() => { until = 0; drive(0); }, ms); }
+  function rumble(v) { if (!dev || now() < until) return; v = Math.max(0, Math.min(255, Math.round(v))); if (now() - sent > 28 && Math.abs(v - level) > 6) drive(v); halt(130); }
+  function buzz(ms, strong = 120) { if (!dev) return; until = now() + ms; drive(strong); halt(ms); }
+  return { open, close, buzz, rumble, parse, calibration, packet, crc32 };
 })();
 if (typeof module !== 'undefined') module.exports = Pad;

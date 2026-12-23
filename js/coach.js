@@ -1,34 +1,44 @@
-/* The coach: an original character. Calm, intense, few words, high standards. Every line is written for this game, and the voice is one of the device's own. */
+/* The coach: an original character. Calm, intense, few words, high standards. Every line is written for this game, and the voice is recorded from a voice model, not from a real person. */
 const Coach = (() => {
   const LINES = {
-    top: ['That is the one. Remember how it felt.', 'Pure. Now do it again.', 'No notes. Same swing.', 'That is what the work is for.', 'Cantik. Own it.', 'You did not guess. You swung.'],
-    good: ['Good. Not finished.', 'Solid. Tighten it up.', 'I will take that. You should want more.', 'Close. Close is not the goal.', 'Better. Stay hungry.'],
+    top: ['That\'s the one. Remember how it felt.', 'Pure. Now do it again.', 'No notes. Same swing.', 'That\'s what the work is for.', 'Cantik. Own it.', 'You didn\'t guess. You swung.'],
+    good: ['Good. Not finished.', 'Solid. Tighten it up.', 'I\'ll take that. You should want more.', 'Close. Close isn\'t the goal.', 'Better. Stay hungry.'],
     'Coming over the top': ['Over the top. Hips first, then arms.', 'You rushed it from the shoulders. Start from the ground.', 'Arms too early. Let them drop.'],
     'Dropping too far inside': ['Too far inside. Keep the chest turning.', 'You got stuck behind it. Keep turning.'],
-    'Arc got too wide': ['Too wide. Stay over the ball.', 'You reached for it. Turn, do not reach.'],
+    'Arc got too wide': ['Too wide. Stay over the ball.', 'You reached for it. Turn, don\'t reach.'],
     'Arc got too narrow': ['You pulled in. Lead arm long.', 'Too narrow. Give it width.'],
     'Club above the arc': ['Too steep. Swing round, not up.', 'The club got high. Back on the arc.'],
     'Club under the arc': ['Too flat. Lift the hands.', 'The club dropped under. Hold the arc.'],
-    'Smoother takeaway': ['Too quick going back. Three counts.', 'Slow is smooth. Take it back again.', 'You were in a hurry. The ball is not.'],
-    'Commit to the downswing': ['You quit on it. Commit.', 'Half a decision. Go through the ball.', 'Do not steer it. Hit it.'],
+    'Smoother takeaway': ['Too quick going back. Three counts.', 'Slow is smooth. Take it back again.', 'You were in a hurry. The ball isn\'t.'],
+    'Commit to the downswing': ['You quit on it. Commit.', 'Half a decision. Go through the ball.', 'Don\'t steer it. Hit it.'],
     'Save the speed for the ball': ['You spent it at the top. Save it for the ball.', 'Fast too early. Speed belongs at the bottom.'],
     'Hit it fat': ['Ground first. Ball first next time.', 'Heavy. Stay tall through it.'], 'Hit it thin': ['Thin. Stay down on it.', 'You came up. Stay in it.'], 'Topped it': ['Topped. Head still. Breathe.', 'That one hurts. Good. Fix it.'],
+    'Chunked it': ['Chunked. Ball first. Then the ground.', 'You dug a hole. Keep turning.'], 'Hit the ground first': ['Heavy. Carry your speed through it.', 'Low point is behind the ball. Move it forward.'], 'Came up out of it': ['You stood up. Stay in your height.', 'Eyes down. Stay with it.'],
+    'Face left open': ['Face open. That\'s your slice.', 'You held it open. Turn it back to square.'], 'Face turned shut': ['Shut face. That\'s your hook.', 'Too much hands. Quiet wrists.'], 'Nearly there': ['Close. Square it up.', 'Almost. Clean up the strike.'],
     'Off the toe': ['Off the toe. Find the middle.', 'You missed the middle. Slow down and find it.'], 'Off the heel': ['Off the heel. Give yourself room.', 'Heel. Balance, then swing.'],
-    water: ['Wet. That is one. Let it go.', 'You paid for that one. Next shot.', 'Water does not care. Pick a smarter line.'], out: ['Out of bounds. Reload. Same routine.', 'Gone. Own it, then hit a better one.'],
+    water: ['Wet. That\'s one. Let it go.', 'You paid for that one. Next shot.', 'Water doesn\'t care. Pick a smarter line.'], out: ['Out of bounds. Reload. Same routine.', 'Gone. Own it, then hit a better one.'],
     tree: ['Trees win that one. Take your medicine.', 'Get it back in play. No heroes.'], sand: ['Sand. Commit and splash it out.', 'Bunker. Speed through the sand.'], deep: ['Deep rough. Just get it out.', 'Bad lie. Smart shot.'],
     stiff: ['Now finish it.', 'You earned that look. Make it.'], lip: ['Lipped out. The stroke was there.', 'Too much pace. Die it in.'], short: ['Short never goes in.', 'Never got there. Be brave.'], long: ['Too strong. Feel the pace.', 'Raced past. Softer hands.'],
     tee: ['Pick a small target. Trust it.', 'One shot. Nothing else.', 'See it first. Then swing.', 'Quiet mind. Full turn.', 'Nobody remembers the last hole. Go.'],
-    under: ['That is how you close a hole.', 'Good. Stay on it.', 'Keep your foot down.'], par: ['Par. Steady. Now go get one.', 'Par is fine. Fine is not the plan.'], over: ['You gave one away. Take it back.', 'Dropped shot. Shake it off.', 'Not good enough. You know it. Next.'], bad: ['Rough hole. It is over. Next tee.', 'Champions have ugly holes too. Move on.'],
+    under: ['That\'s how you close a hole.', 'Good. Stay on it.', 'Keep your foot down.'], par: ['Par. Steady. Now go get one.', 'Par is fine. Fine isn\'t the plan.'], over: ['You gave one away. Take it back.', 'Dropped shot. Shake it off.', 'Not good enough. You know it. Next.'], bad: ['Rough hole. It\'s over. Next tee.', 'Champions have ugly holes too. Move on.'],
     end: ['Good work. Same time tomorrow.', 'Now go and practise the shot you hated most.']
   };
-  const used = {}; let voice = null, looked = 0;
+  const used = {};
   function line(k) { const l = LINES[k]; if (!l) return ''; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === used[k]) i = (i + 1) % l.length; used[k] = i; return l[i]; }
-  /* a low, steady English voice if the device has one */
-  function pick() {
-    const l = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!l.length) return null; const want = [/evan|nathan/i, /^aaron|^arthur|^daniel|^gordon/i, /guy|davis|andrew|ryan|christopher|roger/i, /male/i, /david|mark|alex|fred|george|james/i];
-    for (const w of want) { const v = l.filter(x => w.test(x.name) && !/female/i.test(x.name)).sort((a, b) => /enhanced|premium|natural/i.test(b.name) - /enhanced|premium|natural/i.test(a.name))[0]; if (v) return v; } return l.find(v => v.default) || l[0];
+  /* recorded lines, packed in one file: every phrase and number the coach can say. If it can't load, the words still show on screen. */
+  let ac = null, pack = null, turn = 0, playing = []; const clips = {};
+  function use(ctx) { ac = ctx; if (!pack) pack = load().catch(e => { console.warn('coach voice', e); setTimeout(() => { pack = null; }, 5000); return null; }); }
+  async function load() {
+    if (window.AYUN_VOICE) { const t = atob(AYUN_VOICE.bin), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return { ix: AYUN_VOICE.ix, b: b.buffer }; }
+    const [ix, b] = await Promise.all([fetch('voice/coach.json'), fetch('voice/coach.bin')].map(p => p.then(r => { if (!r.ok) throw new Error(r.status); return r; }))); return { ix: await ix.json(), b: await b.arrayBuffer() };
   }
-  function speak(t) { if (!window.speechSynthesis || !t) return; try { if (!voice || looked++ < 4) voice = pick() || voice; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); if (voice) { u.voice = voice; u.lang = voice.lang; } u.rate = .92; u.pitch = .78; speechSynthesis.speak(u); } catch (e) { } }
-  if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { voice = pick(); });
-  return { line, speak, LINES };
+  /* parts: a line, or several said one after another with a breath between */
+  async function speak(parts) {
+    if (!ac || !pack) return; const me = ++turn; hush(); const p = await pack; if (!p || me !== turn) return;
+    const list = (await Promise.all([].concat(parts).filter(Boolean).map(t => { const at = p.ix[t]; if (!at) return null; return clips[t] = clips[t] || new Promise((ok, no) => { const q = ac.decodeAudioData(p.b.slice(at[0], at[0] + at[1]), ok, no); q && q.catch && q.catch(no); }).catch(() => null); }))).filter(Boolean);
+    if (me !== turn) return; let t = ac.currentTime + .05; for (const b of list) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = .95; s.connect(g).connect(ac.destination); s.start(t); t += b.duration + .06; playing.push(s); } last = list.length;
+  }
+  function hush() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; }
+  let last = 0;
+  return { line, speak, use, hush, LINES, get last() { return last; } };
 })();

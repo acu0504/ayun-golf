@@ -47,7 +47,7 @@ const Swing = (() => {
         if (x.th <= 0) {
           const k = prev && prev.th > x.th ? prev.th / (prev.th - x.th) : 1;
           const mix = n => prev && prev[n] != null && x[n] != null ? prev[n] + (x[n] - prev[n]) * k : x[n];
-          this.hit = { t: mix('t'), th: 0, dev: mix('dev'), sp: Math.max(prev ? prev.sp : 0, x.sp), face: mix('face') };
+          this.hit = { t: mix('t'), th: 0, dev: mix('dev'), sp: Math.max(prev ? prev.sp : 0, x.sp), face: mix('face'), pl: mix('pl') };
           this.state = 'through';
           this.on.impact && this.on.impact(analyse(this));
         }
@@ -100,12 +100,49 @@ const Swing = (() => {
     if (!measured) { path = clamp(path, -10, 10); face = clamp(hand * (-hit.dev * .5 + (ratio < 2 && !putt ? 3 : 0)), -10, 10); }
     const r = {
       src, putt, score, parts, ratio, bt, dt, topTh: top.th, rms, over, worst: { th: worst.th, dev: worst.dev }, release,
-      speed: near, power: near / p.ref, path: clamp(path, -30, 30), face: clamp(face, -30, 30), measured,
+      rate: hit.pl == null ? null : Math.abs(hit.pl), clip: down.slice(-8).some(x => x.clip), speed: near, power: near / p.ref, path: clamp(path, -30, 30), face: clamp(face, -90, 90), low: clamp(hit.dev, -45, 45), slow: clamp(near / (pk.sp || 1), 0, 1), measured,
       trace: thin(back, 40).concat(thin(down, 40)).map(x => [Math.round(x.th * 10) / 10, Math.round(x.dev * 10) / 10]), split: Math.min(back.length, 40)
     };
     r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
     return r;
   }
+  /* Motion swings only: what twisting the handle and missing the low point do to the ball.
+     base = where this player's square, clean practice swings end up, so a natural habit is not read as a miss.
+     turn: degrees the face is twisted from square, + = to the right. z: how high (+) or low (-) the club came into the ball, in degrees of swing. */
+  function grade(r, base, left) {
+    if (r.putt || r.turn != null || !gyro(r.src)) return r;
+    const b = base || { face: 0, low: 0 }, open = left ? -1 : 1, what = r.src === 'pad' ? 'controller' : 'phone';
+    r.turn = clamp(r.face - b.face, -90, 90);
+    r.z = clamp(r.low - b.low - Math.max(0, r.release - .3) * 35 - Math.max(0, .75 - r.slow) * 40 + Math.max(0, 1.8 - r.ratio) * 8, -40, 40);
+    r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4) / 32, 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4) / 16, 0, 1);
+    r.score = Math.round(r.arc * (.35 + .4 * r.parts.face / 100 + .25 * r.parts.low / 100));
+    const lf = (100 - r.parts.face) * .4, lz = (100 - r.parts.low) * .25, n = Math.round(Math.abs(r.turn));
+    if (Math.max(lf, lz) > Math.max(6, 100 - r.arc)) r.tip = lf >= lz
+      ? r.turn * open > 0 ? ['Face left open', `The ${what} was twisted ${n}° open at the ball. Turn your forearms back to where they started.`] : ['Face turned shut', `The ${what} was twisted ${n}° closed at the ball. Keep your wrists quiet through it.`]
+      : r.z < 0 ? ['Hit the ground first', 'The club bottomed out before the ball. Keep turning and carry your speed through it.'] : ['Came up out of it', 'The club rose before the ball. Stay down and keep the same height.'];
+    else if (/^Cantik|^Good swing/.test(r.tip[0]) && r.score < 86) r.tip = ['Nearly there', n > 4 ? `The face was ${n}° off square at the ball.` : 'The strike was a little off the middle.'];
+    return r;
+  }
+  /* the shot a graded swing hits. L: show = how much of a miss reaches the ball, strike = how strict contact is (more is stricter) */
+  function flight(r, L, left) {
+    const s = left ? -1 : 1, f = Math.sign(r.turn) * 26 * Math.tanh(Math.max(0, Math.abs(r.turn) - 3) / 45), pa = 12 * Math.tanh(r.path / 22);
+    const start = (f * .8 + pa * .2) * L.show; let curve = clamp((f - pa) * 1.9 * L.show, -45, 45), v = 1 - .008 * Math.abs(f) * L.show, loft = clamp(1 + f * s * .02 * L.show, .55, 1.15), spin = 1, name = '';
+    const over = Math.abs(r.z) - 6 / L.strike, k = clamp(over / 7, 0, 1), m = clamp((80 - r.arc) / 55, 0, 1) * L.strike, e = Math.min(1, m), a = r.parts;
+    if (over > 0 && r.z < 0) { if (over < 7) { name = 'Hit it fat'; v *= .88 - .28 * k; loft *= 1.08; spin = .7; } else { name = 'Chunked it'; v *= .3; loft *= .9; spin = .4; } }
+    else if (over > 0) { if (over < 7) { name = 'Hit it thin'; v *= .95 - .13 * k; loft *= .75 - .4 * k; spin = .55; } else { name = 'Topped it'; v *= .4; loft = .16; spin = .25; } }
+    else if (m > .1 && Math.min(a.plane, a.match) <= Math.min(a.tempo, a.release)) { const heel = r.over > 0; name = heel ? 'Off the heel' : 'Off the toe'; v *= 1 - .3 * e; spin = .85; curve = clamp(curve + (heel ? 13 : -13) * e * s, -45, 45); }
+    else if (m > .1) v *= 1 - .3 * e;
+    return { start, curve, v, loft, spin, name, shape: shape(start, curve, left) };
+  }
+  function shape(st, cu, left) {
+    const c = Math.abs(cu), away = (cu > 0) !== !!left;
+    if (c < 3) return Math.abs(st) < 1.2 ? 'Straight' : (st > 0) !== !!left ? 'Push' : 'Pull';
+    return away ? c < 10 ? 'Fade' : c < 24 ? 'Slice' : 'Big slice' : c < 10 ? 'Draw' : c < 24 ? 'Hook' : 'Snap hook';
+  }
+  /* club head speed in metres a second, from how fast the handle turns round the swing. The head sits about a club length plus 10 cm from the point it turns about:
+     that takes off the part above the hands and adds the hands' own movement. With it, a driver and a 6 iron turned equally fast come out in the same ratio as TrackMan's averages (94 and 80 mph). */
+  const LENGTH = { D: 45, '3W': 43, '4H': 40, '5i': 38, '6i': 37.5, '7i': 37, '8i': 36.5, '9i': 36, PW: 35.75, SW: 35.25 };
+  const headSpeed = (rate, club, k = 1) => rate / 57.29578 * ((LENGTH[club] || 37) * .0254 + .1) * k;
   const thin = (a, n) => a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]);
 
   function tip(r) {
@@ -165,7 +202,7 @@ const Swing = (() => {
       if (!this.set) return;
       const g = V.sub(w, this.bias), l = Math.hypot(...g), k = l > 1e-6 ? Math.sin(l * dt / 2) / l : dt / 2;
       this.q = qmul(this.q, [Math.cos(l * dt / 2), g[0] * k, g[1] * k, g[2] * k]);
-      const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, th: 0, dev: 0 };
+      const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, th: 0, dev: 0, g: qrot(this.q, g), clip: w.some(v => Math.abs(v) * DEG > 1980) };      // most of these sensors stop reading near 2000 degrees a second
       if (!this.n) {                                    // not turning yet, or only just
         const turn = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG; this.buf.push(x);
         if (turn < (putt ? 1.5 : 4)) this.buf = this.buf.slice(-2);
@@ -197,6 +234,7 @@ const Swing = (() => {
     place(x, near) {
       const raw = -Math.atan2(V.dot(x.s, this.tg), V.dot(x.s, this.u)) * DEG; x.th = raw + 360 * Math.round((near - raw) / 360);
       x.dev = Math.asin(clamp(V.dot(x.s, this.n), -1, 1)) * DEG - this.c0;
+      x.pl = V.dot(x.g, this.n) * DEG; x.sp = Math.abs(x.pl);      // only turning round the swing counts as speed: rolling the wrists spins the handle, not the club head
       const f = qrot(x.q, this.tg); x.face = Math.atan2(V.dot(f, this.n), V.dot(f, this.tg)) * DEG * (this.left ? -1 : 1);
     }
     /* once there is enough of the backswing to see its true plane, measure the whole swing against that */
@@ -271,6 +309,6 @@ const Swing = (() => {
     }
   }
 
-  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro };
+  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

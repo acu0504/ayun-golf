@@ -20,6 +20,7 @@ The game has no accounts, cookies, ads or tracking. Settings and swing scores ar
 - Terrain: SRTM, via Mapzen terrain tiles.
 - [three.js](https://threejs.org), MIT licence.
 - [Archivo](https://fonts.google.com/specimen/Archivo) font, SIL Open Font License.
+- Coach voice: recorded with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model, Apache 2.0 licence. It is an original character, not a real person.
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe) pose tracking, Apache 2.0 licence.
 
 Pars, hole order and green slopes are estimated. This project is not affiliated with the golf clubs. The swing scores are a practice guide, not launch monitor data.

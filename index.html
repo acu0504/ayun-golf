@@ -14,9 +14,9 @@
 <div id="load"><b>Ayun Golf</b><span id="loadtxt">Loading the course</span><i><u id="loadbar"></u></i></div>
 
 <main id="home" class="view" hidden>
-  <div class="hero"><h1>Ayun Golf</h1><p>Swing for real on eight mapped Malaysian courses, and train a cleaner arc with every ball.</p>
+  <div class="hero"><h1>Ayun Golf</h1><p>Swing for real on mapped Malaysian courses, and train a cleaner arc with every ball.</p>
     <div class="row"><button id="bTrain" class="btn hot">Train my arc</button><button id="bPlay" class="btn">Play 9 holes</button><button id="bPair" class="btn line">Use a big screen</button></div></div>
-  <div class="pick"><h2 id="pickname"></h2><div id="courses" class="scroller" role="listbox" aria-label="Choose a course"></div>
+  <div class="pick"><svg id="pickmap" aria-hidden="true"></svg><div class="choose"><label for="courses">Course</label><select id="courses"></select><p id="pickname"></p><p id="pickstar" hidden></p></div>
   <p class="credit">Course shapes, water and buildings: © OpenStreetMap contributors, via <a href="https://overturemaps.org">Overture Maps</a>. Terrain: SRTM, via Mapzen terrain tiles. Pars, hole order and green slopes are estimated. Not affiliated with the clubs.</p></div>
 </main>
 

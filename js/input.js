@@ -49,6 +49,11 @@ const Input = (() => {
       const s = trk.push(...at(use), performance.now() / 1000); if (det.state === 'idle') { if (trk.hint) h.hint(trk.hint); trk.hint = ''; } else if (s) h.live(s);
     }; cancelAnimationFrame(raf); loop();
   }
+  /* felt all the way through a motion swing: light going back, hard coming down. k is 0 to 1 */
+  let pulse = 0; function rumble(k) {
+    if (mode === 'pad') return Pad.rumble(k * 255); if (mode !== 'motion' || !navigator.vibrate || performance.now() - pulse < 110) return;
+    pulse = performance.now(); if (k > .12) navigator.vibrate(Math.round(20 + 90 * k));      // Android phones only change length, not strength; iPhones allow neither
+  }
   function buzz(ms, strong) { Pad.buzz(ms, strong); if (mode !== 'stick') return; const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: strong / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
   async function bytes(url, note) { const r = await fetch(url); if (!r.ok) throw new Error('missing ' + url); const rd = r.body.getReader(), out = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; note(n); } const b = new Uint8Array(n); n = 0; for (const c of out) { b.set(c, n); n += c.length; } return b; }
   async function camera(note) {
@@ -83,6 +88,6 @@ const Input = (() => {
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
-    buzz, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    buzz, rumble, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();
