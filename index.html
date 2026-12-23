@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ayun Golf</title>
+<meta name="description" content="Swing for real on eight mapped Malaysian golf courses, and train a cleaner arc. Play with your phone, your body or a PS5 controller.">
+<meta property="og:title" content="Ayun Golf"><meta property="og:description" content="Swing for real on eight mapped Malaysian golf courses, and train a cleaner arc. Play with your phone, your body or a PS5 controller."><meta property="og:image" content="https://acu0504.github.io/ayun-golf/preview.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head><body>
+<canvas id="scene" aria-label="Golf course"></canvas>
+<div id="load"><b>Ayun Golf</b><span id="loadtxt">Loading the course</span><i><u id="loadbar"></u></i></div>
+
+<main id="home" class="view" hidden>
+  <div class="hero"><h1>Ayun Golf</h1><p>Swing for real on eight mapped Malaysian courses, and train a cleaner arc with every ball.</p>
+    <div class="row"><button id="bTrain" class="btn hot">Train my arc</button><button id="bPlay" class="btn">Play 9 holes</button><button id="bPair" class="btn line">Use a big screen</button></div></div>
+  <div class="pick"><h2 id="pickname"></h2><div id="courses" class="scroller" role="listbox" aria-label="Choose a course"></div>
+  <p class="credit">Course shapes, water and buildings: © OpenStreetMap contributors, via <a href="https://overturemaps.org">Overture Maps</a>. Terrain: SRTM, via Mapzen terrain tiles. Pars, hole order and green slopes are estimated. Not affiliated with the clubs.</p></div>
+</main>
+
+<div id="hud" hidden>
+  <div class="top"><button id="bQuit" class="ic" aria-label="Leave"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="who"><b id="hHole"></b><span id="hCourse"></span></div>
+    <div class="num"><b id="hDist"></b><span id="hLie"></span></div><div class="num wind"><svg id="windArrow" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"/></svg><span id="hWind"></span></div></div>
+  <canvas id="mini" width="220" height="330" aria-label="Map of this hole"></canvas>
+  <div id="toast" role="status"></div>
+  <section id="panel">
+    <div id="tools"><div class="seg"><button id="cPrev" aria-label="Shorter club">−</button><b id="cName"></b><button id="cNext" aria-label="Longer club">+</button></div>
+      <div class="seg"><button id="aL" aria-label="Aim left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="aName">Aim</b><button id="aR" aria-label="Aim right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+      <button id="bInput" class="ic" aria-label="Swing settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+    <div id="drills"><button data-d="full">Full swing</button><button data-d="half">Half swing</button><button data-d="tempo">Tempo beat</button></div>
+    <div id="arcwrap"><canvas id="arc"></canvas><p id="state" role="status"></p></div>
+    <div id="card" hidden></div>
+  </section>
+</div>
+
+<dialog id="dlg"></dialog>
+<video id="cam" playsinline muted hidden></video>
+<script src="vendor/three.min.js"></script>
+<script src="js/swing.js"></script><script src="js/physics.js"></script><script src="js/course3d.js"></script><script src="js/arcview.js"></script><script src="js/controller.js"></script><script src="js/input.js"></script><script src="js/main.js"></script>
+</body></html>

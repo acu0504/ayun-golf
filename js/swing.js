@@ -1,0 +1,252 @@
+/* Swing analysis. Pure logic, no DOM: every input (phone, camera, finger) feeds the same samples.
+   A sample is {t, th, dev, sp, face?}:
+     t    seconds
+     th   degrees round the arc from address. 0 = ball, positive = backswing, negative = through-swing
+     dev  how far off the ideal arc. + is outside/above it, - is inside/under it
+          (phone: degrees off the address plane; camera and finger: radius error scaled to match)
+     sp   angular speed, degrees per second */
+const Swing = (() => {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const PROFILE = {
+    motion: { full: 220, half: 110, ref: 1100, minBack: 32, free: 6, bad: 27 },
+    camera: { full: 150, half: 80, ref: 750, minBack: 30, free: 7, bad: 28 },
+    touch:  { full: 210, half: 100, ref: 1300, minBack: 30, free: 3, bad: 20 }
+  };
+
+  PROFILE.pad = PROFILE.motion;
+  const gyro = s => s === 'motion' || s === 'pad' || s === 'remote';
+
+  class Detector {
+    constructor(source, on) { this.src = source; this.p = PROFILE[source]; this.on = on; this.putt = false; this.left = false; this.reset(); }
+    reset() { this.state = 'idle'; this.s = []; }
+    address(t = 0) {                     // the player is holding still over the ball
+      const fresh = this.state !== 'address';
+      this.state = 'address'; this.s = []; this.start = t;
+      if (fresh) this.on.ready && this.on.ready();
+    }
+    cancel(why) { this.reset(); this.on.cancel && this.on.cancel(why); }
+    feed(x) {
+      if (this.state === 'idle') return;
+      const go = this.putt ? 3 : 10, drop = this.putt ? 1.5 : 7, min = this.putt ? 6 : this.p.minBack;
+      const prev = this.s[this.s.length - 1];
+      this.s.push(x);
+      if (this.state === 'address') {
+        if (x.th < (this.putt ? 1.2 : 3)) { this.s = this.s.slice(-3); this.start = x.t; }
+        if (x.th < -25) return this.cancel('direction');
+        if (x.th > go) { this.state = 'back'; this.max = x; this.on.back && this.on.back(); }
+      } else if (this.state === 'back') {
+        if (x.th > this.max.th) this.max = x;
+        if (x.t - this.start > 7) return this.cancel('slow');
+        if (x.th < this.max.th - drop) {
+          if (this.max.th < min) return this.cancel('short');
+          this.state = 'down'; this.top = this.max; this.on.top && this.on.top();
+        }
+      } else if (this.state === 'down') {
+        if (x.th > this.max.th + 2) { this.max = x; this.state = 'back'; return; }
+        if (x.t - this.top.t > (this.putt ? 2.5 : 1.8)) return this.cancel('slow');
+        if (x.th <= 0) {
+          const k = prev && prev.th > x.th ? prev.th / (prev.th - x.th) : 1;
+          const mix = n => prev && prev[n] != null && x[n] != null ? prev[n] + (x[n] - prev[n]) * k : x[n];
+          this.hit = { t: mix('t'), th: 0, dev: mix('dev'), sp: Math.max(prev ? prev.sp : 0, x.sp), face: mix('face') };
+          this.state = 'through';
+          this.on.impact && this.on.impact(analyse(this));
+        }
+      } else if (this.state === 'through') {
+        if (x.t - this.hit.t > .45 || x.th < -170) {
+          const s = this.s; this.state = 'idle'; this.s = [];
+          this.on.finish && this.on.finish(s);
+        }
+      }
+    }
+  }
+
+  const at = (arr, th) => {           // deviation at a given point of the arc
+    for (let i = 1; i < arr.length; i++) {
+      const a = arr[i - 1], b = arr[i];
+      if ((a.th - th) * (b.th - th) <= 0 && a.th !== b.th) return a.dev + (b.dev - a.dev) * (th - a.th) / (b.th - a.th);
+    }
+    return null;
+  };
+  const fall = (v, free, bad) => 100 * clamp(1 - (Math.abs(v) - free) / (bad - free), 0, 1);
+
+  function analyse(d) {
+    const { s, top, hit, p, putt, src } = d;
+    const back = s.filter(x => x.t >= d.start && x.t <= top.t), down = s.filter(x => x.t >= top.t && x.t <= hit.t).concat(hit);
+    const bt = Math.max(.05, top.t - d.start), dt = Math.max(.04, hit.t - top.t);
+    const ratio = bt / dt, want = putt ? 2 : 3;
+    // plane: how far the downswing strays from the ideal arc. The half nearest the ball counts double.
+    let sum = 0, w = 0, worst = { dev: 0, th: 0 };
+    for (const x of down) { const k = x.th < 100 ? 2 : 1; sum += k * x.dev * x.dev; w += k; if (Math.abs(x.dev) > Math.abs(worst.dev)) worst = x; }
+    const rms = Math.sqrt(sum / w);
+    // match: does the club come down on the path it went up?
+    let m = 0, n = 0;
+    for (let th = 20; th <= Math.min(140, top.th - 10); th += 10) { const a = at(back, th), b = at(down, th); if (a != null && b != null) { m += b - a; n++; } }
+    const over = n ? m / n : 0;
+    // speed should peak close to the ball, not at the top
+    let pk = down[0]; for (const x of down) if (x.sp > pk.sp) pk = x;
+    const release = top.th > 0 ? pk.th / top.th : 0;
+    const near = down.slice(-4).reduce((a, x) => Math.max(a, x.sp), 0);
+    const parts = {
+      plane: fall(rms, p.free, p.bad),
+      match: fall(over, p.free * .8, p.bad * .9),
+      tempo: 100 * clamp(1 - (Math.abs(Math.log(ratio / want)) - .1) / .85, 0, 1),
+      release: 100 * clamp(1 - (release - .3) / .5, 0, 1)
+    };
+    const score = Math.round(parts.plane * .42 + parts.match * .2 + parts.tempo * .26 + parts.release * .12);
+    // path: is the club still moving outward (+) or cutting inward (-) through the last 40 degrees?
+    const hand = d.left ? -1 : 1, d40 = at(down, Math.min(40, top.th * .5));
+    let path = d40 == null ? 0 : Math.atan((hit.dev - d40) / Math.min(40, top.th * .5)) * 57.3 * .6 * hand;
+    let face = hit.face; const measured = face != null;
+    if (!measured) { path = clamp(path, -10, 10); face = clamp(hand * (-hit.dev * .5 + (ratio < 2 && !putt ? 3 : 0)), -10, 10); }
+    const r = {
+      src, putt, score, parts, ratio, bt, dt, topTh: top.th, rms, over, worst: { th: worst.th, dev: worst.dev }, release,
+      speed: near, power: near / p.ref, path: clamp(path, -30, 30), face: clamp(face, -30, 30), measured,
+      trace: thin(back, 40).concat(thin(down, 40)).map(x => [Math.round(x.th * 10) / 10, Math.round(x.dev * 10) / 10]), split: Math.min(back.length, 40)
+    };
+    r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
+    return r;
+  }
+  const thin = (a, n) => a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]);
+
+  function tip(r) {
+    if (r.putt) {
+      if (r.ratio > 2.9) return ['Let the putter swing', 'The stroke down was quick compared with the stroke back. Aim for a count of two back, one through.'];
+      if (r.ratio < 1.3) return ['Slow the takeaway', 'You took the putter back faster than you brought it through.'];
+      return ['Good stroke', 'Back and through stayed in rhythm.'];
+    }
+    const lose = [
+      ['match', (100 - r.parts.match) * .2], ['plane', (100 - r.parts.plane) * .42],
+      ['tempo', (100 - r.parts.tempo) * .26], ['release', (100 - r.parts.release) * .12]
+    ].sort((a, b) => b[1] - a[1]);
+    if (lose[0][1] < 4) return ['Cantik! Keep that one', 'Arc, tempo and release were all close to ideal. Repeat it.'];
+    const cam = !gyro(r.src), where = r.worst.th > 150 ? 'near the top' : r.worst.th > 70 ? 'halfway down' : 'close to the ball';
+    switch (lose[0][0]) {
+      case 'match': return r.over > 0
+        ? ['Coming over the top', 'The downswing sat outside your backswing. Start down with your hips and let the arms drop before you turn.']
+        : ['Dropping too far inside', 'The downswing fell under your backswing. Keep your chest turning so your arms stay in front of you.'];
+      case 'plane': return r.worst.dev > 0
+        ? cam ? ['Arc got too wide', `Your hands moved out ${where}. Keep your chest over the ball and turn round it.`]
+              : ['Club above the arc', `The club rose off the arc ${where}. Feel the club brush a tilted wall behind you.`]
+        : cam ? ['Arc got too narrow', `Your hands pulled in ${where}. Keep your lead arm long.`]
+              : ['Club under the arc', `The club flattened out ${where}. Lift your hands a little higher as you turn.`];
+      case 'tempo': return r.ratio < 3
+        ? ['Smoother takeaway', `Your tempo was ${r.ratio.toFixed(1)} to 1. Take longer going back: count one, two, three, then swing down on one.`]
+        : ['Commit to the downswing', `Your tempo was ${r.ratio.toFixed(1)} to 1. Swing down more freely after the top.`];
+      default: return ['Save the speed for the ball', 'You were fastest near the top. Start down gently and speed up through the ball.'];
+    }
+  }
+
+  /* ---- phone: integrate the gyroscope into a club direction ---- */
+  const V = {
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  };
+  const qmul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+  const qrot = (q, v) => { const u = [q[1], q[2], q[3]], c = V.mul(V.cross(u, v), 2), d = V.cross(u, c); return [v[0] + q[0] * c[0] + d[0], v[1] + q[0] * c[1] + d[1], v[2] + q[0] * c[2] + d[2]]; };
+  const DEG = 180 / Math.PI;
+
+  /* The player never aims the phone. Any grip works: we remember how it sat at address, find the plane of the
+     swing from the way it turns, and measure everything against that plane. */
+  class MotionTracker {
+    constructor(det) { this.d = det; this.left = false; this.gravity = 1; this.clear(); }
+    clear() { this.q = [1, 0, 0, 0]; this.still = 0; this.bias = [0, 0, 0]; this.acc = []; this.set = false; this.lt = null; this.fresh(); this.hint = ''; }
+    fresh() { this.n = null; this.buf = []; this.th = 0; this.fits = 0; this.hist = []; this.again = 0; }
+    /* w: rotation rate about device x,y,z in rad/s; a: acceleration including gravity; t: seconds */
+    push(w, a, t) {
+      if (this.lt == null) { this.lt = t; return; }
+      const dt = clamp(t - this.lt, .001, .1); this.lt = t;
+      const st = this.d.state, putt = this.d.putt;
+      if ((st === 'idle' || st === 'address') && Math.hypot(...w) < (putt ? .22 : .5)) {
+        this.still += dt; this.acc.push([...w, ...a]); if (this.acc.length > 24) this.acc.shift();
+        if (this.still > .35) { this.zero(); this.still = .1; }
+      } else { this.still = 0; this.acc = []; }
+      if (!this.set) return;
+      const g = V.sub(w, this.bias), l = Math.hypot(...g), k = l > 1e-6 ? Math.sin(l * dt / 2) / l : dt / 2;
+      this.q = qmul(this.q, [Math.cos(l * dt / 2), g[0] * k, g[1] * k, g[2] * k]);
+      const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, th: 0, dev: 0 };
+      if (!this.n) {                                    // not turning yet, or only just
+        const turn = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG; this.buf.push(x);
+        if (turn < (putt ? 1.5 : 4)) this.buf = this.buf.slice(-2);
+        if (turn < (putt ? 5 : 16)) return x;
+        this.begin(this.buf); this.buf = []; return x;
+      }
+      if (!putt && this.again < 3 && this.fits === 0) {    // a waggle or hip bump came first: start again from the real turn
+        const turn = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG; this.hist.push(x);
+        if (turn > [30, 60, 100][this.again] && this.th < turn * .5) { this.again++; this.begin(this.hist); return x; }
+      }
+      this.measure(x);
+      if (this.d.state === 'idle') { this.set = false; this.still = 0; this.acc = []; this.fresh(); }
+      return x;
+    }
+    begin(list) {
+      const q = this.q, sg = (q[0] < 0 ? -1 : 1) * (this.left ? 1 : -1); this.th = 0; this.d.reset(); this.d.state = 'address'; this.d.start = list[0].t;
+      this.plane(V.mul(V.norm([q[1], q[2], q[3]]), sg)); this.hist = list.slice(); for (const y of list) this.measure(y);
+    }
+    measure(x) {
+      this.place(x, this.th); this.th = x.th; const was = this.d.state; this.d.feed(x); const now = this.d.state;
+      if (!this.d.putt && ((this.fits === 0 && now === 'back' && x.th > 75) || (this.fits < 2 && now === 'down' && was === 'back'))) this.refit(now === 'down' ? 2 : 1);
+    }
+    plane(n) {                                          // n points out and up from the player
+      this.n = n; const c = V.dot(this.s0, n); this.c0 = Math.asin(clamp(c, -1, 1)) * DEG;
+      let u = V.sub(this.s0, V.mul(n, c)); if (Math.hypot(...u) < .35) { this.s0 = this.low(n); for (const y of this.buf.concat(this.d.s)) if (y.q) y.s = qrot(y.q, this.s0); this.c0 = 0; u = this.s0; }
+      this.u = V.norm(u); this.tg = V.mul(V.cross(n, this.u), this.left ? -1 : 1);
+    }
+    low(n) { const d = V.mul(this.up, -1), v = V.sub(d, V.mul(n, V.dot(d, n))); return Math.hypot(...v) > .1 ? V.norm(v) : V.norm(V.cross(n, Math.abs(n[0]) < .8 ? [1, 0, 0] : [0, 1, 0])); }
+    place(x, near) {
+      const raw = -Math.atan2(V.dot(x.s, this.tg), V.dot(x.s, this.u)) * DEG; x.th = raw + 360 * Math.round((near - raw) / 360);
+      x.dev = Math.asin(clamp(V.dot(x.s, this.n), -1, 1)) * DEG - this.c0;
+      const f = qrot(x.q, this.tg); x.face = Math.atan2(V.dot(f, this.n), V.dot(f, this.tg)) * DEG * (this.left ? -1 : 1);
+    }
+    /* once there is enough of the backswing to see its true plane, measure the whole swing against that */
+    refit(k) {
+      this.fits = k; const p = this.d.s.filter(y => y.s); if (p.length < 6) return; const m = [0, 1, 2].map(i => p.reduce((a, y) => a + y.s[i], 0) / p.length), C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (const y of p) { const d = V.sub(y.s, m); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += d[i] * d[j]; }
+      const tr = C[0][0] + C[1][1] + C[2][2]; let n = this.n; for (let i = 0; i < 60; i++) n = V.norm([0, 1, 2].map(r => tr * n[r] - V.dot(C[r], n)));   // smallest spread = plane normal
+      if (V.dot(n, this.n) < .35) return; this.plane(n); let th = 0; for (const y of p) { this.place(y, th); th = y.th; } this.th = th; this.d.max = p.reduce((a, y) => y.th > a.th ? y : a, p[0]); if (k === 2) this.d.top = this.d.max;
+    }
+    zero() {
+      const n = this.acc.length, m = [0, 0, 0, 0, 0, 0]; for (const r of this.acc) r.forEach((v, i) => m[i] += v / n);
+      this.up = V.norm(V.mul(m.slice(3), this.gravity)); this.bias = m.slice(0, 3); this.q = [1, 0, 0, 0]; this.fresh();
+      const y = this.up[1], m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.s0 = this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : Math.abs(y) > .3 ? [0, y > 0 ? -1 : 1, 0] : V.mul(this.up, -1);     // the lower end of the phone is the club end
+      this.set = true; this.d.address(this.lt);
+    }
+  }
+
+  /* ---- camera: hands travelling round the chest, seen face-on ---- */
+  class BodyTracker {
+    constructor(det) { this.d = det; this.left = false; this.clear(); }
+    clear() { this.ref = null; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; }
+    /* p: 33 pose landmarks in image units already multiplied by the aspect ratio */
+    push(p, t) {
+      const P = i => p[i], mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      const sh = mid(P(11), P(12)), hip = mid(P(23), P(24)), wr = [P(15), P(16)].filter(q => (q.visibility ?? 1) > .3);
+      const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y);
+      if (!wr.length || torso < .05) { this.hint = 'Step back until your whole body is in view'; return; }
+      const h = wr.length === 2 ? mid(wr[0], wr[1]) : wr[0], st = this.d.state;
+      this.hands = h; this.hist.push({ h, t }); while (this.hist.length && t - this.hist[0].t > .5) this.hist.shift();
+      if (st === 'idle' || st === 'address') {
+        const move = Math.max(...this.hist.map(q => Math.hypot(q.h.x - h.x, q.h.y - h.y))) / torso;
+        const low = h.y > sh.y + torso * .62, together = wr.length < 2 || Math.hypot(wr[0].x - wr[1].x, wr[0].y - wr[1].y) < torso * .6;
+        this.hint = !low ? 'Lower your hands to the ball' : !together ? 'Bring your hands together' : '';
+        if (low && together && move < .09 && t - this.hist[0].t > .4) {
+          const c = { x: sh.x, y: sh.y + torso * .12 };
+          this.ref = { c, r: Math.hypot(h.x - c.x, h.y - c.y), a: Math.atan2(h.x - c.x, h.y - c.y), torso, nose: P(0) };
+          this.last = { th: 0, t }; this.sway = 0; this.d.address(t); return;
+        }
+      }
+      if (!this.ref) return;
+      const c = this.ref.c, side = this.left ? 1 : -1;            // a right-hander's backswing goes to image left
+      const raw = (Math.atan2(h.x - c.x, h.y - c.y) - this.ref.a) * DEG * side;
+      const th = raw + 360 * Math.round((this.last.th - raw) / 360), dt = Math.max(.008, t - this.last.t);
+      const sp = Math.abs(th - this.last.th) / dt; this.last = { th, t };
+      this.sway = Math.max(this.sway, Math.hypot(P(0).x - this.ref.nose.x, 0) / torso);
+      const s = { t, th, dev: clamp((Math.hypot(h.x - c.x, h.y - c.y) / this.ref.r - 1) * 60, -60, 60), sp };
+      this.d.feed(s);
+      return s;
+    }
+  }
+  return { PROFILE, Detector, MotionTracker, BodyTracker, analyse, clamp, gyro };
+})();
+if (typeof module !== 'undefined') module.exports = Swing;
