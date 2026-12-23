@@ -13,7 +13,7 @@ h1,h2,p{margin:0}
 .view{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto}
 .hero{padding:clamp(20px,5vh,54px) clamp(18px,5vw,64px) 60px;color:#fff;background:linear-gradient(#0a3a55b8,#0a3a5566 62%,#0a3a5500)}
 .hero h1{font-size:clamp(52px,12vw,104px);line-height:.92;font-weight:880;font-stretch:84%;letter-spacing:-.02em}
-.hero p{max-width:31em;margin:12px 0 18px;font-size:18px;line-height:1.4;font-weight:550}
+.hero h1 span{font-weight:400;color:#f3e2a2}.hero .ed{display:block;margin:10px 0 0;font-size:clamp(17px,2vw,22px);font-weight:700;color:#f3e2a2}.hero p{max-width:31em;margin:8px 0 18px;font-size:18px;line-height:1.4;font-weight:550}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .btn{min-height:50px;padding:0 22px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:750;font-size:17px}
 .btn.hot{background:var(--red);color:#fff}.btn.line{background:#0d3b2ed9;color:#fff}.btn.wide{width:100%}
