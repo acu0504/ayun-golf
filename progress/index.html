@@ -4,21 +4,22 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TrueArc: work in progress</title><link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../fonts/archivo.css">
 <style>
-*{box-sizing:border-box}html{background:#071f18;color:#fffdf6}body{margin:0;font:17px/1.45 Archivo,system-ui,sans-serif;min-height:100vh;display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.1fr)}
-#stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#8a6a12 0,#2c4a1c 34%,#0b3126 62%,#071f18 100%)}
+*{box-sizing:border-box}html{background:#1a0a24;color:#fffdf6}body{margin:0;font:17px/1.45 Archivo,system-ui,sans-serif;min-height:100vh;display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.1fr)}
+#stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#d8552a 0,#8d1f3a 30%,#4a1450 60%,#1a0a24 100%)}
 #stage svg{width:min(78vmin,100%);height:auto;overflow:visible}
 #rays{transform-origin:200px 200px;animation:spin 40s linear infinite}#ball{transform-origin:200px 200px;animation:shake .16s linear infinite}#lines path{stroke:#ffe48a;stroke-width:3;stroke-linecap:round;stroke-dasharray:26 260;animation:rush .7s linear infinite}
 #lines path:nth-child(3n){animation-duration:.95s;animation-delay:-.3s}#lines path:nth-child(3n+1){animation-duration:.55s;animation-delay:-.2s}
+#stars path{fill:#fff6cf;transform-box:fill-box;transform-origin:center;animation:glint 2.6s ease-in-out infinite}#stars path:nth-child(2n){animation-delay:-.9s}#stars path:nth-child(3n){animation-delay:-1.7s}#halo{transform-origin:200px 200px;animation:charge 2.8s ease-in-out infinite}@keyframes glint{0%,100%{transform:scale(.2);opacity:.2}50%{transform:scale(1);opacity:1}}@keyframes charge{0%,100%{transform:scale(.92)}50%{transform:scale(1.1)}}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes shake{25%{transform:translate(1.4px,-1px)}50%{transform:translate(-1px,1.3px)}75%{transform:translate(-1.3px,-1.2px)}}@keyframes rush{from{stroke-dashoffset:-240}to{stroke-dashoffset:40}}
 #ring{transition:stroke-dashoffset 1.2s}
 main{padding:clamp(22px,6vh,64px) clamp(18px,5vw,64px);max-width:760px}h1{margin:0;font-size:clamp(34px,5vw,56px);line-height:1;font-weight:870;font-stretch:86%}
-#sum{margin:14px 0 2px;font-size:22px;font-weight:750;color:#ffd766}#when{margin:0 0 24px;color:#b7cdc0}
-ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:26px 1fr;gap:12px;padding:13px 0;border-top:1px solid #1d4a3b;color:#b7cdc0}li b{display:block;font-weight:650}li small{font-size:14px}
-li i{width:20px;height:20px;margin-top:3px;border-radius:50%;border:2.5px solid #4f7566}li.done i{background:#c8f07a;border-color:#c8f07a}li.now i{border-color:#ffd766;border-right-color:transparent;animation:spin 1s linear infinite}li.now{color:#fffdf6}li.done b{color:#fffdf6}
-a{color:#c8f07a}@media(max-width:760px){body{display:block}#stage{position:relative;height:44vh}#stage svg{width:42vh}}
+#sum{margin:14px 0 2px;font-size:22px;font-weight:750;color:#ffd766}#when{margin:0 0 24px;color:#cdb6d3}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:26px 1fr;gap:12px;padding:13px 0;border-top:1px solid #46224f;color:#cdb6d3}li b{display:block;font-weight:650}li small{font-size:14px}
+li i{width:20px;height:20px;margin-top:3px;border-radius:50%;border:2.5px solid #7d5488}li.done i{background:#ffd766;border-color:#ffd766}li.now i{border-color:#ffd766;border-right-color:transparent;animation:spin 1s linear infinite}li.now{color:#fffdf6}li.done b{color:#fffdf6}
+a{color:#ffd766}@media(max-width:760px){body{display:block}#stage{position:relative;height:44vh}#stage svg{width:42vh}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div id="stage" aria-hidden="true"><svg viewBox="0 0 400 400"><defs><radialGradient id="g" cx=".38" cy=".32"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3efdc"/><stop offset="1" stop-color="#c79a2c"/></radialGradient><radialGradient id="h"><stop offset=".35" stop-color="#ffe690" stop-opacity=".95"/><stop offset="1" stop-color="#ffc62e" stop-opacity="0"/></radialGradient></defs>
-<g id="rays"></g><g id="lines" fill="none"></g><circle cx="200" cy="200" r="150" fill="url(#h)"/><circle cx="200" cy="200" r="112" fill="none" stroke="#fffdf62e" stroke-width="9"/><circle id="ring" cx="200" cy="200" r="112" fill="none" stroke="#fff3b8" stroke-width="9" stroke-linecap="round" transform="rotate(-90 200 200)"/><g id="ball"><circle cx="200" cy="200" r="78" fill="url(#g)"/><g id="dim" fill="#b9a873" opacity=".45"></g></g></svg></div>
+<g id="rays"></g><g id="lines" fill="none"></g><circle id="halo" cx="200" cy="200" r="150" fill="url(#h)"/><g id="stars"></g><circle cx="200" cy="200" r="112" fill="none" stroke="#fffdf62e" stroke-width="9"/><circle id="ring" cx="200" cy="200" r="112" fill="none" stroke="#fff3b8" stroke-width="9" stroke-linecap="round" transform="rotate(-90 200 200)"/><g id="ball"><circle cx="200" cy="200" r="78" fill="url(#g)"/><g id="dim" fill="#b9a873" opacity=".45"></g></g></svg></div>
 <main><h1>Building TrueArc</h1><p id="sum" role="status">Loading</p><p id="when"></p><ul id="list"></ul><p><a href="../">Play the live game</a></p></main>
 <script src="progress.js"></script></body></html>
