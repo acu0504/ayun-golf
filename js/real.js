@@ -1,0 +1,29 @@
+/* Photographs for the course: sky, grass, sand, leaves and bark, in three sizes to suit the device. If they can't be loaded, everything is drawn in code instead. */
+const Real = (() => {
+  const T = THREE, KEY = 'truearc.look', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })(), pick = { level: 'auto', time: 'day', ...saved };
+  const LEVELS = { light: { name: 'Light', sky: 2048, ground: 512, leaf: 1024, people: 512 }, standard: { name: 'Standard', sky: 4096, ground: 1024, leaf: 2048, people: 1024 }, ultra: { name: '4K', sky: 8192, ground: 1024, leaf: 2048, people: 1024 } };
+  /* where the sun stands in each picture (share of the way round), how high it shines on the course, and the colours that go with it */
+  const TIMES = {
+    day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: 1.32 },
+    eve: { name: 'Evening', at: .6375, high: 17, sun: '#ffb469', power: 3.3, above: '#c6bda9', below: '#6e5a3c', fill: 1.95, haze: [.72, .58, .45], gain: 1.1, warm: [1.7, 1.2, .72], exposure: 1.62 }
+  };
+  /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
+  function best() { if (window.AYUN_REAL) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
+  function guess() {
+    const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent), mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
+    let chip = ''; try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); chip = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''; const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) { }
+    return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
+  }
+  const auto = best(), level = LEVELS[pick.level] && !window.AYUN_REAL ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
+  const VER = (document.querySelector('meta[name=version]') || {}).content, src = n => window.AYUN_REAL ? AYUN_REAL[n] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
+  async function bytes(n) { const u = src(n); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('no file ' + n); return r.arrayBuffer(); }
+  async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
+  async function texture(n, o = {}) { const t = new T.Texture(await picture(n)); Object.assign(t, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: level === 'light' ? 4 : 8 }, o); t.onUpdate = () => { t.source.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; }      // once the graphics chip has it, the copy in memory can go
+  async function load(tick = () => { }) {
+    let max = 4096; try { max = document.createElement('canvas').getContext('webgl2').getParameter(3379); } catch (e) { } const s = Math.min(size.sky, max), time = pick.time;
+    const jobs = [['sky', `${time}_${s}`, { generateMipmaps: false, minFilter: T.LinearFilter, wrapT: T.ClampToEdgeWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 1 }]]; if (!tex.leaf) jobs.push(...['mown', 'rough', 'sand', 'wild'].map(n => [n, `${n}_${size.ground}`]), ['leaf', `leaf_${size.leaf}`, { colorSpace: T.SRGBColorSpace, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping }]);
+    let n = 0; const got = await Promise.all(jobs.map(async ([k, f, o]) => { const t = await texture(f, o); tick(++n / jobs.length); return [k, t]; })); for (const [k, t] of got) { if (tex[k]) tex[k].dispose(); tex[k] = t; } on = true; held = time;
+  }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
+  return { load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, lite: level === 'light', ultra: level === 'ultra' };
+})();

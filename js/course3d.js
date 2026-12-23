@@ -30,22 +30,22 @@ const Course3D = (() => {
   function paint(ctx, feats, x0, y0, s, fine) {
     const path = p => { ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo((p[i] - x0) * s, (p[i + 1] - y0) * s); ctx.closePath(); };
     const by = k => feats.filter(f => f.k === k);
-    if (fine) { ctx.lineJoin = 'round'; for (const f of by('f').concat(by('g'), by('t'))) { path(f.p); ctx.strokeStyle = '#4b7332'; ctx.lineWidth = 6 * s; ctx.stroke(); } }
+    if (fine) { ctx.lineJoin = 'round'; for (const f of by('f').concat(by('g'), by('t'))) { path(f.p); ctx.strokeStyle = '#56673a'; ctx.lineWidth = 6 * s; ctx.stroke(); } }
     for (const f of by('f')) {
-      path(f.p); ctx.fillStyle = '#557f38'; ctx.fill();
+      path(f.p); ctx.fillStyle = '#62733f'; ctx.fill();
       if (fine) {                              // mowing stripes along the fairway's long side
-        const b = box(f.p); ctx.save(); path(f.p); ctx.clip(); ctx.fillStyle = 'rgba(122,160,82,.5)'; const n = f.p.length / 2; let mx = 0, my = 0, xx = 0, yy = 0, xy = 0;
+        const b = box(f.p); ctx.save(); path(f.p); ctx.clip(); ctx.fillStyle = 'rgba(128,142,86,.40)'; const n = f.p.length / 2; let mx = 0, my = 0, xx = 0, yy = 0, xy = 0;
         for (let i = 0; i < f.p.length; i += 2) { mx += f.p[i] / n; my += f.p[i + 1] / n; } for (let i = 0; i < f.p.length; i += 2) { const a = f.p[i] - mx, c = f.p[i + 1] - my; xx += a * a; yy += c * c; xy += a * c; }
         ctx.translate((mx - x0) * s, (my - y0) * s); ctx.rotate(Math.atan2(2 * xy, xx - yy) / 2); const L = Math.hypot(b[2] - b[0], b[3] - b[1]) * s;
         for (let y = -L; y < L; y += 14 * s) ctx.fillRect(-L, y, 2 * L, 7 * s); ctx.restore();
       }
     }
-    for (const f of by('t')) { path(f.p); ctx.fillStyle = '#648f40'; ctx.fill(); }
+    for (const f of by('t')) { path(f.p); ctx.fillStyle = '#6c7f47'; ctx.fill(); }
     for (const f of by('g')) {
-      path(f.p); ctx.fillStyle = '#6c9e49'; ctx.fill();
-      if (fine) { const b = box(f.p); ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(140,186,100,.45)'; for (let x = b[0]; x < b[2]; x += 3) ctx.fillRect((x - x0) * s, (b[1] - y0) * s, 1.5 * s, (b[3] - b[1]) * s); ctx.restore(); }
+      path(f.p); ctx.fillStyle = '#728a50'; ctx.fill();
+      if (fine) { const b = box(f.p); ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(140,160,102,.34)'; for (let x = b[0]; x < b[2]; x += 3) ctx.fillRect((x - x0) * s, (b[1] - y0) * s, 1.5 * s, (b[3] - b[1]) * s); ctx.restore(); }
     }
-    for (const f of by('b')) { path(f.p); if (fine) { ctx.strokeStyle = '#4b6d2c'; ctx.lineWidth = 1.5 * s; ctx.stroke(); } ctx.fillStyle = '#dccb9f'; ctx.fill();
+    for (const f of by('b')) { path(f.p); if (fine) { ctx.strokeStyle = '#4a6229'; ctx.lineWidth = 1.5 * s; ctx.stroke(); } ctx.fillStyle = '#dacb9c'; ctx.fill();
       if (fine) { const kx = -Y.SUN.x / Math.hypot(Y.SUN.x, Y.SUN.z), kz = -Y.SUN.z / Math.hypot(Y.SUN.x, Y.SUN.z); ctx.save(); path(f.p); ctx.clip(); for (const [col, off, blur] of [['rgba(255,247,222,.8)', -.7, .8], ['rgba(96,78,42,.5)', .75, .7]]) { ctx.shadowColor = col; ctx.shadowBlur = blur * s; ctx.shadowOffsetX = kx * off * s; ctx.shadowOffsetY = kz * off * s; path(f.p); ctx.strokeStyle = col; ctx.lineWidth = .25 * s; ctx.stroke(); } ctx.restore(); } }
     for (const f of by('w')) { path(f.p); if (fine) { ctx.strokeStyle = '#54602f'; ctx.lineWidth = 1.6 * s; ctx.stroke(); } ctx.fillStyle = '#2f7486'; ctx.fill(); }
   }
@@ -125,7 +125,7 @@ const Course3D = (() => {
     }
     // paint
     const px = Math.min(quality ? 6 : 3, (quality ? 4096 : 2048) / Math.max(x1 - x0, z1 - z0)), c = canvas((x1 - x0) * px | 0, (z1 - z0) * px | 0), g = c.getContext('2d');
-    g.fillStyle = '#3d5f2c'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#4d5830'; g.fillRect(0, 0, c.width, c.height);
     for (let i = 0; i < 2600; i++) { g.fillStyle = R() < .5 ? 'rgba(38,66,24,.2)' : 'rgba(128,138,66,.16)'; g.beginPath(); g.arc(R() * c.width, R() * c.height, (1 + R() * 7) * px, 0, 7); g.fill(); }
     paint(g, feats, x0, z0, px, true);
     const mini = canvas(c.width >> 1, c.height >> 1); { const q = mini.getContext('2d'), o = canvas(mini.width, mini.height), e = o.getContext('2d'), k = px / 2; e.fillStyle = 'rgba(12,22,12,.55)'; e.fillRect(0, 0, o.width, o.height); e.globalCompositeOperation = 'destination-out'; e.lineWidth = OB * 2 * k; e.lineCap = e.lineJoin = 'round'; e.beginPath(); for (const [x, z] of h.path) e.lineTo((x - x0) * k, (z - z0) * k); e.stroke(); q.drawImage(c, 0, 0, mini.width, mini.height); q.drawImage(o, 0, 0); }
@@ -141,7 +141,7 @@ const Course3D = (() => {
     const land = gridMesh(w, d, x0, z0, STEP, height, null, Y.ground(new T.MeshLambertMaterial({ map: tex }), false, shade), 14); land.receiveShadow = true; group.add(land);
     // the rest of the course around it
     const M = raw.grid, mw = (M.w - 1) * M.s, md = (M.h - 1) * M.s, mp = Math.min(1, 1600 / Math.max(mw, md)), mc = canvas(mw * mp | 0, md * mp | 0), mg = mc.getContext('2d');
-    mg.fillStyle = '#3d5f2c'; mg.fillRect(0, 0, mc.width, mc.height); paint(mg, raw.feats, M.x, M.y, mp, false);
+    mg.fillStyle = '#4d5830'; mg.fillRect(0, 0, mc.width, mc.height); paint(mg, raw.feats, M.x, M.y, mp, false);
     const mt = new T.CanvasTexture(mc); mt.colorSpace = T.SRGBColorSpace; mt.anisotropy = 4;
     const cut = (x, z, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m, F = raw.far;
     const mid = gridMesh(M.w, M.h, M.x, M.y, M.s, (x, z) => { const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return (cut(x, z, 18) ? -9 : -.25) + bil(M, x, z) * k + bil(F, x, z) * (1 - k); }, null, Y.ground(new T.MeshLambertMaterial({ map: mt })), 20); mid.receiveShadow = true; group.add(mid);
@@ -153,7 +153,7 @@ const Course3D = (() => {
       for (let i = 0; i < n; i += 2) { const ax = f.p[(i + n - 2) % n], ay = f.p[(i + n - 1) % n], bx = f.p[(i + 2) % n], by = f.p[(i + 3) % n], l = Math.hypot(bx - ax, by - ay) || 1; s.lineTo(f.p[i] + (by - ay) / l * 1.6 * sg, f.p[i + 1] - (bx - ax) / l * 1.6 * sg); } const q = new T.ShapeGeometry(s), p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), f.y, p.getY(i)); const ix = q.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } q.computeVertexNormals(); group.add(new T.Mesh(q, wm)); }
     // tree instances
     TREES = TREES || Y.trees(0); FAR = FAR || Y.trees(1); TUFT = TUFT || Y.tuft(); const tm = Y.leafMat('.006'), ob = new T.Object3D(), co = new T.Color();
-    const plant = (geos, l0, near) => geos.forEach((geo, k) => { const l = l0.filter(t => t.kind === k); if (!l.length) return; const m = new T.InstancedMesh(geo, tm, l.length); l.forEach((t, i) => { ob.position.set(t.x, t.y - .15, t.z); ob.rotation.set((t.r % .3 - .15) * .25, t.r, (t.r % .7 - .35) * .12); ob.scale.set(t.s, t.s * (.9 + (t.r % 1) * .3), t.s); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix); const q = t.r * 7.3 % 1; m.setColorAt(i, co.setRGB(.8 + q * .45, .84 + (t.r * 3.1 % 1) * .26, .72 + q * .3)); }); m.frustumCulled = false; m.receiveShadow = !!near; casters.push(m); group.add(m); });
+    const plant = (geos, l0, near) => geos.forEach((geo, k) => { const l = l0.filter(t => t.kind === k); if (!l.length) return; const m = new T.InstancedMesh(geo, tm, l.length); l.forEach((t, i) => { ob.position.set(t.x, t.y - .15, t.z); ob.rotation.set((t.r % .3 - .15) * .25, t.r, (t.r % .7 - .35) * .12); ob.scale.set(t.s, t.s * (.9 + (t.r % 1) * .3), t.s); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix); const q = t.r * 7.3 % 1; m.setColorAt(i, Real.on ? co.setRGB(.74 + q * .34, .8 + (t.r * 3.1 % 1) * .26, .7 + q * .24) : co.setRGB(.8 + q * .45, .84 + (t.r * 3.1 % 1) * .26, .72 + q * .3)); }); m.frustumCulled = false; m.receiveShadow = !!near; casters.push(m); group.add(m); });
     plant(TREES, trees.filter(t => !t.far), true); plant(FAR, trees.filter(t => t.far), true);
     // the woods beyond this hole, with fewer leaves each
     const outer = [], cap = quality ? 1500 : 650, onCourse = raw.solid || (raw.solid = raw.feats.map(f => ({ p: f.p, b: f.b || (f.b = box(f.p)) }))), cx_ = (x0 + x1) / 2, cz_ = (z0 + z1) / 2, reach = Math.max(x1 - x0, z1 - z0) / 2 + 420;
