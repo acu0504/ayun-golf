@@ -23,7 +23,7 @@ const Course3D = (() => {
     if (raw.ready) return raw;
     raw.grid.z = raw.grid.z.map(v => Math.max(0, v / 10)); raw.far.z = raw.far.z.map(v => Math.max(-1, v));
     const m = a => a.map(v => v / 10);
-    raw.feats = raw.feats.map(([k, p]) => ({ k, p: m(p) })); raw.wood = raw.wood.map(m); raw.bld = raw.bld.map(b => ({ h: b[0], p: m(b.slice(1)) }));
+    raw.feats = raw.feats.map(([k, p]) => ({ k, p: m(p) })); raw.wood = raw.wood.map(m); if (raw.trees) raw.trees = m(raw.trees); raw.bld = raw.bld.map(b => ({ h: b[0], p: m(b.slice(1)) }));
     raw.holes.forEach(h => h.green = m(h.green)); raw.ready = true; return raw;
   }
 
@@ -84,7 +84,7 @@ const Course3D = (() => {
     }
     for (const f of feats) if (f.k === 'w') {
       let lo = 1e9, hi = -1e9; for (let i = 0; i < f.p.length; i += 2) { const y = base(f.p[i], f.p[i + 1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-      const flat = hi - lo < 16; f.y = lo - .35; if (hi - lo >= 5) { const l = []; for (let i = 0; i < f.p.length; i += 2) l.push(base(f.p[i], f.p[i + 1])); l.sort((a, b) => a - b); f.y = l[l.length * .3 | 0] - .2; } if (flat) pools.push(f);
+      const flat = hi - lo < 16; f.y = lo - .35; if (hi - lo >= 5) { const l = []; for (let i = 0; i < f.p.length; i += 2) l.push(base(f.p[i], f.p[i + 1])); l.sort((a, b) => a - b); f.y = l[l.length * .3 | 0] - .2; } if (raw.trees && flat) for (const q of feats) if (q.k === 'g' && f.b[0] < q.b[2] + 22 && f.b[2] > q.b[0] - 22 && f.b[1] < q.b[3] + 22 && f.b[3] > q.b[1] - 22) { let m = 1e9; const c = [(q.b[0] + q.b[2]) / 2, (q.b[1] + q.b[3]) / 2]; for (let i = 0; i < f.p.length; i += 2) m = Math.min(m, Math.hypot(f.p[i] - c[0], f.p[i + 1] - c[1])); if (m < 34) f.y = Math.max(f.y, height(...c) - 1.5); } if (flat) pools.push(f);
       if (!flat) { scan(f.p, x0 - STEP / 2, z0 - STEP / 2, STEP, w, d, (i, j) => { G.z[j * w + i] -= .4; }); continue; }
       // a gentle bank down to the water, shelving off underneath it. The height follows the distance to the shore, so the edge is smooth
       const wet = new Set(); scan(f.p, x0 - STEP / 2, z0 - STEP / 2, STEP, w, d, (i, j) => wet.add(j * w + i)); const rim = new Set(), shore = []; for (let i = 0; i <= f.p.length; i += 2) shore.push([f.p[i % f.p.length], f.p[(i + 1) % f.p.length]]);
@@ -105,9 +105,18 @@ const Course3D = (() => {
     const surface = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : surf[j * sw + i]; };
 
     // trees: only where the map shows no play area; mapped woodland is thick, elsewhere they line the hole
-    const trees = [], want = quality ? 1300 : 720, wood = raw.wood.map(p => ({ p, b: box(p) }));
+    const cutIn = (x, z) => x > x0 + 5 && x < x1 - 5 && z > z0 + 5 && z < z1 - 5, trees = [], want = quality ? 1300 : 720, wood = raw.wood.map(p => ({ p, b: box(p) }));
     const free = (x, z, m) => !surface(x, z) && !surface(x + m, z) && !surface(x - m, z) && !surface(x, z + m) && !surface(x, z - m);
-    for (let k = 0; k < want * 7 && trees.length < want; k++) {
+    if (raw.trees) {                          // traced courses: every tree stands where the satellite picture shows one, and the woods are filled in
+      // the way out from the tee stays open: a lane that widens towards the fairway
+      const shot = (x, z, r) => { const d = segd(x, z, h.path), t = Math.hypot(x - h.path[0][0], z - h.path[0][1]); return t < 12 || d < 5 + r + Math.min(9, t * .08); };
+      const pick = (r, q) => raw.oil && q < .5 ? 5 : r > 4.4 ? 0 : r > 3 ? q < .62 ? 1 : 0 : q < .4 ? 2 : q < .72 ? 1 : 3;
+      for (let i = 0; i < raw.trees.length && trees.length < want; i += 3) { const x = raw.trees[i], z = raw.trees[i + 1], r = raw.trees[i + 2]; if (!cutIn(x, z) || surface(x, z) || shot(x, z, r)) continue; const kind = pick(r, R()); trees.push({ x, z, y: height(x, z), kind, s: Math.max(.62, Math.min(1.35, r / Y.SPREAD[kind] * 1.12)), r: R() * 6.28, far: segd(x, z, h.path) > 62 }); }
+      for (let k = 0; k < want * 5 && trees.length < want; k++) {
+        const x = x0 + 6 + R() * (x1 - x0 - 12), z = z0 + 6 + R() * (z1 - z0 - 12); if (!wood.some(o => x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && inside(o.p, x, z)) || !free(x, z, 5) || shot(x, z, 4)) continue;
+        const q = R(), kind = raw.oil && q < .8 ? 5 : q < .36 ? 0 : q < .66 ? 1 : q < .8 ? 2 : q < .84 ? 3 : 4; trees.push({ x, z, y: height(x, z), kind, s: kind === 5 ? .85 + R() * .35 : .72 + R() * .7, r: R() * 6.28, far: segd(x, z, h.path) > 62 });
+      }
+    } else for (let k = 0; k < want * 7 && trees.length < want; k++) {
       const x = x0 + 6 + R() * (x1 - x0 - 12), z = z0 + 6 + R() * (z1 - z0 - 12), dl = segd(x, z, h.path); if (dl < 21 || !free(x, z, 6)) continue;
       const [tx, tz] = h.path[0]; if (Math.hypot(x - tx, z - tz) < 26) continue;
       const inWood = wood.some(o => x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && inside(o.p, x, z)), clump = Math.sin(x * .045) * Math.sin(z * .05 + 1) + Math.sin((x + z) * .021);
@@ -164,7 +173,9 @@ const Course3D = (() => {
     const cells = new Map(), key = (i, j) => i * 4096 + j, TR = [.42, .3, .26, .22, 0, .42], TH = [3.4, 5, 8.8, 9, 0, 4.6], CY = [7.2, 6.6, 9, 6.2, .6, 5], CR = [5, 3.5, 2.7, 1.6, 1.45, 3.8], CH = [1.9, 3, 1.5, 4.6, .9, 1.7], THICK = [.2, .24, .1, .34, .8, .2];
     for (const t of trees) { const k = key(t.x - x0 >> 3, t.z - z0 >> 3); cells.has(k) ? cells.get(k).push(t) : cells.set(k, [t]); }
     const around = (x, z, fn) => { const i = x - x0 >> 3, j = z - z0 >> 3; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of cells.get(key(i + a, j + b)) || []) fn(t, Math.hypot(x - t.x, z - t.z)); };
+    const home = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : homes_[j * sw + i]; };
     function bump(b, dt) {
+      { const q = home(b.x, b.z), up = b.y - height(b.x, b.z); if (q && up < q && !b.inside) { b.inside = true; if (up < q - 1.5) { b.vx *= -.3; b.vz *= -.3; b.vy *= .5; b.w *= .2; b.x += b.vx * dt * 2; b.z += b.vz * dt * 2; } return 'house'; } if (!q) b.inside = false; }
       if (b.y - height(b.x, b.z) > 19) return ''; let hit = ''; const v = Math.hypot(b.vx, b.vy, b.vz); if (v < .5) return '';
       around(b.x, b.z, (t, q) => {
         if (hit) return; const k = t.kind, y = b.y - t.y;
@@ -185,11 +196,12 @@ const Course3D = (() => {
     // tee markers
     if (h.path.length > 1) { const [a, b] = h.path, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, mk = new T.MeshLambertMaterial({ color: '#d8202c' }), gm = new T.SphereGeometry(.065, 18, 12); for (const s of [-1, 1]) { const x = a[0] - fz * s * 2.7 + fx * .5, z = a[1] + fx * s * 2.7 + fz * .5, m = new T.Mesh(gm, mk); m.position.set(x, height(x, z) + .055, z); m.castShadow = true; m.receiveShadow = true; casters.push(m); group.add(m); } }
     // real building footprints and heights
-    if (raw.bld.length) {
+    const homes_ = new Uint8Array(sw * sh); let near = raw.bld; if (raw.bld.length) {
+      { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; near = raw.bld.map(b => [Math.hypot(b.p[0] - X, b.p[1] - Z) - b.h * 6, b]).sort((a, b) => a[0] - b[0]).slice(0, quality ? 1500 : 700).map(q => q[1]); }
       const P = [], U = [], C = [], tint = ['#efe9dc', '#e4ddd0', '#f4f1ea', '#d9cfc0', '#e9d8c4', '#cfd6d8'].map(q => new T.Color(q)), roof = [new T.Color('#9a4a34'), new T.Color('#a8a49a')];
       const tri = (a, b, e, ua, ub, ue, k) => { P.push(...a, ...b, ...e); U.push(...ua, ...ub, ...ue); for (let q = 0; q < 3; q++) C.push(k.r, k.g, k.b); };
-      raw.bld.slice(0, quality ? 1500 : 700).forEach((b, n) => {
-        const p = b.p, m = p.length / 2, y = bil(M, p[0], p[1]) - 2, t = y + 2 + b.h, k = tint[n % 6], pts = []; if (cut(p[0], p[1], -4) && surface(p[0], p[1])) return;
+      near.forEach((b, n) => {
+        const p = b.p, m = p.length / 2, y = bil(M, p[0], p[1]) - 2, t = y + 2 + b.h, k = tint[n % 6], pts = []; if (cut(p[0], p[1], -4) && surface(p[0], p[1])) return; scan(p, x0, z0, 1, sw, sh, (i, j) => homes_[j * sw + i] = Math.min(255, Math.ceil(b.h) + 1));
         for (let i = 0; i < m; i++) { const j = (i + 1) % m, a = [p[2 * i], y, p[2 * i + 1]], e = [p[2 * j], y, p[2 * j + 1]], A = [a[0], t, a[2]], E = [e[0], t, e[2]], l = Math.hypot(a[0] - e[0], a[2] - e[2]) / 6, v = b.h / 6.4; tri(a, e, E, [0, 0], [l, 0], [l, v], k); tri(a, E, A, [0, 0], [l, v], [0, v], k); pts.push(new T.Vector2(p[2 * i], p[2 * i + 1])); }
         const rc = b.h < 14 ? roof[n % 3 ? 0 : 1] : roof[1]; if (b.h < 14 && m < 9) { let X = 0, Z = 0; for (const q of pts) { X += q.x / m; Z += q.y / m; } const far = Math.max(...pts.map(q => Math.hypot(q.x - X, q.y - Z))); if (far < 26) { const ap = [X, t + Math.min(3.4, far * .34), Z]; for (let i = 0; i < m; i++) { const a = pts[i], e = pts[(i + 1) % m], o = q => [X + (q.x - X) * 1.07, t - .15, Z + (q.y - Z) * 1.07]; tri(o(a), o(e), ap, [0, 0], [0, 0], [0, 0], rc); } return; } } for (const f of T.ShapeUtils.triangulateShape(pts, [])) { const [a, e, o] = f.map(q => [pts[q].x, t, pts[q].y]); tri(a, e, o, [0, 0], [0, 0], [0, 0], rc); }
       });
@@ -208,7 +220,7 @@ const Course3D = (() => {
     return {
       hole: h, group, height, surface, pin, flag, tee: { x: tx, z: tz, y: height(tx, tz) }, map: mini, mapInfo: { x0, z0, px: px * mini.width / c.width }, bounds: { x0, z0, x1, z1 },
       bump, off: (x, z) => segd(x, z, h.path), bushes: (x, z) => { let r = false; around(x, z, (t, q) => { if (t.kind === 4 && q < 1.2 * t.s) r = true; }); return r; }, clear(p) { around(p.x, p.z, (t, q) => { const m = .9 * t.s; if (t.kind !== 4 && q < m) { const a = q ? Math.atan2(p.z - t.z, p.x - t.x) : 0; p.x = t.x + Math.cos(a) * m; p.z = t.z + Math.sin(a) * m; } }); return p; },
-      ob: (x, z) => segd(x, z, h.path) > OB, out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
+      home, ob: (x, z) => segd(x, z, h.path) > OB || home(x, z) > 0, out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
       tick(t, at) { Y.clock.value = t; tufts.visible = !!at && !Y.lean && !(at.fly && at.y - height(at.x, at.z) > 5); if (tufts.visible && Math.hypot(at.x - last[0], at.z - last[1]) > (at.fly ? 9 : .3)) seedTufts(at.x, at.z); const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 6 - p.getX(i) * 6) * .09 * p.getX(i)); p.needsUpdate = true; },
       casters, dispose() { shade.dispose(); group.traverse(o => { if (o.geometry && !TREES.includes(o.geometry) && !FAR.includes(o.geometry) && !LUMP.includes(o.geometry) && o.geometry !== TUFT) o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.isCanvasTexture && o.material.map.dispose(); o.isInstancedMesh && o.dispose(); o.material.dispose(); } }); }
     };
