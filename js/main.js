@@ -28,12 +28,20 @@
   let beat = 0; function metronome() { clearInterval(beat); beat = 0; if (G.mode !== 'train' || G.drill !== 'tempo') return; const go = () => { if (G.phase !== 'address' || !ac) return; tone(620, .06, .13); tone(620, .06, .13, 'sine', .28); tone(620, .06, .13, 'sine', .56); tone(1240, .12, .22, 'sine', .84 + .28); tone(820, .06, .16, 'sine', .84); }; go(); beat = setInterval(go, 3200); }
 
   /* ---------- 3D ---------- */
-  const R = new T.WebGLRenderer({ canvas: $('#scene'), antialias: true, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .3, 24000);
-  scene.fog = new T.Fog('#a9c4d0', 220, 7500); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; let ratio = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.6);
-  const sun = new T.DirectionalLight('#ffeccb', 3.9); sun.position.copy(Scenery.SUN).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(quality ? 2048 : 1024, quality ? 2048 : 1024); Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 20, far: 60 }); sun.shadow.normalBias = .012; sun.shadow.radius = 3; scene.add(sun, sun.target, new T.HemisphereLight('#c4dcf2', '#7a8450', 1.9));
+  const R = new T.WebGLRenderer({ canvas: $('#scene'), antialias: true, powerPreference: 'high-performance' }), fx = Effects.make(R, quality), scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .3, 24000);
+  scene.fog = new T.Fog('#c3d3da', 220, 7500); if (fx) scene.fog.color.setRGB(.56, .7, .82, T.LinearSRGBColorSpace); R.toneMapping = fx ? T.NoToneMapping : T.ACESFilmicToneMapping; R.toneMappingExposure = .9; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; let ratio = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.6);
+  const sun = new T.DirectionalLight('#ffdcae', 5.4); sun.position.copy(Scenery.SUN).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(quality ? 2048 : 1024, quality ? 2048 : 1024); Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 20, far: 60 }); sun.shadow.normalBias = .012; sun.shadow.radius = 3; scene.add(sun, sun.target, new T.HemisphereLight('#b4d0f0', '#626b3a', 1.55));
+  /* tree shadows over the whole view. The trees stand still, so this map is only drawn again when you move on */
+  const wide = new T.DirectionalLight('#ffffff', 0); wide.castShadow = true; wide.shadow.mapSize.setScalar(quality ? 4096 : 2048); wide.shadow.autoUpdate = false; wide.shadow.bias = -.0007; wide.shadow.normalBias = .05; wide.shadow.radius = 1.7; scene.add(wide, wide.target);
+  let baked = {}, baking = false; function bake(x, z, r) { if (!wide.castShadow || baked.s === scene3 && baked.r === r && Math.hypot(x - baked.x, z - baked.z) < r * .3) return; baked = { s: scene3, x, z, r }; const y = scene3.height(x, z); wide.target.position.set(x, y, z); wide.position.copy(wide.target.position).addScaledVector(Scenery.SUN, 420); wide.target.updateMatrixWorld(); Object.assign(wide.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 60, far: 900 }); wide.shadow.camera.updateProjectionMatrix(); baking = wide.shadow.needsUpdate = true; }
+  function draw() {
+    const cast = (l, v) => l.forEach(o => o.castShadow = v); if (baking) { cast(scene3.casters, true); cast(manM, false); sun.shadow.autoUpdate = false; }
+    if (fx) fx.render(scene, cam); else R.render(scene, cam);
+    if (baking) { cast(scene3.casters, false); cast(manM, true); sun.shadow.autoUpdate = true; baking = false; }
+  }
   const sky = Course3D.sky(); scene.add(sky);
   const ballM = new T.Mesh(new T.SphereGeometry(.0214, 16, 12), new T.MeshLambertMaterial({ color: '#fff', emissive: '#777' })), shade = new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0c2413', transparent: true, opacity: .35, depthWrite: false }));
-  const man = Course3D.golfer(); scene.add(ballM, shade, man);
+  const man = Course3D.golfer(), manM = []; man.traverse(o => o.castShadow && manM.push(o)); scene.add(ballM, shade, man);
   const manShade = new T.Mesh(new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false })); scene.add(manShade);
   /* the other players' balls, with their names, so you can see where everyone lies */
   const mateM = []; function mates() {
@@ -66,9 +74,9 @@
   const VER = (document.querySelector('meta[name=version]') || {}).content, VQ = VER ? '?v=' + VER : '';
   async function fresh() { if (!VER || G.mode !== 'home' || dlg.open) return; try { const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim(); if (/^[0-9a-f]{8}$/.test(v) && v !== VER && sessionStorage.getItem('went') !== v && G.mode === 'home' && !dlg.open) { sessionStorage.setItem('went', v); location.replace(location.pathname + '?v=' + v); } } catch (e) { } }
   addEventListener('visibilitychange', () => document.hidden || fresh()); setInterval(fresh, 120000);
-  async function course(id) { if (!raw[id] && window.AYUN_DATA) raw[id] = AYUN_DATA[id]; if (!raw[id]) { const r = await fetch(`data/${id}.json${VQ}`); if (!r.ok) throw new Error('course file ' + r.status); raw[id] = await r.json(); } return raw[id]; }
+  async function course(id) { const oil = () => { raw[id].oil = id === 'carey'; return raw[id]; }; if (!raw[id] && window.AYUN_DATA) raw[id] = AYUN_DATA[id]; if (!raw[id]) { const r = await fetch(`data/${id}.json${VQ}`); if (!r.ok) throw new Error('course file ' + r.status); raw[id] = await r.json(); } return oil(); }
   function mount(id, hole) {
-    if (scene3) { scene.remove(scene3.group); scene3.dispose(); } scene3 = Course3D.build(raw[id], hole, quality); scene3.id = id; scene3.n = hole; scene.add(scene3.group);
+    if (scene3) { scene.remove(scene3.group); scene3.dispose(); } scene3 = Course3D.build(raw[id], hole, quality); scene3.id = id; scene3.n = hole; scene.add(scene3.group); sun.position.copy(sun.target.position).addScaledVector(Scenery.SUN, 40); { const e = new T.Scene(); e.add(sky); const p = new T.PMREMGenerator(R), was = scene.environment; sky.position.set(0, 0, 0); scene.environment = p.fromScene(e, .02, 1, 20000).texture; if (was) was.dispose(); p.dispose(); scene.add(sky); }
     const s = LV().wind[0] + Math.random() * LV().wind[1], a = Math.random() * 6.28; G.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, s, a }; mini0 = null;
   }
   const info = id => list.find(c => c.id === id);
@@ -353,13 +361,17 @@
       const b = fly || G.phase === 'wait' && G.live ? G.live : G.ball, d = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), r = Math.max(1, d * (G.club.putt ? .16 : .24)); ballM.position.set(b.x, b.y + .0214 * r, b.z); ballM.scale.setScalar(r); const gy = scene3.height(b.x, b.z); shade.position.set(b.x + .02 * r, gy + .02, b.z + .01 * r); shade.scale.setScalar(.03 * r);
       if (fly) { const f = Math.min(1, G.flyT / .35); man.userData.set(-140 * f, V.left); } man.visible = manShade.visible = !(fly && G.flyT > 1) && G.phase !== 'wait';
     }
-    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, fly: G.phase === 'flight' });
+    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, y: ballM.position.y, fly: G.phase === 'flight' });
+    if (G.mode === 'home' || G.mode === 'control') { const d = cam.getWorldDirection(eyeW), l = Math.hypot(d.x, d.z) || 1; bake(cam.position.x + d.x / l * 105, cam.position.z + d.z / l * 105, 140); } else { const b = ballM.position, f = fwd(G.aim), putt = G.club && G.club.putt, r = putt ? 45 : 85, a = putt ? 14 : 52; bake(b.x + f.x * a, b.z + f.z * a, r); }
   }
+  const eyeW = new T.Vector3();
+  /* if the device can't keep up, give away the least visible things first */
+  const scale = v => () => { if (ratio > v) { ratio = v; layout(); } }, ladder = [scale(1.25), () => { if (fx) fx.set.rays = false; Scenery.few = true; }, scale(1), () => { if (fx) { fx.set.bloom = false; fx.set.samples = 2; } }, () => { Scenery.lean = true; sun.castShadow = false; }, scale(.8), () => { if (fx) fx.set.samples = 0; }, scale(.65)];
   function frame(ms) {
-    requestAnimationFrame(frame); if (window.__ayun && __ayun.hold) return; const dt = Math.min(.1, (ms - pt) / 1000 || .016); pt = ms; if (dt > .034) slow++; else slow = Math.max(0, slow - .5); if (slow > 40) { slow = 0; if (ratio > 1.1 || Scenery.lean && ratio > .8) { ratio *= .8; layout(); } else if (!Scenery.lean) { Scenery.lean = true; sun.castShadow = false; } }
-    advance(dt); place(dt, ms / 1000); R.render(scene, cam); if (G.mode !== 'home') ArcView.draw();
+    requestAnimationFrame(frame); if (window.__ayun && __ayun.hold) return; const dt = Math.min(.1, (ms - pt) / 1000 || .016); pt = ms; if (dt > .034) slow++; else slow = Math.max(0, slow - .5); if (slow > 36 && ladder.length) { slow = 0; ladder.shift()(); }
+    advance(dt); place(dt, ms / 1000); draw(); if (G.mode !== 'home') ArcView.draw();
   }
-  window.__ayun = { G, set, me, next, handOver, act, shot, advance, stance, enter, home, holed, hold: false, step(dt = 1 / 60, t = 1) { advance(dt); place(dt, t); }, render() { R.render(scene, cam); ArcView.draw(); }, get scene3() { return scene3; }, scene, cam, R, eyeT, lookT, eye, look };
+  window.__ayun = { G, set, me, next, handOver, act, shot, advance, stance, enter, home, holed, hold: false, step(dt = 1 / 60, t = 1) { advance(dt); place(dt, t); }, render() { draw(); ArcView.draw(); }, fx, wide, get scene3() { return scene3; }, scene, cam, R, eyeT, lookT, eye, look };
 
   (async () => {
     const bar = w => $('#loadbar').style.width = w + '%';
