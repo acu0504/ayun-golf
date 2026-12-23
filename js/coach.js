@@ -30,7 +30,7 @@ const Coach = (() => {
   function use(ctx) { ac = ctx; if (!pack) pack = load().catch(e => { console.warn('coach voice', e); setTimeout(() => { pack = null; }, 5000); return null; }); }
   async function load() {
     if (window.AYUN_VOICE) { const t = atob(AYUN_VOICE.bin), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return { ix: AYUN_VOICE.ix, b: b.buffer }; }
-    const [ix, b] = await Promise.all([fetch('voice/coach.json'), fetch('voice/coach.bin')].map(p => p.then(r => { if (!r.ok) throw new Error(r.status); return r; }))); return { ix: await ix.json(), b: await b.arrayBuffer() };
+    const [ix, b] = await Promise.all(['voice/coach.json', 'voice/coach.bin'].map(u => fetch(u + (document.querySelector('meta[name=version]') ? '?v=' + document.querySelector('meta[name=version]').content : ''))).map(p => p.then(r => { if (!r.ok) throw new Error(r.status); return r; }))); return { ix: await ix.json(), b: await b.arrayBuffer() };
   }
   /* parts: a line, or several said one after another with a breath between */
   async function speak(parts) {

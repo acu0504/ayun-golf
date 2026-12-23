@@ -50,11 +50,15 @@ const Input = (() => {
     }; cancelAnimationFrame(raf); loop();
   }
   /* felt all the way through a motion swing: light going back, hard coming down. k is 0 to 1 */
-  let pulse = 0; function rumble(k) {
-    if (mode === 'pad') return Pad.rumble(k * 255); if (mode !== 'motion' || !navigator.vibrate || performance.now() - pulse < 110) return;
-    pulse = performance.now(); if (k > .12) navigator.vibrate(Math.round(20 + 90 * k));      // Android phones only change length, not strength; iPhones allow neither
+  let pulse = 0, power = 1, beats = []; function rumble(k) {
+    k *= power; if (!k) return; if (mode === 'pad') return Pad.rumble(k * 255); const now = performance.now();
+    if (mode === 'stick') { if (now < quiet || now - pulse < 60) return; pulse = now; return play(150, k * 255); }
+    if (mode !== 'motion' || !navigator.vibrate || now < quiet || now - pulse < 110) return; pulse = now; navigator.vibrate(Math.round(35 + 85 * k));      // Android phones only change length, not strength; iPhones allow neither
   }
-  function buzz(ms, strong) { Pad.buzz(ms, strong); if (mode !== 'stick') return; const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: strong / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
+  function play(ms, strong) { const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: strong / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
+  let quiet = 0; function buzz(ms, strong) { strong *= power; if (!strong) return; quiet = performance.now() + ms; if (mode === 'pad') Pad.buzz(ms, strong); else if (mode === 'stick') play(ms, strong); else if (mode === 'motion' && navigator.vibrate) navigator.vibrate(ms); }
+  /* several hits in a row: on for the first number, off for the next, and so on, in milliseconds */
+  function hits(list) { beats.forEach(clearTimeout); beats = []; let t = 0; list.forEach((ms, i) => { if (!(i % 2)) beats.push(setTimeout(() => buzz(ms, 255), t)); t += ms; }); }
   async function bytes(url, note) { const r = await fetch(url); if (!r.ok) throw new Error('missing ' + url); const rd = r.body.getReader(), out = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; note(n); } const b = new Uint8Array(n); n = 0; for (const c of out) { b.set(c, n); n += c.length; } return b; }
   async function camera(note) {
     const fail = m => Object.assign(new Error(m), { friendly: true });
@@ -88,6 +92,6 @@ const Input = (() => {
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
-    buzz, rumble, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();

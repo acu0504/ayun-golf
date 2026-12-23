@@ -44,9 +44,10 @@ const Pad = (() => {
       if (!wireless) { const u = new Uint8Array(31); u[0] = 3; u[3] = right; u[4] = left; u[6] = 70; u[7] = 24; return [5, u]; }
       const u = new Uint8Array(77); u[0] = 0xC4; u[2] = 3; u[5] = right; u[6] = left; u[8] = 70; u[9] = 24; new DataView(u.buffer).setUint32(73, crc32([0xA2, 0x11, ...u.subarray(0, 73)]), true); return [0x11, u];
     }
-    if (!wireless) { const u = new Uint8Array(47); u[0] = 3; u[2] = right; u[3] = left; return [2, u]; }
-    const u = new Uint8Array(77); seq = seq + 1 & 15; u[0] = seq << 4; u[1] = 0x10; u[2] = 3; u[4] = right; u[5] = left; new DataView(u.buffer).setUint32(73, crc32([0xA2, 0x31, ...u.subarray(0, 73)]), true); return [0x31, u];
+    if (!wireless) { const u = new Uint8Array(47); u[0] = 3; u[1] = 0x40; u[2] = right; u[3] = left; return [2, u]; }
+    const u = new Uint8Array(77); seq = seq + 1 & 15; u[0] = seq << 4; u[1] = 0x10; u[2] = 3; u[3] = 0x40; u[4] = right; u[5] = left; new DataView(u.buffer).setUint32(73, crc32([0xA2, 0x31, ...u.subarray(0, 73)]), true); return [0x31, u];
   }
+  /* 0x40 with a zero further on asks the PS5 controller for its motors at full power, in case something turned them down */
   /* vibration: rumble follows the swing from moment to moment, buzz is one hit that nothing interrupts */
   let level = 0, sent = 0, until = 0, stopT = 0; const now = () => performance.now();
   function drive(v) { level = v; sent = now(); if (dev) dev.sendReport(...packet(v, v, bt)).catch(() => { }); }
