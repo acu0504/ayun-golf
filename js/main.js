@@ -62,12 +62,15 @@
     man.visible = manShade.visible = ballM.visible = shade.visible = dots.visible = ring.visible = trail.visible = false; layout(); drawPick();
   }
   function drawPick() {
-    const c = info(set.course), best = store.get(bestKey(), {})[c.id], sel = $('#courses'), m = $('#pickmap');
-    if (sel.options.length !== list.length) sel.innerHTML = list.map(c => `<option value="${c.id}">${c.star ? '★ ' : ''}${esc(c.title)}, ${esc(c.place)}</option>`).join(''); sel.value = c.id;
-    m.setAttribute('viewBox', `0 0 ${c.vb[0]} ${c.vb[1]}`); m.innerHTML = `<path class="w" d="${c.w}"/><path class="f" d="${c.f}"/><path class="g" d="${c.g}"/>`;
-    $('#pickname').textContent = `9 holes, par ${c.par}, ${c.len.toLocaleString('en')} m${best ? `, your best ${best}` : ''}${c.note ? `. ${c.note}` : ''}`; $('#pickstar').hidden = !c.star; $('#pickstar').textContent = c.star ? `★ ${c.star}` : '';
+    const best = store.get(bestKey(), {}), box = $('#courses');
+    box.innerHTML = list.map(c => `<button role="radio" aria-checked="${c.id === set.course}" tabindex="${c.id === set.course ? 0 : -1}" data-id="${c.id}"><svg viewBox="0 0 ${c.vb[0]} ${c.vb[1]}"><path class="w" d="${c.w}"/><path class="f" d="${c.f}"/><path class="g" d="${c.g}"/></svg><span><b>${esc(c.title)}</b>${c.star ? `<em>★ ${esc(c.star)}</em>` : ''}<small>${esc(c.place)}</small><small>9 holes, par ${c.par}, ${c.len.toLocaleString('en')} m${best[c.id] ? `, your best ${best[c.id]}` : ''}</small></span></button>`).join('');
   }
-  $('#courses').onchange = async e => { set.course = e.target.value; save(); drawPick(); try { await course(set.course); if (G.mode === 'home') mount(set.course, showcase()); } catch (e) { toast('That course did not load. Check your connection.'); } };
+  async function choice(id) {
+    if (!id || id === set.course) return; set.course = id; save(); $('#courses').querySelectorAll('button').forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+    try { await course(id); if (G.mode === 'home' && set.course === id) mount(id, showcase()); } catch (e) { toast('That course did not load. Check your connection.'); }
+  }
+  $('#courses').onclick = e => { const b = e.target.closest('button'); if (b) choice(b.dataset.id); };
+  $('#courses').onkeydown = e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...$('#courses').children], b = l[(l.findIndex(x => x.dataset.id === set.course) + d + l.length) % l.length]; b.focus(); choice(b.dataset.id); };
   const showcase = () => { const h = info(set.course).holes; let k = 0; h.forEach((q, i) => { if (q[0] === 5) k = i; }); return k; };
 
   /* ---------- dialogs ---------- */

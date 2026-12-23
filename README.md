@@ -1,6 +1,6 @@
 # Ayun Golf
 
-A 3D golf game and swing trainer on eight mapped Malaysian courses. Swing with a phone's motion sensor, your whole body in front of a camera, a PS5 or PS4 controller, or a finger.
+A 3D golf game and swing trainer on eleven mapped Malaysian courses. Swing with a phone's motion sensor, your whole body in front of a camera, a PS5 or PS4 controller, or a finger.
 
 Play: https://acu0504.github.io/ayun-golf/
 
@@ -17,6 +17,7 @@ The game has no accounts, cookies, ads or tracking. Settings and swing scores ar
 ## Credits
 
 - Course shapes, water and buildings: © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright), via [Overture Maps](https://overturemaps.org). The files in `data/` are derived from that data and are available under the same licence.
+- Holes at Bangi, Carey Island and Bukit Utama: traced by hand from Sentinel-2 satellite pictures. Contains modified Copernicus Sentinel data 2025.
 - Terrain: SRTM, via Mapzen terrain tiles.
 - [three.js](https://threejs.org), MIT licence.
 - [Archivo](https://fonts.google.com/specimen/Archivo) font, SIL Open Font License.
