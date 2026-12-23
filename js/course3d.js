@@ -74,7 +74,7 @@ const Course3D = (() => {
     // ground: real elevation, then shape water, sand and greens into it
     const G = { x: x0, y: z0, s: STEP, w, h: d, z: new Float32Array(w * d) };
     for (let j = 0, o = 0; j < d; j++) for (let i = 0; i < w; i++, o++) G.z[o] = bil(raw.grid, x0 + i * STEP, z0 + j * STEP);
-    const base = (x, z) => bil(raw.grid, x, z), pools = [];
+    const base = (x, z) => bil(raw.grid, x, z), height = (x, z) => bil(G, x, z), pools = [];
     for (const f of feats) {
       if (f.k === 'g') {                       // keep greens puttable: at most a 2.4 % tilt, plus a gentle swell
         const b = f.b, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, r = Math.max(b[2] - b[0], b[3] - b[1]) / 2, c = base(cx, cz);
@@ -84,15 +84,25 @@ const Course3D = (() => {
     }
     for (const f of feats) if (f.k === 'w') {
       let lo = 1e9, hi = -1e9; for (let i = 0; i < f.p.length; i += 2) { const y = base(f.p[i], f.p[i + 1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-      const flat = hi - lo < 5; f.y = lo - .35; if (flat) pools.push(f);
+      const flat = hi - lo < 16; f.y = lo - .35; if (hi - lo >= 5) { const l = []; for (let i = 0; i < f.p.length; i += 2) l.push(base(f.p[i], f.p[i + 1])); l.sort((a, b) => a - b); f.y = l[l.length * .3 | 0] - .2; } if (flat) pools.push(f);
       if (!flat) { scan(f.p, x0 - STEP / 2, z0 - STEP / 2, STEP, w, d, (i, j) => { G.z[j * w + i] -= .4; }); continue; }
       // a gentle bank down to the water, shelving off underneath it. The height follows the distance to the shore, so the edge is smooth
       const wet = new Set(); scan(f.p, x0 - STEP / 2, z0 - STEP / 2, STEP, w, d, (i, j) => wet.add(j * w + i)); const rim = new Set(), shore = []; for (let i = 0; i <= f.p.length; i += 2) shore.push([f.p[i % f.p.length], f.p[(i + 1) % f.p.length]]);
-      for (const o of wet) { const i = o % w, j = o / w | 0; if (wet.has(o - 1) && wet.has(o + 1) && wet.has(o - w) && wet.has(o + w)) { G.z[o] = f.y - 1; continue; } for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) if (i + a >= 0 && j + b >= 0 && i + a < w && j + b < d) rim.add((j + b) * w + i + a); }
-      for (const o of rim) { const q = segd(x0 + (o % w) * STEP, z0 + (o / w | 0) * STEP, shore); G.z[o] = wet.has(o) ? f.y - Math.min(1, .16 * q + .02 * q * q) : Math.min(G.z[o], f.y + .15 * q + .03 * q * q); }
+      for (const o of wet) { const i = o % w, j = o / w | 0; if (wet.has(o - 1) && wet.has(o + 1) && wet.has(o - w) && wet.has(o + w)) { G.z[o] = f.y - 1; continue; } for (let a = -5; a < 6; a++) for (let b = -5; b < 6; b++) if (i + a >= 0 && j + b >= 0 && i + a < w && j + b < d) rim.add((j + b) * w + i + a); }
+      for (const o of rim) { const q = segd(x0 + (o % w) * STEP, z0 + (o / w | 0) * STEP, shore); const t = Math.min(1, q / 10), e = t * t * (3 - 2 * t); G.z[o] = wet.has(o) ? f.y - Math.min(1, .16 * q + .02 * q * q) : (f.y + .15 * q + .02 * q * q) * (1 - e) + G.z[o] * e; }
+    }
+    // tees are built level, with a short bank round them
+    for (const f of feats) if (f.k === 't') {
+      const b = f.b, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2; if (Math.max(b[2] - b[0], b[3] - b[1]) > 70) continue;
+      const y = height(cx, cz) + .25, ring = []; for (let i = 0; i <= f.p.length; i += 2) ring.push([f.p[i % f.p.length], f.p[(i + 1) % f.p.length]]);
+      const i0 = Math.max(0, Math.floor((b[0] - 9 - x0) / STEP)), i1 = Math.min(w - 1, Math.ceil((b[2] + 9 - x0) / STEP)), j0 = Math.max(0, Math.floor((b[1] - 9 - z0) / STEP)), j1 = Math.min(d - 1, Math.ceil((b[3] + 9 - z0) / STEP));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = x0 + i * STEP, z = z0 + j * STEP; if (surf[Math.floor(z - z0) * sw + Math.floor(x - x0)] === S.w) continue;
+        const q = inside(f.p, x, z) ? 0 : Math.max(0, segd(x, z, ring) - 2), m = Math.max(0, 1 - q / 7), e = m * m * (3 - 2 * m); G.z[j * w + i] += (y - G.z[j * w + i]) * e;
+      }
     }
     for (const f of feats) if (f.k === 'b') scan(f.p, x0 - STEP / 2, z0 - STEP / 2, STEP, w, d, (i, j) => G.z[j * w + i] -= .45);
-    const height = (x, z) => bil(G, x, z), surface = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : surf[j * sw + i]; };
+    const surface = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : surf[j * sw + i]; };
 
     // trees: only where the map shows no play area; mapped woodland is thick, elsewhere they line the hole
     const trees = [], want = quality ? 1300 : 720, wood = raw.wood.map(p => ({ p, b: box(p) }));
