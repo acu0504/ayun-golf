@@ -1,4 +1,4 @@
-# Ayun Golf
+# TrueArc
 
 A 3D golf game and swing trainer on eleven mapped Malaysian courses. Swing with a phone's motion sensor, your whole body in front of a camera, a PS5 or PS4 controller, or a finger.
 
