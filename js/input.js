@@ -8,14 +8,18 @@ const Input = (() => {
   /* the hosting page may have to say yes before the browser asks */
   async function allow(what) { if (!perm || !perm.request) return; try { if (perm.state && await perm.state(what) === 'unavailable') throw Object.assign(new Error('unavailable'), { blocked: true }); await perm.request([what]); } catch (e) { if (e.blocked) throw e; } }
   function make(src) {
-    level = face = null;
+    level = face = null; tape = [];
     det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
     det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
+  /* before a swing the game can hold the sensor back until the club is held right: gate(face, turning speed) says true to let it through, 'again' to start over */
+  let gate = null; const pass = t => { if (!gate || trk.n || det.state !== 'idle' && det.state !== 'address') return true; const g = gate(face, omega, t); if (g === true) return true; if (g === 'again' || trk.set) { trk.clear(); det.reset(); } trk.lt = t; return false; };
+  /* the last seconds of raw sensor readings. They stay in this page: nothing is stored or sent unless the player presses the button that saves them */
+  let tape = []; const keep = (w, a, t) => { tape.push([t, ...w, ...a]); if (tape.length > 400 && t - tape[0][0] > 14) tape.splice(0, 200); };
   let level = null, face = null; const flat = (w, a, t, pad) => { level = level || new Swing.Level(); level.push(w, a, t, pad ? 1 : trk.gravity); if (level.u) face = Swing.facing(level.u, pad, left); };
   function onMotion(e) {
     const r = e.rotationRate, a = e.accelerationIncludingGravity; if (!r || r.alpha == null || !a || a.x == null) return; seen++;
-    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; flat(w, [a.x, a.y, a.z], e.timeStamp / 1000, false); if (!armed) return;
+    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; flat(w, [a.x, a.y, a.z], e.timeStamp / 1000, false); keep(w, [a.x, a.y, a.z], e.timeStamp / 1000); if (!armed || !pass(e.timeStamp / 1000)) return;
     const s = trk.push(w, [a.x, a.y, a.z], e.timeStamp / 1000); h.hint(det.state === 'idle' ? trk.hint || 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
   }
   async function motion() {
@@ -33,7 +37,7 @@ const Input = (() => {
   async function pad() {
     await Pad.open({
       key: k => { if (omega < 1.4) h.key(k); }, motion: r => {
-        omega = Math.hypot(...r.w); if (mode !== 'pad') return; flat(r.w, r.a, r.t, true); if (!armed) return; const s = trk.push(r.w, r.a, r.t); h.hint(det.state === 'idle' ? 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
+        omega = Math.hypot(...r.w); if (mode !== 'pad') return; flat(r.w, r.a, r.t, true); keep(r.w, r.a, r.t); if (!armed || !pass(r.t)) return; const s = trk.push(r.w, r.a, r.t); h.hint(det.state === 'idle' ? 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
       }
     }); stopCam(); make('pad'); lock();
   }
@@ -64,7 +68,7 @@ const Input = (() => {
   async function camera(note) {
     const fail = m => Object.assign(new Error(m), { friendly: true });
     try { await allow('camera'); } catch (e) { throw fail('The camera is blocked here. If you opened this inside another app, open it in Safari or Chrome instead.'); }
-    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }); }
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } }); }
     catch (e) { throw fail(e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera was not allowed. If you just allowed it, tap Camera once more. If you opened this inside another app, use Safari or Chrome instead.'); }
     stopCam(); stream = s; video.srcObject = s; await video.play().catch(() => { });
     try {
@@ -76,13 +80,14 @@ const Input = (() => {
         landmarker = await go('GPU').catch(() => go('CPU'));
       }
     } catch (e) { stopCam(); console.error(e); throw fail('Body tracking could not start on this device. Try phone motion or your finger.'); }
-    Pad.close(); make('camera'); ArcView.v.cam = { video, pose: null, ref: null }; let vt = -1; lock();
+    Pad.close(); make('camera'); ClubCam.clear(); const shot = document.createElement('canvas'), sg = shot.getContext('2d'); ArcView.v.cam = { frame: shot, pose: null, ref: null }; let vt = -1; lock();
     const loop = () => {
       raf = requestAnimationFrame(loop); if (video.currentTime === vt || !video.videoWidth) return; vt = video.currentTime;
+      if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; } sg.drawImage(video, 0, 0);      // the drawing goes over the very picture it was worked out from
       const now = performance.now(), res = landmarker.detectForVideo(video, now), p = res.landmarks && res.landmarks[0], cam = ArcView.v.cam; if (!cam) return;
-      if (!p) { cam.pose = null; if (armed && det.state === 'idle') h.hint('Step back until your whole body is in view'); return; }
-      const asp = video.videoWidth / video.videoHeight, q = p.map(o => ({ x: o.x * asp, y: o.y, visibility: o.visibility })); cam.pose = q; if (!armed) return;
-      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
+      if (!p) { cam.pose = null; ClubCam.clear(); if (armed && det.state === 'idle') h.hint('Step back until your whole body is in view'); return; }
+      const asp = video.videoWidth / video.videoHeight, q = p.map(o => ({ x: o.x * asp, y: o.y, z: (o.z || 0) * asp, visibility: o.visibility })); cam.pose = q; if (!armed) { ClubCam.push(shot, q, left, 'idle', now / 1000); return; }
+      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; ClubCam.push(shot, q, left, det.state, now / 1000, smp ? smp.th : 0); h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
     }; cancelAnimationFrame(raf); loop();
   }
   function stopCam() { cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ArcView.v.cam = null; }
@@ -93,6 +98,8 @@ const Input = (() => {
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
+    set gate(f) { gate = f; }, get samples() { return det ? det.s : null; },
+    recording() { if (tape.length < 30) return null; const t0 = tape[0][0], big = mode === 'pad' ? 1 : 100; return { game: 'TrueArc', kind: 'swing', v: 1, src: mode, link: mode === 'pad' ? Pad.link : '', left, putt, gravity: trk ? trk.gravity : 1, scale: [1e4, 1e3, big], rows: tape.map(r => [Math.round((r[0] - t0) * 1e4), ...r.slice(1, 4).map(v => Math.round(v * 1e3)), ...r.slice(4).map(v => Math.round(v * big))]) }; },
     buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();

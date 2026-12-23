@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
-<meta name="version" content="503443ea">
+<meta name="version" content="4672ef23">
 <meta name="referrer" content="no-referrer">
 <title>TrueArc Beta</title>
 <meta name="description" content="No club. No caddie. No excuses. Your living room just became a fairway. Now chase the perfect arc on real Malaysian golf courses.">
 <meta property="og:title" content="TrueArc Beta"><meta property="og:description" content="No club. No caddie. No excuses. Your living room just became a fairway. Now chase the perfect arc on real Malaysian golf courses."><meta property="og:image" content="https://acu0504.github.io/ayun-golf/preview.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="fonts/archivo.css?v=503443ea">
-<link rel="stylesheet" href="css/game.css?v=503443ea">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TrueArc"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d3b2e">
+<link rel="stylesheet" href="fonts/archivo.css?v=4672ef23">
+<link rel="stylesheet" href="css/game.css?v=4672ef23">
 </head><body>
 <canvas id="scene" aria-label="Golf course"></canvas>
 <div id="load"><b>TrueArc</b><span id="loadtxt">Loading the course</span><i><u id="loadbar"></u></i></div>
 
 <main id="home" class="view" hidden>
   <div class="hero"><h1>TrueArc <span>Beta</span></h1><b class="ed">Friends &amp; Family Edition</b><p><b>No club. No caddie. No excuses.</b>Your living room just became a fairway. Now chase the perfect arc.</p>
-    <div class="row"><button id="bTrain" class="btn hot">Train my arc</button><button id="bPlay" class="btn">Play a round</button><button id="bPair" class="btn line">Use a big screen</button></div></div>
+    <div class="row"><button id="bTrain" class="btn hot">Train my arc</button><button id="bPlay" class="btn">Play a round</button><button id="bPair" class="btn line">Use a big screen</button><button class="btn line bFull" hidden>Full screen</button></div></div>
   <div class="pick"><h2 id="pickh">Choose a course <small>9 or 18 holes</small></h2><div id="courses" role="radiogroup" aria-labelledby="pickh"></div>
   <details class="credit"><summary>Map data © OpenStreetMap contributors. <u>All credits</u></summary>Course shapes, water and buildings come from OpenStreetMap, via <a href="https://overturemaps.org">Overture Maps</a>. Terrain: SRTM, via Mapzen terrain tiles. The holes at Bangi, Kota Permai, Tropicana, Carey Island and Bukit Utama are traced from satellite pictures (Esri, Vantor, Earthstar Geographics and the GIS User Community) and matched to scorecards published by the clubs, GolfPass, Golfing Record and Kimi Golf. Carey Island has its back nine only. At the other courses, pars and hole order are estimated. Green slopes and tee boxes are estimated everywhere. Not affiliated with the clubs.</details></div>
 </main>
@@ -24,8 +25,10 @@
 <div id="hud" hidden>
   <div class="top"><button id="bQuit" class="ic" aria-label="Leave"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="who"><b id="hHole"></b><span id="hCourse"></span></div>
-    <div class="num"><b id="hDist"></b><span id="hLie"></span></div><div class="num wind"><svg id="windArrow" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"/></svg><span id="hWind"></span></div></div>
+    <div class="num"><b id="hDist"></b><span id="hLie"></span></div><div class="num wind"><svg id="windArrow" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"/></svg><span id="hWind"></span></div><button class="ic bFull" id="bFull" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
   <canvas id="mini" width="220" height="330" aria-label="Map of this hole"></canvas>
+  <div id="aim" role="status" hidden></div>
+  <canvas id="club" width="240" height="300" aria-label="Your club face beside the ball" hidden></canvas>
   <div id="toast" role="status"></div>
   <section id="panel">
     <div id="tools"><div class="seg"><button id="cPrev" aria-label="Shorter club">−</button><b id="cName"></b><button id="cNext" aria-label="Longer club">+</button></div>
@@ -39,6 +42,6 @@
 
 <dialog id="dlg"></dialog>
 <video id="cam" playsinline muted hidden></video>
-<script src="vendor/three.min.js?v=503443ea"></script>
-<script src="js/swing.js?v=503443ea"></script><script src="js/physics.js?v=503443ea"></script><script src="js/effects.js?v=503443ea"></script><script src="js/scenery.js?v=503443ea"></script><script src="js/course3d.js?v=503443ea"></script><script src="js/grip.js?v=503443ea"></script><script src="js/arcview.js?v=503443ea"></script><script src="js/controller.js?v=503443ea"></script><script src="js/input.js?v=503443ea"></script><script src="js/coach.js?v=503443ea"></script><script src="js/main.js?v=503443ea"></script>
+<script src="vendor/three.min.js?v=4672ef23"></script>
+<script src="js/swing.js?v=4672ef23"></script><script src="js/physics.js?v=4672ef23"></script><script src="js/effects.js?v=4672ef23"></script><script src="js/scenery.js?v=4672ef23"></script><script src="js/course3d.js?v=4672ef23"></script><script src="js/grip.js?v=4672ef23"></script><script src="js/clubcam.js?v=4672ef23"></script><script src="js/arcview.js?v=4672ef23"></script><script src="js/controller.js?v=4672ef23"></script><script src="js/input.js?v=4672ef23"></script><script src="js/coach.js?v=4672ef23"></script><script src="js/main.js?v=4672ef23"></script>
 </body></html>

@@ -54,6 +54,6 @@ const Pad = (() => {
   function halt(ms) { clearTimeout(stopT); stopT = setTimeout(() => { until = 0; drive(0); }, ms); }
   function rumble(v) { if (!dev || now() < until) return; v = Math.max(0, Math.min(255, Math.round(v))); if (now() - sent > 28 && Math.abs(v - level) > 6) drive(v); halt(130); }
   function buzz(ms, strong = 120) { if (!dev) return; until = now() + ms; drive(strong); halt(ms); }
-  return { open, close, buzz, rumble, parse, calibration, packet, crc32 };
+  return { get link() { return four ? bt ? 'PS4 Bluetooth' : 'PS4 USB' : bt ? 'PS5 Bluetooth' : 'PS5 USB'; }, open, close, buzz, rumble, parse, calibration, packet, crc32 };
 })();
 if (typeof module !== 'undefined') module.exports = Pad;

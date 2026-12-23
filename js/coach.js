@@ -68,6 +68,11 @@ const Coach = (() => {
     end: ['Go home and practise lah. Seriously. What the hell.', 'Tomorrow, same time. Bring a proper swing lah, damn it.'],
     hello: ['I am Trainer Acu. Don\'t waste my damn time, ya.'], again: ['Again. Harder lah, damn it!'], ready: ['Okay. Now I know your power.'], ace: ['Hole in one! Holy shit! Tonight you belanja everybody, ya!']
   };
+  /* short calls that help you hold the phone or controller right before each swing */
+  const AIM = {
+    coach: { down: 'Point it down at the ball.', steep: 'Too steep. Point it out at the ball.', screen_left: 'Turn the screen to your left, at the target.', screen_right: 'Turn the screen to your right, at the target.', buttons_left: 'Turn the buttons to your left, at the target.', buttons_right: 'Turn the buttons to your right, at the target.', left: 'Twist it a little left.', right: 'Twist it a little right.', still: 'Good. Keep still.' },
+    acu: { down: 'Point it down lah, at the ball!', steep: 'Too steep lah! Point it out at the ball.', screen_left: 'Screen to your left lah, at the target.', screen_right: 'Screen to your right lah, at the target.', buttons_left: 'Buttons to your left lah, at the target.', buttons_right: 'Buttons to your right lah, at the target.', left: 'Twist left a bit.', right: 'Twist right a bit.', still: 'Okay, good. Don\'t move ah.' }
+  }; for (const [w, L] of [['coach', LINES], ['acu', ACU]]) for (const k in AIM[w]) L['aim_' + k] = [AIM[w][k]];
   const VOICES = { coach: { name: 'Coach', lines: LINES }, acu: { name: 'Trainer Acu', lines: ACU } }; let who = 'coach';
   const used = {};
   function line(k) { const l = VOICES[who].lines[k]; if (!l) return ''; const u = who + k; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === used[u]) i = (i + 1) % l.length; used[u] = i; return l[i]; }

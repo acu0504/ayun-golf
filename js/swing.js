@@ -26,6 +26,8 @@ const Swing = (() => {
       if (fresh) this.on.ready && this.on.ready();
     }
     cancel(why) { this.reset(); this.on.cancel && this.on.cancel(why); }
+    /* a gap in the readings, or a club that left the arc altogether, means there is nothing honest to score */
+    lost() { const q = this.s.filter(x => x.t >= this.start); let far = 0; for (let i = 1; i < q.length; i++) { if (q[i].t - q[i - 1].t > .12 && q[i].t > this.top.t) return true; if (Math.abs(q[i].dev) > 72) far++; } return far > q.length * .12; }
     feed(x) {
       if (this.state === 'idle') return;
       const go = this.putt ? 3 : 10, drop = this.putt ? 1.5 : 7, min = this.putt ? 6 : this.p.minBack;
@@ -48,6 +50,7 @@ const Swing = (() => {
         if (x.th <= 0) {
           const k = prev && prev.th > x.th ? prev.th / (prev.th - x.th) : 1;
           const mix = n => prev && prev[n] != null && x[n] != null ? prev[n] + (x[n] - prev[n]) * k : x[n];
+          if (gyro(this.src) && this.lost()) return this.cancel('unread');
           this.hit = { t: mix('t'), th: 0, dev: mix('dev'), sp: Math.max(prev ? prev.sp : 0, x.sp), face: mix('face'), pl: mix('pl') };
           this.state = 'through';
           this.on.impact && this.on.impact(analyse(this));
@@ -68,6 +71,12 @@ const Swing = (() => {
     }
     return null;
   };
+  /* the swing so far as one clean curve, [th, dev] pairs: every reading counts, evened out over a few hundredths of a second */
+  function curve(s, want = 150) {
+    const out = [], n = s.length; if (!n) return out; const step = Math.max(.004, (s[n - 1].t - s[0].t) / want), W = .02; let a = 0, next = s[0].t;
+    for (let i = 0; i < n; i++) { const t = s[i].t; if (t < next && i < n - 1) continue; next = t + step; while (s[a].t < t - W) a++; let k = 0, dv = 0, th = 0; const near = Math.min(W, s[n - 1].t - t + .001, t - s[0].t + .001); for (let j = a; j < n && s[j].t <= t + near; j++) if (s[j].t >= t - near) { const w = 1 - Math.abs(s[j].t - t) / (near + .002); k += w; dv += w * s[j].dev; th += w * s[j].th; } out.push([th / k, dv / k]); }
+    return out;
+  }
   const fall = (v, free, bad) => 100 * clamp(1 - (Math.abs(v) - free) / (bad - free), 0, 1);
 
   function analyse(d) {
@@ -93,16 +102,18 @@ const Swing = (() => {
       tempo: 100 * clamp(1 - (Math.abs(Math.log(ratio / want)) - .1 * tight) / (.85 * tight), 0, 1),
       release: 100 * clamp(1 - (release - .3) / (.5 * tight), 0, 1)
     };
-    const score = Math.round(parts.plane * .42 + parts.match * .2 + parts.tempo * .26 + parts.release * .12);
+    let score = Math.round(parts.plane * .42 + parts.match * .2 + parts.tempo * .26 + parts.release * .12);
+    /* the score can never be better than the arc that is drawn, going back as well as coming down */
+    if (gyro(src)) { let q = 0, far = 0; for (const x of curve(back, 60).concat(curve(down, 60))) { q += x[1] * x[1]; far = Math.max(far, Math.abs(x[1])); } q = Math.sqrt(q / 120); score = Math.min(score, Math.round(30 + 70 * Math.min(fall(q, p.free * 1.3 * tight, p.bad * 1.1 * tight), fall(far, p.free * 2.6 * tight, p.bad * 2.2 * tight)) / 100)); }
     // path: is the club still moving outward (+) or cutting inward (-) through the last 40 degrees?
     const hand = d.left ? -1 : 1, d40 = at(down, Math.min(40, top.th * .5));
     let path = d40 == null ? 0 : Math.atan((hit.dev - d40) / Math.min(40, top.th * .5)) * 57.3 * .6 * hand;
     let face = hit.face; const measured = face != null;
     if (!measured) { path = clamp(path, -10, 10); face = clamp(hand * (-hit.dev * .5 + (ratio < 2 && !putt ? 3 : 0)), -10, 10); }
-    const r = {
+    const up = curve(back, 40), r = {
       src, putt, score, parts, ratio, bt, dt, topTh: top.th, rms, over, worst: { th: worst.th, dev: worst.dev }, release,
       rate: hit.pl == null ? null : Math.abs(hit.pl), clip: down.slice(-8).some(x => x.clip), speed: near, power: near / p.ref, path: clamp(path, -30, 30), face: clamp(face, -90, 90), low: clamp(hit.dev, -45, 45), slow: clamp(near / (pk.sp || 1), 0, 1), measured,
-      trace: thin(back, 40).concat(thin(down, 40)).map(x => [Math.round(x.th * 10) / 10, Math.round(x.dev * 10) / 10]), split: Math.min(back.length, 40)
+      trace: up.concat(curve(down, 40)).map(x => x.map(v => Math.round(v * 10) / 10)), split: up.length
     };
     r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
     return r;
@@ -174,11 +185,13 @@ const Swing = (() => {
     }
   }
 
-  /* where the club face points, from gravity alone. The club end is the phone's top edge or the controller's trigger side. The face is the
-     left edge for a right-hander and the right edge for a left-hander. u: up, in the device's own axes. face: degrees open, negative is shut */
+  /* where the club face points, from gravity alone. The club end is the phone's top edge, or the controller's far handle: one handle sits in the
+     hands and the rest sticks out like a club. The face is the front: the phone's screen or the controller's buttons, held sideways to look at the target.
+     u: up, in the device's own axes. face: degrees open, negative is shut */
+  const shaft = (u, pad, left) => pad ? [Math.abs(u[0]) > .17 ? -Math.sign(u[0]) : left ? 1 : -1, 0, 0] : [0, 1, 0];
   function facing(u, pad, left) {
-    const s = pad ? [0, 0, -1] : [0, 1, 0], tilt = Math.asin(clamp(-V.dot(u, s), -1, 1)) * DEG, L = V.cross(u, s), l = Math.hypot(...L); if (l < .2) return { tilt, face: null, ok: false };
-    const side = left ? -1 : 1, to = V.mul(L, side / l), c = [-side, 0, 0], face = Math.atan2(V.dot(V.cross(to, c), s), V.dot(to, c)) * DEG * side; return { tilt, face, ok: tilt > 15 && tilt < 78 && Math.abs(face) <= 45 };
+    const s = shaft(u, pad, left), tilt = Math.asin(clamp(-V.dot(u, s), -1, 1)) * DEG, L = V.cross(u, s), l = Math.hypot(...L); if (l < .2) return { tilt, face: null, ok: false };
+    const side = left ? -1 : 1, to = V.mul(L, side / l), c = pad ? [0, 1, 0] : [0, 0, 1], face = Math.atan2(V.dot(V.cross(to, c), s), V.dot(to, c)) * DEG * side; return { tilt, face, ok: tilt > 12 && tilt < 82 && Math.abs(face) <= 50 };
   }
   /* follows which way is up while the device moves: the gyroscope for quick turns, gravity to keep it true */
   class Level {
@@ -206,21 +219,28 @@ const Swing = (() => {
      swing from the way it turns, and measure everything against that plane. */
   class MotionTracker {
     constructor(det) { this.d = det; this.left = false; this.gravity = 1; this.clear(); }
-    clear() { this.q = [1, 0, 0, 0]; this.still = 0; this.bias = [0, 0, 0]; this.acc = []; this.set = false; this.lt = null; this.fresh(); this.hint = ''; }
+    clear() { this.q = [1, 0, 0, 0]; this.w0 = null; this.calm = 9; this.still = 0; this.rest = 0; this.bias = [0, 0, 0]; this.acc = []; this.set = false; this.lt = null; this.fresh(); this.hint = ''; }
     fresh() { this.n = null; this.buf = []; this.th = 0; this.fits = 0; this.hist = []; this.again = 0; }
     /* w: rotation rate about device x,y,z in rad/s; a: acceleration including gravity; t: seconds */
     push(w, a, t) {
       if (this.lt == null) { this.lt = t; return; }
-      const dt = clamp(t - this.lt, .001, .1); this.lt = t;
-      const st = this.d.state, putt = this.d.putt;
-      if ((st === 'idle' || st === 'address') && Math.hypot(...w) < (putt ? .22 : .5)) {
-        this.still += dt; this.acc.push([...w, ...a]); if (this.acc.length > 24) this.acc.shift();
+      const dt = clamp(t - this.lt, 0, .25); if (!dt) return; this.lt = t;       // a wireless controller can lose readings: its own clock says how long the gap was
+      const st = this.d.state, putt = this.d.putt; this.calm += (Math.hypot(...w) - this.calm) * Math.min(1, dt / .05);
+      /* Hands are never quite still. Lock the start once they settle, and after that only lock again when they are calmer still:
+         a slow takeaway has to count as part of the swing. */
+      if ((st === 'idle' || st === 'address') && !this.n && this.calm < (putt ? .16 : this.set ? .2 : .5)) {
+        this.still += dt; this.acc.push([...w, ...a, dt]); let span = 0; for (const r of this.acc) span += r[6]; while (span > .3) span -= this.acc.shift()[6];
         if (this.still > .35) { this.zero(); this.still = .1; }
       } else { this.still = 0; this.acc = []; }
-      if (!this.set) return;
-      const g = V.sub(w, this.bias), l = Math.hypot(...g), k = l > 1e-6 ? Math.sin(l * dt / 2) / l : dt / 2;
+      /* moved, but then settled over the ball again without swinging: that is a new address, not half a swing */
+      if (this.n && (st === 'back' || st === 'address') && this.calm < .3) {
+        this.rest += dt; this.acc.push([...w, ...a, dt]); let span = 0; for (const r of this.acc) span += r[6]; while (span > .3) span -= this.acc.shift()[6];
+        if (this.rest > .7) { const u = V.norm(V.mul(this.acc.reduce((m, r) => V.add(m, r.slice(3, 6)), [0, 0, 0]), this.gravity)), f = facing(u, this.anyAxis, this.left); this.rest = .4; if (this.hold && f.ok && Math.abs(f.tilt - this.hold.tilt) < 18) { this.d.reset(); this.zero(); this.still = .1; return; } }
+      } else this.rest = 0;
+      const old = this.w0 || w; this.w0 = w; if (!this.set) return;
+      const g = [0, 1, 2].map(i => (w[i] + old[i]) / 2 - this.bias[i]), l = Math.hypot(...g), k = l > 1e-6 ? Math.sin(l * dt / 2) / l : dt / 2;
       this.q = qmul(this.q, [Math.cos(l * dt / 2), g[0] * k, g[1] * k, g[2] * k]);
-      const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, th: 0, dev: 0, g: qrot(this.q, g), clip: w.some(v => Math.abs(v) * DEG > 1980) };      // most of these sensors stop reading near 2000 degrees a second
+      const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, dt, th: 0, dev: 0, g: qrot(this.q, g), clip: w.some(v => Math.abs(v) * DEG > 1980) };      // most of these sensors stop reading near 2000 degrees a second
       if (!this.n) {                                    // not turning yet, or only just
         const turn = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG; this.buf.push(x);
         if (turn < (putt ? 1.5 : 4)) this.buf = this.buf.slice(-2);
@@ -252,7 +272,8 @@ const Swing = (() => {
     place(x, near) {
       const raw = -Math.atan2(V.dot(x.s, this.tg), V.dot(x.s, this.u)) * DEG; x.th = raw + 360 * Math.round((near - raw) / 360);
       x.dev = Math.asin(clamp(V.dot(x.s, this.n), -1, 1)) * DEG - this.c0;
-      x.pl = V.dot(x.g, this.n) * DEG; x.sp = Math.abs(x.pl);      // only turning round the swing counts as speed: rolling the wrists spins the handle, not the club head
+      x.pl = V.dot(x.g, this.n) * DEG; if (Math.abs(x.dev + this.c0) > 62 && near != null && x.dt) x.th = near - x.pl * x.dt;      // almost along the axis its angle means little, so follow the turning instead
+      x.sp = Math.abs(x.pl);      // only turning round the swing counts as speed: rolling the wrists spins the handle, not the club head
       const f = qrot(x.q, this.tg); x.face = Math.atan2(V.dot(f, this.n), V.dot(f, this.tg)) * DEG * (this.left ? -1 : 1);
     }
     /* once there is enough of the backswing to see its true plane, measure the whole swing against that */
@@ -264,9 +285,10 @@ const Swing = (() => {
     }
     zero() {
       const n = this.acc.length, m = [0, 0, 0, 0, 0, 0]; for (const r of this.acc) r.forEach((v, i) => m[i] += v / n);
-      this.up = V.norm(V.mul(m.slice(3), this.gravity)); this.bias = m.slice(0, 3); this.q = [1, 0, 0, 0]; this.fresh();
-      const y = this.up[1], m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.s0 = this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : Math.abs(y) > .3 ? [0, y > 0 ? -1 : 1, 0] : V.mul(this.up, -1);     // the lower end of the phone is the club end
-      const o = facing(this.up, this.anyAxis, this.left); this.addr = o.ok ? o.face * (this.left ? -1 : 1) : 0; if (o.ok && this.anyAxis) this.s0 = [0, 0, -1];      // how far right of the target the face starts
+      this.up = V.norm(V.mul(m.slice(3, 6), this.gravity)); let off = 0; for (const r of this.acc) off = Math.max(off, Math.hypot(r[0] - m[0], r[1] - m[1], r[2] - m[2])); if (off < .03 && Math.hypot(...m.slice(0, 3)) < .09) this.bias = m.slice(0, 3); this.q = [1, 0, 0, 0]; this.fresh();
+      const o = facing(this.up, this.anyAxis, this.left), m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.hold = o;
+      this.s0 = o.ok || Math.abs(o.tilt) > 17 && !this.anyAxis ? shaft(this.up, this.anyAxis, this.left).map(v => o.tilt < 0 ? -v : v) : this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : V.mul(this.up, -1);
+      this.addr = o.ok ? o.face * (this.left ? -1 : 1) : 0;      // how far right of the target the face starts
       this.set = true; this.d.address(this.lt);
     }
   }
@@ -328,6 +350,6 @@ const Swing = (() => {
     }
   }
 
-  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
+  return { curve, PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;
