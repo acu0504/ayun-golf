@@ -14,6 +14,7 @@ const Swing = (() => {
   };
 
   PROFILE.pad = PROFILE.motion; PROFILE.stick = { full: 210, half: 105, ref: 1000, minBack: 30, free: 3, bad: 20 };
+  let tight = 1; const strict = k => { tight = k; };        // how strict the scoring is: below 1 forgives less
   const gyro = s => s === 'motion' || s === 'pad' || s === 'remote';
 
   class Detector {
@@ -87,10 +88,10 @@ const Swing = (() => {
     const release = top.th > 0 ? pk.th / top.th : 0;
     const near = down.slice(-4).reduce((a, x) => Math.max(a, x.sp), 0);
     const parts = {
-      plane: fall(rms, p.free, p.bad),
-      match: fall(over, p.free * .8, p.bad * .9),
-      tempo: 100 * clamp(1 - (Math.abs(Math.log(ratio / want)) - .1) / .85, 0, 1),
-      release: 100 * clamp(1 - (release - .3) / .5, 0, 1)
+      plane: fall(rms, p.free * tight, p.bad * tight),
+      match: fall(over, p.free * .8 * tight, p.bad * .9 * tight),
+      tempo: 100 * clamp(1 - (Math.abs(Math.log(ratio / want)) - .1 * tight) / (.85 * tight), 0, 1),
+      release: 100 * clamp(1 - (release - .3) / (.5 * tight), 0, 1)
     };
     const score = Math.round(parts.plane * .42 + parts.match * .2 + parts.tempo * .26 + parts.release * .12);
     // path: is the club still moving outward (+) or cutting inward (-) through the last 40 degrees?
@@ -114,7 +115,7 @@ const Swing = (() => {
     const b = base || { face: 0, low: 0 }, open = left ? -1 : 1, what = r.src === 'pad' ? 'controller' : 'phone';
     const set = r.addr || 0; r.turn = clamp(r.face + set - b.face, -90, 90); const early = Math.abs(set) > 5 && set * r.turn > 0 && Math.abs(set) > Math.abs(r.turn) * .6, ns = Math.round(Math.abs(set));
     r.z = clamp(r.low - b.low - Math.max(0, r.release - .3) * 35 - Math.max(0, .75 - r.slow) * 40 + Math.max(0, 1.8 - r.ratio) * 8, -40, 40);
-    r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4) / 32, 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4) / 16, 0, 1);
+    r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4 * tight) / (32 * tight), 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4 * tight) / (16 * tight), 0, 1);
     r.score = Math.round(r.arc * (.35 + .4 * r.parts.face / 100 + .25 * r.parts.low / 100));
     const lf = (100 - r.parts.face) * .4, lz = (100 - r.parts.low) * .25, n = Math.round(Math.abs(r.turn));
     if (Math.max(lf, lz) > Math.max(6, 100 - r.arc)) r.tip = lf >= lz
@@ -125,7 +126,7 @@ const Swing = (() => {
   }
   /* the shot a graded swing hits. L: show = how much of a miss reaches the ball, strike = how strict contact is (more is stricter) */
   function flight(r, L, left) {
-    const s = left ? -1 : 1, f = Math.sign(r.turn) * 26 * Math.tanh(Math.max(0, Math.abs(r.turn) - 3) / 45), pa = 12 * Math.tanh(r.path / 22);
+    const s = left ? -1 : 1, f = Math.sign(r.turn) * 26 * Math.tanh(Math.max(0, Math.abs(r.turn) - 3 * tight) / 45), pa = 12 * Math.tanh(r.path / 22);
     const start = (f * .8 + pa * .2) * L.show; let curve = clamp((f - pa) * 1.9 * L.show, -45, 45), v = 1 - .008 * Math.abs(f) * L.show, loft = clamp(1 + f * s * .02 * L.show, .55, 1.15), spin = 1, name = '';
     const over = Math.abs(r.z) - 6 / L.strike, k = clamp(over / 7, 0, 1), m = clamp((80 - r.arc) / 55, 0, 1) * L.strike, e = Math.min(1, m), a = r.parts;
     if (over > 0 && r.z < 0) { if (over < 7) { name = 'Hit it fat'; v *= .88 - .28 * k; loft *= 1.08; spin = .7; } else { name = 'Chunked it'; v *= .3; loft *= .9; spin = .4; } }
@@ -327,6 +328,6 @@ const Swing = (() => {
     }
   }
 
-  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level };
+  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;
