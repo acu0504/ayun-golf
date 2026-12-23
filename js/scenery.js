@@ -94,9 +94,11 @@ vec3 air(vec3 d){float y=max(d.y,0.);vec3 c=mix(vec3(.62,.80,.95),vec3(.035,.17,
   function trees(lod) {                        // rain tree, angsana, coconut palm, casuarina, shrub, oil palm
     const out = [], near = !lod, n = (a, b) => near ? LITE ? Math.round(a * .58) : a : b, sz = near ? LITE ? 1.24 : 1 : 1.8;
     { const m = maker(), R = rng(21); m.limb([0, -.5, 0], [.12, 2.5, .05], .5, .33, '#2a2622', '#565047', 9); const L = []; for (let k = 0; k < 9; k++) { const a = k * .698 + R() * .3, r = 3.5 + R() * .9; L.push([Math.cos(a) * r, 6.3 + R() * .8, Math.sin(a) * r, 1.75 + R() * .5, .5]); } for (let k = 0; k < 5; k++) { const a = k * 1.257 + .4; L.push([Math.cos(a) * 1.9, 7.5 + R() * .4, Math.sin(a) * 1.9, 1.9, .5]); } L.push([0, 8, 0, 1.8, .5]);
+      if (!near) for (const a of [.3, 2.4, 4.5]) m.limb([.1, 2.2, 0], [Math.cos(a) * 2.6, 6.4, Math.sin(a) * 2.6], .27, .1, '#474139', '#3a342b', 4);
       if (near) for (let k = 0; k < 6; k++) { const a = k * 1.05 + .2, e = [Math.cos(a) * 1.7, 4.7 + R() * .5, Math.sin(a) * 1.7]; m.limb([.12, 2.3, .05], e, .24, .13, '#474139', '#443d33', 6); for (const d of [-.35, .3]) m.limb(e, [Math.cos(a + d) * 3.5, 6.3, Math.sin(a + d) * 3.5], .12, .04, '#463b2e', '#3a3126', 4); }
       m.crown(R, L, n(270, 46), .46 * sz, 'broad', '#1b3012', '#86a048', 5.3, 9); out.push(m.done()); }
     { const m = maker(), R = rng(22); m.limb([0, -.5, 0], [0, 3.2, 0], .34, .22, '#282521', '#514b42', 8); const L = []; for (let k = 0; k < 11; k++) { const h = 1 - 2 * (k + .5) / 11, a = k * 2.399, q = Math.sqrt(1 - h * h); L.push([Math.cos(a) * q * 2.3 * (.9 + R() * .25), 6.3 + h * 2.4, Math.sin(a) * q * 2.3 * (.9 + R() * .25), 1.35 + R() * .5, .88]); } L.push([0, 6.5, 0, 2.2, .95]);
+      if (!near) m.limb([0, 3, 0], [0, 6, 0], .22, .1, '#443829', '#3b3024', 5);
       if (near) for (let k = 0; k < 6; k++) { const a = k * 1.05; m.limb([0, 2.9, 0], [Math.cos(a) * 1.8, 5.4 + (k % 3) * .7, Math.sin(a) * 1.8], .15, .05, '#443829', '#3b3024', 5); }
       m.crown(R, L, n(240, 40), .52 * sz, 'broad', '#16300f', '#6b9240', 3.8, 9.8); out.push(m.done()); }
     const palm = (seed, H, r0, K, len, w, A_, B_, sag, lean) => { const m = maker(), R = rng(seed); let a = [0, -.4, 0]; const S0 = 7; for (let i = 1; i <= S0; i++) { const t = i / S0, b = [lean * t * t, H * t, lean * .3 * t]; m.limb(a, b, r0 * (1.15 - .4 * (t - 1 / S0)), r0 * (1.15 - .4 * t), i % 2 ? '#524b40' : '#5f574b', i % 2 ? '#79705f' : '#716857', 9); a = b; } const top = new T.Vector3(...a), one = new T.Color(), A = new T.Color(A_), B = new T.Color(B_), dry = new T.Color('#8a7440');
@@ -147,7 +149,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.02,1.15,.5)*directionalLig
       fragmentShader: 'uniform float uT;varying vec3 vW;\n#include <common>\n#include <fog_pars_fragment>\n' + NOISE + SKY + `void main(){vec3 v=cameraPosition-vW;float dd=length(v);v/=dd;vec2 p=vW.xz;float e=.12,cl=1./(1.+dd*.05);
 #define RIP(q) (nn(q*.9+vec2(uT*.5,uT*.2))*.55+nn(q*2.3-vec2(uT*.4,-uT*.6))*.3+nn(q*5.7+uT*.8)*.12)
 float a=RIP(p),b=RIP(p+vec2(e,0.)),c=RIP(p+vec2(0.,e));vec3 n=normalize(vec3((a-b)*.034*cl/e,1.,(a-c)*.034*cl/e));vec3 r=reflect(-v,n);r.y=abs(r.y);
-float bank=.10+.07*nn(vec2(atan(r.x,r.z)*22.,1.))+.03*nn(vec2(atan(r.x,r.z)*60.,4.));vec3 s=air(r);s=mix(vec3(.022,.046,.02),s,smoothstep(bank-.07,bank+.13,r.y));
+float bank=.10+.07*nn(vec2(atan(r.x,r.z)*22.,1.))+.03*nn(vec2(atan(r.x,r.z)*60.,4.));vec3 s=air(r);s=mix(vec3(.022,.046,.02),s,max(smoothstep(bank-.07,bank+.13,r.y),.5*smoothstep(12.,110.,dd)));
 float cld=smoothstep(.48,.7,fbm(r.xz/(r.y+.16)*1.15));s=mix(s,vec3(.85,.89,.92),cld*.55*smoothstep(.12,.35,r.y));
 float f=.04+.96*pow(1.-max(dot(v,n),0.),4.);vec3 deep=mix(vec3(.018,.060,.055),vec3(.035,.085,.06),nn(p*.03));vec3 k=mix(deep,s,clamp(f+.12,0.,1.));k+=vec3(1.,.9,.7)*pow(max(dot(r,SUN),0.),420.)*2.5;gl_FragColor=vec4(k,1.);
 #include <tonemapping_fragment>
