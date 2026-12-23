@@ -19,15 +19,15 @@
 
   /* ---------- 3D ---------- */
   const R = new T.WebGLRenderer({ canvas: $('#scene'), antialias: true, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .3, 24000);
-  scene.fog = new T.Fog('#c5dde2', 350, 8500); let ratio = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.6);
-  const sun = new T.DirectionalLight('#fff1cf', 2.7); sun.position.set(-500, 620, -450); scene.add(sun, new T.HemisphereLight('#d5ecff', '#5d7a43', 1.75));
+  scene.fog = new T.Fog('#a9c4d0', 220, 7500); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; let ratio = Math.min(devicePixelRatio || 1, small ? 1.7 : 1.6);
+  const sun = new T.DirectionalLight('#ffeccb', 3.9); sun.position.copy(Scenery.SUN).multiplyScalar(40); sun.castShadow = true; sun.shadow.mapSize.set(quality ? 2048 : 1024, quality ? 2048 : 1024); Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 20, far: 60 }); sun.shadow.normalBias = .012; sun.shadow.radius = 3; scene.add(sun, sun.target, new T.HemisphereLight('#c4dcf2', '#7a8450', 1.9));
   const sky = Course3D.sky(); scene.add(sky);
   const ballM = new T.Mesh(new T.SphereGeometry(.0214, 16, 12), new T.MeshLambertMaterial({ color: '#fff', emissive: '#777' })), shade = new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0c2413', transparent: true, opacity: .35, depthWrite: false }));
   const man = Course3D.golfer(); scene.add(ballM, shade, man);
-  const manShade = new T.Mesh(new T.CircleGeometry(.62, 24).rotateX(-Math.PI / 2), shade.material); scene.add(manShade);
-  const DOTS = 46, dots = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({ color: '#fffdf6', transparent: true, opacity: .85, fog: false }), DOTS); dots.frustumCulled = false; scene.add(dots);
-  const ring = new T.Mesh(new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#d8202c', side: T.DoubleSide, transparent: true, opacity: .9, depthTest: false, fog: false })); scene.add(ring);
-  const trailN = 240, trailG = new T.BufferGeometry(); trailG.setAttribute('position', new T.BufferAttribute(new Float32Array(trailN * 3), 3)); const trail = new T.Line(trailG, new T.LineBasicMaterial({ color: '#fffdf6', transparent: true, opacity: .8, fog: false })); trail.frustumCulled = false; scene.add(trail); let trailC = 0;
+  const manShade = new T.Mesh(new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false })); scene.add(manShade);
+  const DOTS = 46, dots = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({ color: '#fffdf6', transparent: true, opacity: .85, fog: false, toneMapped: false }), DOTS); dots.frustumCulled = false; scene.add(dots);
+  const ring = new T.Mesh(new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#d8202c', side: T.DoubleSide, transparent: true, opacity: .9, depthTest: false, fog: false, toneMapped: false })); scene.add(ring);
+  const trailN = 240, trailG = new T.BufferGeometry(); trailG.setAttribute('position', new T.BufferAttribute(new Float32Array(trailN * 3), 3)); const trail = new T.Line(trailG, new T.LineBasicMaterial({ color: '#fffdf6', transparent: true, opacity: .8, fog: false, toneMapped: false })); trail.frustumCulled = false; scene.add(trail); let trailC = 0;
   const m4 = new T.Matrix4(), look = new T.Vector3(), eye = new T.Vector3(), lookT = new T.Vector3(), eyeT = new T.Vector3();
   const fwd = a => ({ x: Math.sin(a), z: -Math.cos(a) }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -121,7 +121,7 @@
     const pf = Object.assign({}, Swing.PROFILE[Input.mode || 'motion']); const ft = Input.mode === 'pad' ? set.topPad : V.mode === 'motion' ? set.top : 0; if (ft) { pf.full = ft; pf.half = ft * .5; } V.target = c.putt ? G.ideal : G.mode === 'train' && G.drill === 'half' ? pf.half : pf.full; if (V.last && V.last.putt !== V.putt) V.last = null;
     G.phase = 'address'; Input.arm(false); Input.arm(true); hint(Input.mode === 'touch' ? c.putt ? 'Drag from the ball back to the mark, then through' : 'Drag from the ball, back round the ring, then through' : Swing.gyro(Input.mode) ? 'Hold still until it beeps' : Input.mode === 'camera' ? 'Stand back so I can see you, hands low' : link ? 'Swing with the paired phone' : 'Choose how to swing');
     preview(); hud(); drawMini(); trail.visible = false; trailC = 0; sendCtx();
-    const f = fwd(G.aim), s = V.left ? -1 : 1, r = { x: -f.z * s, z: f.x * s }, mx_ = b.x - r.x * 1.13 - f.x * .13, mz_ = b.z - r.z * 1.13 - f.z * .13; man.position.set(mx_, scene3.height(mx_, mz_), mz_); man.rotation.y = Math.atan2(r.x, r.z); man.userData.set(0, V.left); manShade.position.set(man.position.x, man.position.y + .03, man.position.z);
+    const f = fwd(G.aim), s = V.left ? -1 : 1, r = { x: -f.z * s, z: f.x * s }, mx_ = b.x - r.x * 1.13 - f.x * .13, mz_ = b.z - r.z * 1.13 - f.z * .13; man.position.set(mx_, scene3.height(mx_, mz_), mz_); man.rotation.y = Math.atan2(r.x, r.z); man.userData.set(0, V.left); man.userData.club(c.id, c.putt); sun.target.position.copy(man.position); sun.position.copy(man.position).addScaledVector(Scenery.SUN, 40); manShade.position.set(man.position.x, man.position.y + .03, man.position.z);
     const tall = innerHeight > innerWidth, back = c.putt ? tall ? 3.9 : 3.1 : tall ? 7.2 : 5.4, h = c.putt ? tall ? 2.1 : 1.75 : tall ? 3.1 : 2.5, sx = tall ? -.45 * s : .45 * s; eyeT.set(b.x - f.x * back - f.z * sx, 0, b.z - f.z * back + f.x * sx); eyeT.y = Math.max(b.y + h, scene3.height(eyeT.x, eyeT.z) + 1.2); const far = c.putt ? Math.min(d, 9) : 34; lookT.set(b.x + f.x * far, b.y + (c.putt ? 0 : tall ? -1.4 : 1.6), b.z + f.z * far); if (fresh) { eye.copy(eyeT); look.copy(lookT); }
   }
   /* read the green: find the aim and pace that drop a perfect stroke, so practice is about the stroke */
@@ -238,7 +238,7 @@
   function drawMini() {
     const s = scene3, p = s.hole.path, a = p[0], b = [s.pin.x, s.pin.z], I = s.mapInfo, ang = Math.atan2(b[0] - a[0], -(b[1] - a[1])), L = Math.hypot(b[0] - a[0], b[1] - a[1]), W = mc.width, H = mc.height, k = Math.min(H * .78 / L, W / 110), cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
     const tf = c => { c.setTransform(1, 0, 0, 1, W / 2, H / 2); c.rotate(-ang); c.scale(k, k); c.translate(-cx, -cz); };
-    if (!mini0) { mini0 = Object.assign(document.createElement('canvas'), { width: W, height: H }); const c = mini0.getContext('2d'); c.fillStyle = '#47822f'; c.fillRect(0, 0, W, H); tf(c); c.drawImage(s.map, I.x0, I.z0, s.map.width / I.px, s.map.height / I.px); }
+    if (!mini0) { mini0 = Object.assign(document.createElement('canvas'), { width: W, height: H }); const c = mini0.getContext('2d'); c.fillStyle = '#4b6c2c'; c.fillRect(0, 0, W, H); tf(c); c.drawImage(s.map, I.x0, I.z0, s.map.width / I.px, s.map.height / I.px); }
     mx.setTransform(1, 0, 0, 1, 0, 0); mx.drawImage(mini0, 0, 0); tf(mx); const q = G.live && G.phase === 'flight' ? G.live : G.ball; if (G.phase === 'address' && G.land) { mx.beginPath(); mx.moveTo(q.x, q.z); mx.lineTo(G.land.x, G.land.z); mx.strokeStyle = '#fffdf6'; mx.setLineDash([5 / k, 6 / k]); mx.lineWidth = 3 / k; mx.stroke(); mx.setLineDash([]); }
     const dot = (x, z, r, f) => { mx.beginPath(); mx.arc(x, z, r / k, 0, 7); mx.fillStyle = f; mx.fill(); mx.lineWidth = 2.5 / k; mx.strokeStyle = '#10231d'; mx.stroke(); }; dot(s.pin.x, s.pin.z, 7, '#d8202c'); dot(q.x, q.z, 8, '#fff');
   }
@@ -263,10 +263,10 @@
       const b = fly || G.phase === 'wait' && G.live ? G.live : G.ball, d = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), r = Math.max(1, d * (G.club.putt ? .16 : .24)); ballM.position.set(b.x, b.y + .0214 * r, b.z); ballM.scale.setScalar(r); const gy = scene3.height(b.x, b.z); shade.position.set(b.x + .02 * r, gy + .02, b.z + .01 * r); shade.scale.setScalar(.03 * r);
       if (fly) { const f = Math.min(1, G.flyT / .35); man.userData.set(-140 * f, V.left); } man.visible = manShade.visible = !(fly && G.flyT > 1) && G.phase !== 'wait';
     }
-    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t);
+    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, fly: G.phase === 'flight' });
   }
   function frame(ms) {
-    requestAnimationFrame(frame); if (window.__ayun && __ayun.hold) return; const dt = Math.min(.1, (ms - pt) / 1000 || .016); pt = ms; if (dt > .034) slow++; else slow = Math.max(0, slow - .5); if (slow > 40 && ratio > .8) { ratio *= .8; slow = 0; layout(); }
+    requestAnimationFrame(frame); if (window.__ayun && __ayun.hold) return; const dt = Math.min(.1, (ms - pt) / 1000 || .016); pt = ms; if (dt > .034) slow++; else slow = Math.max(0, slow - .5); if (slow > 40) { slow = 0; if (ratio > 1.1 || Scenery.lean && ratio > .8) { ratio *= .8; layout(); } else if (!Scenery.lean) { Scenery.lean = true; sun.castShadow = false; } }
     advance(dt); place(dt, ms / 1000); R.render(scene, cam); if (G.mode !== 'home') ArcView.draw();
   }
   window.__ayun = { G, set, act, shot, advance, stance, enter, home, holed, hold: false, step(dt = 1 / 60, t = 1) { advance(dt); place(dt, t); }, render() { R.render(scene, cam); ArcView.draw(); }, get scene3() { return scene3; }, scene, cam, R, eyeT, lookT, eye, look };
