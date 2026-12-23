@@ -34,7 +34,7 @@ return vec4(max(c,0.),clamp(a,0.,1.));}\n`;
 #ult .t.on b{animation:ultb .42s cubic-bezier(.12,.9,.2,1) both}#ult .t span{display:inline-block;margin-top:.55em;padding:.16em .7em .2em;background:var(--ut);color:#0b0b0d;font-size:clamp(17px,2.6vw,30px);line-height:1.15;font-weight:800;clip-path:polygon(0 0,100% 0,96% 100%,0 100%)}#ult .t.on span{animation:ults .3s .16s cubic-bezier(.1,.8,.2,1) both}
 @keyframes ultb{0%{transform:translateX(-18%) scale(1.5);clip-path:inset(-20% 100% -20% 0)}100%{transform:none;clip-path:inset(-20% -20% -20% -5%)}}@keyframes ults{0%{clip-path:polygon(0 0,0 0,0 100%,0 100%)}100%{clip-path:polygon(0 0,100% 0,96% 100%,0 100%)}}
 #ult button{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(9.5vh + 12px);min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif}#ult button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#ult.quick{visibility:visible}#ult.quick button{display:none}#ult.quick .t{top:256px;bottom:auto}#ult.quick .t b{font-size:clamp(34px,min(8.5vw,11vh),88px)}#hud{transition:opacity .2s}body.ulting #hud{opacity:0}body.ulting #hud *{pointer-events:none!important}
+#ult.quick{visibility:visible}#ult.quick button{display:none}#ult.quick .t{top:256px;bottom:auto}#ult.quick .t b{font-size:clamp(34px,min(8.5vw,11vh),88px)}@media(min-width:900px){#ult.quick .t{left:128px;padding-left:20px}}#hud{transition:opacity .2s}body.ulting #hud{opacity:0}body.ulting #hud *{pointer-events:none!important}
 #ult.calm .t b,#ult.calm .t span{animation:none!important}#ult.calm .bar{transition:none}`;
 
   function make(o) {

@@ -92,7 +92,7 @@
 
   /* ---------- home ---------- */
   function home() {
-    ult.stop(); G.ps = []; hand(); mates(); G.mode = 'home'; G.phase = 'wait'; Input.stop(); dress(); metronome(); clearTimeout(G.timer); $('#hud').hidden = true; $('#home').hidden = false; if (link) { link.leave && link.leave(); link = null; }
+    ult.stop(); const was = G.mode; G.ps = []; hand(); mates(); G.mode = 'home'; G.phase = 'wait'; Input.stop(); dress(); metronome(); clearTimeout(G.timer); $('#hud').hidden = true; $('#home').hidden = false; if (link && was === 'control') { link.leave && link.leave(); link = null; }
     man.visible = manShade.visible = ballM.visible = shade.visible = dots.visible = ring.visible = trail.visible = false; layout(); drawPick();
   }
   function drawPick() {
@@ -122,6 +122,7 @@
   const LVTXT = { easy: 'Beginner hides most of your miss, forgives a rough arc and lines up your putts.', real: 'Intermediate makes a poor swing cost you distance and direction, and you line up your own putts.', tour: 'Expert shows every miss in full and wants a tighter arc, with more wind and no help on the greens.', acu: 'Trainer Acu gives you half the room for error of Intermediate, and swears at you every time you make a mistake.' };
   const strictness = () => Object.entries(LEVEL).map(([k, v]) => [k, v.name]);
   function choose(then) {
+    if (link && then) { V.mode = 'motion'; return then(); }       // the paired phone is already the club
     const seg = (k, o) => `<div>${o.map(([v, t]) => `<button data-a="set" data-k="${k}" data-v="${v}" class="${String(k === 'hand' && me() ? me().hand : set[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const phone = matchMedia('(pointer:coarse)').matches;
     const opts = [['motion', 'Phone motion', 'Grip the phone like a club and swing it. A short guide shows how to hold it and where the club face points.'], ['camera', 'Camera, whole body', 'Stand 2 to 3 m back, facing the camera. Best for hand arc, tempo and sway. Video stays on this device.'], ['touch', 'Finger or mouse', 'Drag the club round the ring. Good for learning the game.']]; opts.push(['pad', 'PlayStation controller', phone ? 'Swinging the controller itself needs Chrome or Edge on a computer. On this device, use the thumbstick.' : 'PS5 or PS4. Grip it like a club and swing it. Works in Chrome or Edge, by USB or Bluetooth.']); opts.splice(3, 0, ['stick', 'Controller thumbstick', 'Xbox, PS5 or PS4, on a phone, iPad or computer. Pull a stick back, then push it through.']); if (!phone) opts.unshift(...opts.splice(navigator.hid && !window.claude ? 4 : 1, 1)); if (window.AYUN_DATA) opts.splice(opts.findIndex(o => o[0] === 'camera'), 1);
@@ -391,28 +392,57 @@
   }
 
   /* ---------- phone as the club, laptop or TV as the screen ---------- */
-  if (window.claude && claude.use) claude.use('room').then(r => { room = r; $('#bPair').hidden = !r; }, () => { $('#bPair').hidden = true; }); $('#bPair').hidden = true;
+  if (window.claude && claude.use) claude.use('room').then(r => { room = r; $('#bPair').hidden = !r; }, () => { $('#bPair').hidden = true; }); $('#bPair').hidden = !!(window.claude && claude.use) || !Pair.can;
   const num = (v, a, b) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : 0; };
   function clean(r) { if (!r || typeof r !== 'object' || !r.parts || !Array.isArray(r.trace) || !Array.isArray(r.tip)) return null; const o = { src: 'remote', putt: !!r.putt, measured: true, tip: r.tip.slice(0, 2).map(x => String(x).slice(0, 220)), parts: {}, worst: { th: 0, dev: 0 } }; for (const k of ['plane', 'match', 'tempo', 'release']) o.parts[k] = num(r.parts[k], 0, 100); for (const [k, a, b] of [['score', 0, 100], ['ratio', 0, 20], ['bt', 0, 9], ['dt', 0, 9], ['topTh', 0, 400], ['rms', 0, 90], ['over', -90, 90], ['release', 0, 1], ['speed', 0, 5000], ['rate', 0, 6000], ['power', 0, 5], ['path', -30, 30], ['face', -90, 90], ['turn', -90, 90], ['z', -40, 40], ['arc', 0, 100], ['split', 1, 40]]) o[k] = num(r[k], a, b); for (const k of ['face', 'low']) o.parts[k] = num(r.parts[k], 0, 100); o.clip = !!r.clip; if (r.rate == null) o.rate = null; o.score = Math.round(o.score); o.split = Math.round(o.split); o.trace = r.trace.slice(0, 82).map(p => [num(p && p[0], -200, 400), num(p && p[1], -90, 90)]); return o; }
   function sendCtx() { if (link && G.mode !== 'control') link.emit('ctx', { putt: !!G.club.putt, ideal: G.ideal || 0, half: G.mode === 'train' && G.drill === 'half', club: G.club.name }).catch(() => { }); }
-  $('#bPair').onclick = () => { audio(); sheet('<h2>Use a big screen</h2><p>Open this page on a laptop or TV browser and on your phone, signed in to the same account. The big screen shows the course and the phone is your club.</p><button class="btn hot wide" data-a="scr" style="margin-bottom:8px">This is the big screen</button><button class="btn wide" data-a="ph" style="margin-bottom:8px">This is my phone</button><button class="btn wide" data-a="x">Back</button>', { x: () => dlg.close(), scr: screenSide, ph: phoneSide }); };
+  $('#bPair').onclick = () => { audio(); if (!room) return matchMedia('(pointer:coarse)').matches && innerWidth < 1100 ? sheet(`<h2>Your phone as the club</h2><ol><li>On your laptop, open this website.</li><li>Press <b>Use a big screen</b> there. A code appears.</li><li>Point this phone's camera app at the code and open the link.</li></ol><p>Both need to be on the same Wi-Fi. They talk straight to each other, so nothing goes through another service.</p><button class="btn wide" data-a="x">Close</button>`, { x: () => dlg.close() }) : bigScreen(); sheet('<h2>Use a big screen</h2><p>Open this page on a laptop or TV browser and on your phone, signed in to the same account. The big screen shows the course and the phone is your club.</p><button class="btn hot wide" data-a="scr" style="margin-bottom:8px">This is the big screen</button><button class="btn wide" data-a="ph" style="margin-bottom:8px">This is my phone</button><button class="btn wide" data-a="x">Back</button>', { x: () => dlg.close(), scr: screenSide, ph: phoneSide }); };
+  /* the website: codes on both screens, then a direct link over the home network */
+  function bigScreen() {
+    sheet('<h2>Your phone as the club</h2><div id="pair"><div id="qr" role="img" aria-label="Code for your phone"></div><video id="qcam" muted playsinline></video></div><p id="dmsg" class="warn big" role="status">Allow the camera, so this screen can read your phone</p><ol><li>Point your phone\'s camera app at the code and open the link.</li><li>Tap <b>Start</b> on the phone. It shows a code of its own.</li><li>Hold the phone up to this screen\'s camera until it connects.</li></ol><p>Use the same Wi-Fi on both. They talk straight to each other. The camera picture never leaves this device, and the camera turns off once you are connected.</p><button class="btn wide" data-a="x">Cancel</button>', { x() { h.cancel(); if (link) { link.leave(); link = null; } dlg.close(); } });
+    const tell = t => { const m = $('#dmsg'); if (m) m.textContent = t; }, h = Pair.host($('#qr'), $('#qcam'), location.origin + location.pathname, k => tell({ ready: 'Scan the code with your phone', read: 'Got it. Connecting', lost: 'They could not reach each other. Check both are on the same Wi-Fi, then scan the new code' }[k]));
+    dlg.addEventListener('close', () => h.cancel(), { once: true });
+    h.done.then(l => { if (l) { link = l; screenLink(); tell('Connected. Follow the steps on your phone'); const p = $('#pair'); if (p) p.hidden = true; } }, e => { console.warn('pair', e); tell(/NotAllowed|NotFound|NotReadable/.test(e.name) ? 'This needs the camera on this screen. Allow it in the address bar, then try again' : 'Pairing did not start in this browser. Try Chrome or Edge'); });
+  }
   async function screenSide() {
     const code = String(1000 + Math.random() * 9000 | 0); try { link = await room.join('golf-' + code); } catch (e) { return sheet('<h2>Pairing is not available</h2><p>This page could not open a link between devices. You can still play on one device.</p><button class="btn wide" data-a="x">Close</button>', { x: () => dlg.close() }); }
+    screenLink();
+    sheet(`<h2>Enter this code on your phone</h2><p id="code" style="border:0">${code}</p><p>On the phone, open this page and choose Use a big screen, then This is my phone.</p><button class="btn wide" data-a="x">Cancel</button>`, { x() { link.leave(); link = null; dlg.close(); } });
+  }
+  function screenLink() {
     link.on('live', m => { if (G.phase === 'address' && m.data) { const s = { th: num(m.data.th, -200, 400), dev: num(m.data.dev, -60, 60) }; V.live = s; V.trail.push([s.th, s.dev]); man.userData.set(s.th, V.left); } });
     link.on('swing', m => { const r = clean(m.data && m.data.r); V.live = null; V.trail = []; if (r && !!r.putt === !!G.club.putt) shot(r); });
     link.on('hello', () => { V.mode = 'motion'; Input.stop(); dlg.open && dlg.close(); if (G.mode === 'home') sheet('<h2>Phone connected</h2><div class="row"><button class="btn hot" data-a="t">Train my arc</button><button class="btn" data-a="p">Play a round</button></div>', { t() { dlg.close(); enter('train'); }, p() { dlg.close(); enter('play'); } }); else stance(); });
-    sheet(`<h2>Enter this code on your phone</h2><p id="code" style="border:0">${code}</p><p>On the phone, open this page and choose Use a big screen, then This is my phone.</p><button class="btn wide" data-a="x">Cancel</button>`, { x() { link.leave(); link = null; dlg.close(); } });
+    link.on('gone', () => { link = null; Input.mode || (V.mode = 'touch'); V.live = null; V.trail = []; if (G.mode !== 'home' && !dlg.open) choose(); toast('The phone disconnected'); });
   }
   function phoneSide() {
     sheet('<h2>Enter the code from the big screen</h2><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Pairing code"><p id="dmsg" class="warn" role="status">Hold the phone tightly and check the space around you.</p><button class="btn hot wide" data-a="go" style="margin-bottom:8px">Connect</button><button class="btn wide" data-a="x">Back</button>', {
       x: () => dlg.close(), async go() {
         audio(); const code = $('#code').value.replace(/\D/g, ''), msg = $('#dmsg'); if (code.length !== 4) return msg.textContent = 'The code has four digits.';
         try { msg.textContent = 'Asking for the motion sensor'; await Input.start('motion'); if (!set.held) await new Promise(ok => guide(ok)); if (!cal().gain.motion) await new Promise(ok => practise(ok)); msg.textContent = 'Connecting'; link = await room.join('golf-' + code); } catch (e) { return msg.textContent = e.friendly ? e.message : 'Could not connect. Check the code and try again.'; }
-        link.on('ctx', m => { const c = m.data || {}; if (c.busy) return; G.club = c.putt ? PUTT : P.CLUBS[0]; V.putt = !!c.putt; V.target = c.putt ? num(c.ideal, 10, 60) : c.half ? (cal().top || 220) * .5 : cal().top || 220; Input.set({ putt: !!c.putt }); $('#hCourse').textContent = String(c.club || '').slice(0, 30); G.phase = 'address'; rearm(); });
-        dlg.close(); G.mode = 'control'; V.mode = 'motion'; G.club = P.CLUBS[0]; V.target = cal().top || 220; $('#home').hidden = true; $('#hud').hidden = false; $('#hud').className = document.body.className = 'control'; $('#hHole').textContent = 'Phone is your club'; $('#hDist').textContent = $('#hLie').textContent = $('#hWind').textContent = ''; $('#mini').hidden = true; $('#tools').hidden = true; G.phase = 'address'; sizeArc(); rearm(); link.emit('hello', {}).catch(() => { });
+        club();
       }
     });
   }
+  /* the phone's own screen while it is the club */
+  function club() {
+    link.on('gone', () => { toast('The big screen disconnected'); home(); });
+        link.on('ctx', m => { const c = m.data || {}; if (c.busy) return; G.club = c.putt ? PUTT : P.CLUBS[0]; V.putt = !!c.putt; V.target = c.putt ? num(c.ideal, 10, 60) : c.half ? (cal().top || 220) * .5 : cal().top || 220; Input.set({ putt: !!c.putt }); $('#hCourse').textContent = String(c.club || '').slice(0, 30); G.phase = 'address'; rearm(); });
+        dlg.close(); G.mode = 'control'; V.mode = 'motion'; G.club = P.CLUBS[0]; V.target = cal().top || 220; $('#home').hidden = true; $('#hud').hidden = false; $('#hud').className = document.body.className = 'control'; $('#hHole').textContent = 'Phone is your club'; $('#hDist').textContent = $('#hLie').textContent = $('#hWind').textContent = ''; $('#mini').hidden = true; $('#tools').hidden = true; G.phase = 'address'; sizeArc(); rearm(); link.emit('hello', {}).catch(() => { });
+  }
+  /* opened from the code on the big screen */
+  function fromCode() {
+    const code = decodeURIComponent((location.hash.match(/^#club=(.+)/) || [])[1] || ''); if (!code) return; history.replaceState(null, '', location.pathname + location.search);
+    if (!Pair.can || !Pair.valid(code)) return toast('That code did not work. Scan it again'); let g = null; const bye = () => { g && g.cancel(); Input.stop(); dlg.close(); };
+    sheet('<h2>This phone is your club</h2><div id="qr" hidden role="img" aria-label="Code for the big screen"></div><p id="dmsg" class="warn big" role="status">Tap Start, then allow the motion sensor</p><button class="btn hot wide" data-a="go" style="margin-bottom:8px">Start</button><button class="btn wide" data-a="x">Cancel</button>', {
+      x: bye, async go(b) {
+        audio(); const msg = $('#dmsg'); b.disabled = true;
+        try { msg.textContent = 'Asking for the motion sensor'; await Input.start('motion'); b.hidden = true; $('#qr').hidden = false; g = Pair.guest(code, $('#qr')); msg.textContent = 'Hold this code up to the camera on the big screen'; const l = await g.done; if (!l) return; g = null; link = l; let lost = false; l.on('gone', () => lost = true); snd.ready(); if (!set.held) await new Promise(ok => guide(ok)); if (!cal().gain.motion) await new Promise(ok => practise(ok)); if (lost) { link = null; toast('The big screen disconnected'); return home(); } club(); } catch (e) { console.warn('pair', e); b.hidden = b.disabled = false; msg.textContent = e.friendly ? e.message : 'That did not connect. Scan the code on the big screen again'; }
+      }
+    }, true);
+  }
+  addEventListener('hashchange', fromCode);
+
 
   /* ---------- hole map ---------- */
   let mini0 = null; const mc = $('#mini'), mx = mc.getContext('2d');
@@ -481,7 +511,7 @@
 
   (async () => {
     const bar = w => $('#loadbar').style.width = w + '%';
-    try { list = window.AYUN_DATA ? AYUN_DATA.courses : await (await fetch('data/courses.json' + VQ)).json(); bar(35); if (!info(set.course)) set.course = 'saujana'; await course(set.course); bar(75); $('#loadtxt').textContent = `Growing trees at ${info(set.course).title}`; await new Promise(r => setTimeout(r, 40)); mount(set.course, showcase()); bar(100); home(); $('#load').classList.add('off'); requestAnimationFrame(frame); fresh(); }
+    try { list = window.AYUN_DATA ? AYUN_DATA.courses : await (await fetch('data/courses.json' + VQ)).json(); bar(35); if (!info(set.course)) set.course = 'saujana'; await course(set.course); bar(75); $('#loadtxt').textContent = `Growing trees at ${info(set.course).title}`; await new Promise(r => setTimeout(r, 40)); mount(set.course, showcase()); bar(100); home(); $('#load').classList.add('off'); requestAnimationFrame(frame); fromCode(); fresh(); }
     catch (e) { console.error(e); $('#loadtxt').textContent = 'The game could not load here. Check your connection and that 3D graphics are on, then reload.'; }
   })();
 })();
