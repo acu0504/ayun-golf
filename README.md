@@ -1,12 +1,12 @@
 # Ayun Golf
 
-A 3D golf game and swing trainer on eight mapped Malaysian courses. Swing with a phone's motion sensor, your whole body in front of a camera, a PS5 controller, or a finger.
+A 3D golf game and swing trainer on eight mapped Malaysian courses. Swing with a phone's motion sensor, your whole body in front of a camera, a PS5 or PS4 controller, or a finger.
 
 Play: https://acu0504.github.io/ayun-golf/
 
 - **Phone motion:** open the link in Safari or Chrome on a phone.
 - **Camera:** any browser with a camera. The video stays on the device.
-- **PS5 controller:** Chrome or Edge on a computer, by USB or Bluetooth.
+- **PS5 or PS4 controller:** Chrome or Edge on a computer, by USB or Bluetooth.
 
 It is a plain static site with no build step. To run it locally: `python3 -m http.server`, then open http://localhost:8000.
 

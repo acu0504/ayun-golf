@@ -16,11 +16,11 @@ const Physics = (() => {
     { name: 'Water', b: 0, f: 0, r: 50, p: 1 }, { name: 'Tee', b: .34, f: .7, r: 2.2, p: 1 }
   ];
   /* bearing in radians (0 = north, clockwise); start/curve in degrees, + = right */
-  function launch(club, power, bearing, start = 0, curve = 0) {
-    const a = club.a * Math.PI / 180, b = bearing + start * Math.PI / 180, v = club.v * power;
+  function launch(club, power, bearing, start = 0, curve = 0, loft = 1, spin = 1) {
+    const a = club.a * loft * Math.PI / 180, b = bearing + start * Math.PI / 180, v = club.v * power;
     const dir = { x: Math.sin(b), z: -Math.cos(b) }, tilt = curve * Math.PI / 180;
     // spin axis: pure backspin points to the player's right; tilting it down on the right makes a fade
-    const w = club.rpm * (.4 + .6 * Math.min(1, power)) * 2 * Math.PI / 60;
+    const w = spin * club.rpm * (.4 + .6 * Math.min(1, power)) * 2 * Math.PI / 60;
     return { vx: dir.x * v * Math.cos(a), vy: v * Math.sin(a), vz: dir.z * v * Math.cos(a), w, ax: Math.cos(b) * Math.cos(tilt), ay: -Math.sin(tilt), az: Math.sin(b) * Math.cos(tilt), air: !club.putt };
   }
   /* one fixed step. env: height(x,z), surf(x,z), wind{x,z} */

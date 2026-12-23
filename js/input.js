@@ -1,4 +1,4 @@
-/* Turns the phone's motion sensor, the camera, or a finger into swings. */
+/* Turns the phone's motion sensor, a controller, the camera, or a finger into swings. */
 const Input = (() => {
   const VENDOR = new URL('vendor/', document.baseURI).href, wait = ms => new Promise(r => setTimeout(r, ms));
   let perm = null, mode = null, det = null, trk = null, h = {}, armed = false, landmarker = null, stream = null, seen = 0, raf = 0, left = false, putt = false, omega = 0, wake = null;
@@ -9,7 +9,7 @@ const Input = (() => {
   async function allow(what) { if (!perm || !perm.request) return; try { if (perm.state && await perm.state(what) === 'unavailable') throw Object.assign(new Error('unavailable'), { blocked: true }); await perm.request([what]); } catch (e) { if (e.blocked) throw e; } }
   function make(src) {
     det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
-    det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
+    det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
   const last = { t: 0 };
   function onMotion(e) {
@@ -36,6 +36,20 @@ const Input = (() => {
       }
     }); stopCam(); make('pad'); lock();
   }
+  /* any controller the browser knows, by its thumbsticks: works on phones and iPads too, where the motion sensor is out of reach */
+  let gp = null; const pads = () => { try { return [...navigator.getGamepads()].filter(p => p && p.connected && p.axes.length > 1); } catch (e) { return null; } };
+  async function stick(note) {
+    const fail = m => Object.assign(new Error(m), { friendly: true }); if (!navigator.getGamepads || !pads()) throw fail('Controllers are blocked here. Open the game\'s own website in Safari, Chrome or Edge.');
+    note('Press any button on the controller'); const pressed = () => { const l = pads() || []; return l.find(p => p.buttons.some(b => b.pressed)) || (l.length === 1 ? l[0] : null); }; let p = null; for (let i = 0; i < 100 && !(p = pressed()); i++) await wait(100);
+    if (!p) throw fail('No controller found. Pair it in your device\'s Bluetooth settings, press a button on it, then try again.');
+    stopCam(); Pad.close(); make('stick'); lock(); gp = p.index; let use = 0, was = 0; const loop = () => {
+      if (mode !== 'stick') return; raf = requestAnimationFrame(loop); const c = (pads() || []).find(q => q.index === gp) || (pads() || [])[0]; if (!c) { h.hint('Controller disconnected. Press a button on it'); return; } gp = c.index;
+      const down = [12, 15, 13, 14, 0].reduce((m, b, i) => m | (c.buttons[b] && c.buttons[b].pressed ? 1 << i : 0), 0), fresh = down & ~was; was = down; if (fresh && !(trk.ph === 'down')) h.key(['up', 'right', 'down', 'left', 'cross'].find((_, i) => fresh & 1 << i));
+      const at = i => [c.axes[i * 2] || 0, c.axes[i * 2 + 1] || 0]; if (!armed) return; if (det.state !== 'back' && det.state !== 'down' && c.axes.length > 3) use = Math.hypot(...at(1)) > Math.hypot(...at(0)) ? 1 : 0;
+      const s = trk.push(...at(use), performance.now() / 1000); if (det.state === 'idle') { if (trk.hint) h.hint(trk.hint); trk.hint = ''; } else if (s) h.live(s);
+    }; cancelAnimationFrame(raf); loop();
+  }
+  function buzz(ms, strong) { Pad.buzz(ms, strong); if (mode !== 'stick') return; const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: strong / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
   async function bytes(url, note) { const r = await fetch(url); if (!r.ok) throw new Error('missing ' + url); const rd = r.body.getReader(), out = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; note(n); } const b = new Uint8Array(n); n = 0; for (const c of out) { b.set(c, n); n += c.length; } return b; }
   async function camera(note) {
     const fail = m => Object.assign(new Error(m), { friendly: true });
@@ -65,10 +79,10 @@ const Input = (() => {
   function touch() { stopCam(); Pad.close(); make('touch'); ArcView.touch({ get det() { return det; }, armed: () => armed, hint: m => h.hint(m), begin: () => { }, sample: s => { det.feed(s); if (det.state !== 'idle') h.live(s); }, end: () => { if (det.state === 'through') { const s = det.s; det.reset(); h.finish(s); } else if (det.state !== 'idle') det.cancel('lift'); } }); }
   async function lock() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
   return {
-    on: x => h = x, start: (m, note = () => { }) => m === 'motion' ? motion() : m === 'pad' ? pad() : m === 'camera' ? camera(note) : Promise.resolve(touch()),
+    on: x => h = x, start: (m, note = () => { }) => m === 'motion' ? motion() : m === 'pad' ? pad() : m === 'stick' ? stick(note) : m === 'camera' ? camera(note) : Promise.resolve(touch()),
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
-    get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    buzz, get mode() { return mode; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();

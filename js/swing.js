@@ -13,7 +13,7 @@ const Swing = (() => {
     touch:  { full: 210, half: 100, ref: 1300, minBack: 30, free: 3, bad: 20 }
   };
 
-  PROFILE.pad = PROFILE.motion;
+  PROFILE.pad = PROFILE.motion; PROFILE.stick = { full: 210, half: 105, ref: 1000, minBack: 30, free: 3, bad: 20 };
   const gyro = s => s === 'motion' || s === 'pad' || s === 'remote';
 
   class Detector {
@@ -247,6 +247,30 @@ const Swing = (() => {
       return s;
     }
   }
-  return { PROFILE, Detector, MotionTracker, BodyTracker, analyse, clamp, gyro };
+  /* ---- thumbstick: pull back to load, push through to hit. How far you pull sets the power, how straight you push sets the line ---- */
+  class StickTracker {
+    constructor(det) { this.det = det; this.clear(); }
+    clear() { this.ph = 'wait'; this.hint = ''; }
+    push(x, y, now) {                    // y is + when the stick is pulled back
+      const d = this.det, full = d.putt ? 60 : d.p.full, dt = Math.min(.1, Math.max(.001, now - (this.at ?? now))), hand = d.left ? -1 : 1; this.at = now; const y0 = this.y ?? 0, x0 = this.x ?? 0; this.y = y; this.x = x;
+      const send = (th, sx, sp) => { const s = { t: this.t, th, dev: sx * 25 * hand, sp, face: sx * 22 }; d.feed(s); return s; };
+      if (d.state === 'idle') { this.ph = 'wait'; if (Math.hypot(x, y) < .2) { this.t = 0; this.max = 0; this.ph = 'back'; d.address(0); return send(0, 0, 0); } this.hint = 'Let the stick go back to the middle'; return null; }
+      const th = v => full * clamp((v - .1) / .86, 0, 1);
+      if (this.ph === 'back') {
+        if (y > this.max - .12) { if (y > this.max + .004 || y < .1) { this.t += dt; this.max = Math.max(this.max, y); } this.left = now; return send(th(this.max), y < .1 ? 0 : x, 0); }      // waiting at the top does not count against tempo
+        this.ph = 'down'; this.top = th(this.max); this.from = now - dt; this.y0 = this.max;
+        if (this.top < (d.putt ? 6 : d.p.minBack)) { d.cancel('short'); return null; }
+      }
+      if (this.ph === 'down') {
+        const T = now - this.from; if (T > .4) { d.cancel('lift'); this.ph = 'wait'; return null; }
+        const a = this.y0, pos = v => (v + .5) / (this.max + .5); let s; this.y0 = Math.min(a, y);
+        for (let i = 1; i <= 5; i++) { this.t += dt * 2.2 / 5; const v = a + (this.y0 - a) * i / 5, q = pos(v), quick = clamp(1.15 - (T - .1) * 1.5, .6, 1); s = send(q > 0 ? this.top * q : q * 90, x0 + (x - x0) * i / 5, d.p.ref * (this.top / full) * quick * (.4 + .6 * (1 - clamp(q, 0, 1)))); if (d.state === 'through') { this.ph = 'through'; break; } if (d.state === 'idle') return null; }
+        return s;
+      }
+      this.t += dt * 2.2; return send(-90, x, 0);
+    }
+  }
+
+  return { PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

@@ -58,3 +58,5 @@ dialog h2{font-size:27px;line-height:1.08;font-weight:830;font-stretch:90%;margi
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 dialog ol{margin:0 0 12px;padding-left:22px}dialog li{margin-bottom:5px}.warn.big{font-size:20px;font-weight:780;text-align:center;line-height:1.25}
 .grip{display:block;width:100%;height:150px;background:#0d3b2e;border-radius:14px;margin:8px 0 12px}.grip .sw{stroke:#c8f07a;stroke-width:3;stroke-dasharray:2 8}.grip .man{stroke:#fffdf6;stroke-width:7}.grip .man circle{fill:#fffdf6;stroke:none}.grip .ph rect{fill:#d8202c;stroke:#fffdf6}.grip .ph path{stroke:#fffdf6;stroke-width:5}.grip .ba{fill:#fff;stroke:none}
+#card .coach{font-weight:700;color:var(--deep)}
+#lvl{margin:-2px 0 8px;font-size:14px;line-height:1.35}

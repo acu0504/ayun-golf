@@ -1,6 +1,6 @@
 /* Turns one hole of a course file into a 3D scene and a ground the ball can roll on. */
 const Course3D = (() => {
-  const T = THREE, S = { r: 0, f: 1, g: 2, b: 3, w: 4, t: 5 }, STEP = 3, PAD = 130, Y = Scenery;
+  const T = THREE, S = { r: 0, f: 1, g: 2, b: 3, w: 4, t: 5 }, STEP = 3, PAD = 130, OB = 58, Y = Scenery;
   const rng = Y.rng;
   const bil = (g, x, z, k = 1) => {
     const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x) / g.s)), v = Math.max(0, Math.min(g.h - 1.001, (z - g.y) / g.s)), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * g.w + i;
@@ -75,10 +75,10 @@ const Course3D = (() => {
     for (let j = 0, o = 0; j < d; j++) for (let i = 0; i < w; i++, o++) G.z[o] = bil(raw.grid, x0 + i * STEP, z0 + j * STEP);
     const base = (x, z) => bil(raw.grid, x, z), pools = [];
     for (const f of feats) {
-      if (f.k === 'g') {                       // keep greens puttable: at most a 1.6 % tilt, plus a gentle swell
+      if (f.k === 'g') {                       // keep greens puttable: at most a 2.4 % tilt, plus a gentle swell
         const b = f.b, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, r = Math.max(b[2] - b[0], b[3] - b[1]) / 2, c = base(cx, cz);
-        let gx = (base(cx + 15, cz) - base(cx - 15, cz)) / 30, gz = (base(cx, cz + 15) - base(cx, cz - 15)) / 30; const l = Math.hypot(gx, gz), k = l > .016 ? .016 / l : 1; gx *= k; gz *= k; const ph = (cx + cz) % 6;
-        for (let j = 0, o = 0; j < d; j++) for (let i = 0; i < w; i++, o++) { const x = x0 + i * STEP, z = z0 + j * STEP, q = Math.hypot(x - cx, z - cz); if (q > r + 26) continue; const m = Math.max(0, Math.min(1, (r + 26 - q) / 22)), e = m * m * (3 - 2 * m); G.z[o] = G.z[o] * (1 - e) + (c + .5 + gx * (x - cx) + gz * (z - cz) + .07 * Math.sin(x / 7 + ph) * Math.cos(z / 8)) * e; }
+        let gx = (base(cx + 15, cz) - base(cx - 15, cz)) / 30, gz = (base(cx, cz + 15) - base(cx, cz - 15)) / 30; const l = Math.hypot(gx, gz), k = l > .024 ? .024 / l : 1; gx *= k; gz *= k; const ph = (cx + cz) % 6;
+        for (let j = 0, o = 0; j < d; j++) for (let i = 0; i < w; i++, o++) { const x = x0 + i * STEP, z = z0 + j * STEP, q = Math.hypot(x - cx, z - cz); if (q > r + 26) continue; const m = Math.max(0, Math.min(1, (r + 26 - q) / 22)), e = m * m * (3 - 2 * m); G.z[o] = G.z[o] * (1 - e) + (c + .5 + gx * (x - cx) + gz * (z - cz) + .1 * Math.sin(x / 7 + ph) * Math.cos(z / 8)) * e; }
       }
     }
     for (const f of feats) if (f.k === 'w') {
@@ -96,7 +96,7 @@ const Course3D = (() => {
       const x = x0 + 6 + R() * (x1 - x0 - 12), z = z0 + 6 + R() * (z1 - z0 - 12), dl = segd(x, z, h.path); if (dl < 21 || !free(x, z, 6)) continue;
       const [tx, tz] = h.path[0]; if (Math.hypot(x - tx, z - tz) < 26) continue;
       const inWood = wood.some(o => x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && inside(o.p, x, z)), clump = Math.sin(x * .045) * Math.sin(z * .05 + 1) + Math.sin((x + z) * .021);
-      if (!inWood && R() > .16 + Math.max(0, clump) * .75) continue;
+      if (!inWood && R() > .16 + Math.max(0, clump) * .75 + (dl < 46 ? .2 : 0)) continue;
       const q = R(), kind = q < .3 ? 0 : q < .52 ? 1 : q < .68 ? 2 : q < .78 ? 3 : 4, s = .72 + R() * .7; trees.push({ x, z, y: height(x, z), kind, s, r: R() * 6.28 });
     }
     // paint
@@ -104,7 +104,7 @@ const Course3D = (() => {
     g.fillStyle = '#4b6c2c'; g.fillRect(0, 0, c.width, c.height);
     for (let i = 0; i < 2600; i++) { g.fillStyle = R() < .5 ? 'rgba(38,66,24,.2)' : 'rgba(128,138,66,.16)'; g.beginPath(); g.arc(R() * c.width, R() * c.height, (1 + R() * 7) * px, 0, 7); g.fill(); }
     paint(g, feats, x0, z0, px, true);
-    const mini = canvas(c.width >> 1, c.height >> 1); mini.getContext('2d').drawImage(c, 0, 0, mini.width, mini.height);
+    const mini = canvas(c.width >> 1, c.height >> 1); { const q = mini.getContext('2d'), o = canvas(mini.width, mini.height), e = o.getContext('2d'), k = px / 2; e.fillStyle = 'rgba(12,22,12,.55)'; e.fillRect(0, 0, o.width, o.height); e.globalCompositeOperation = 'destination-out'; e.lineWidth = OB * 2 * k; e.lineCap = e.lineJoin = 'round'; e.beginPath(); for (const [x, z] of h.path) e.lineTo((x - x0) * k, (z - z0) * k); e.stroke(); q.drawImage(c, 0, 0, mini.width, mini.height); q.drawImage(o, 0, 0); }
     for (const f of pools) { g.beginPath(); for (let i = 0; i < f.p.length; i += 2) g.lineTo((f.p[i] - x0) * px, (f.p[i + 1] - z0) * px); g.closePath(); g.fillStyle = '#4f5230'; g.fill(); }
     for (const t of trees) {                   // dappled shade, thrown the way the sun throws it
       const top = Y.TALL[t.kind] * t.s * 1.09, sp = Y.SPREAD[t.kind] * t.s, cx = t.x + .743 * top, cz = t.z + .669 * top; g.strokeStyle = 'rgba(16,30,14,.42)'; g.lineWidth = Math.max(1, .5 * t.s * px); g.beginPath(); g.moveTo((t.x - x0) * px, (t.z - z0) * px); g.lineTo((cx - x0) * px, (cz - z0) * px); if (t.kind < 4) g.stroke();
@@ -132,6 +132,23 @@ const Course3D = (() => {
     const outer = [], cap = quality ? 1500 : 650, onCourse = raw.solid || (raw.solid = raw.feats.map(f => ({ p: f.p, b: f.b || (f.b = box(f.p)) }))), cx_ = (x0 + x1) / 2, cz_ = (z0 + z1) / 2, reach = Math.max(x1 - x0, z1 - z0) / 2 + 420;
     for (let k = 0; k < cap * 9 && outer.length < cap; k++) { const x = cx_ + (R() * 2 - 1) * reach, z = cz_ + (R() * 2 - 1) * reach; if (cut(x, z, 0) || x < M.x + 9 || z < M.y + 9 || x > M.x + mw - 9 || z > M.y + md - 9) continue; const w_ = wood.some(o => x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && inside(o.p, x, z)); if (!w_ && R() > .12 + Math.max(0, Math.sin(x * .02) * Math.sin(z * .023 + 1)) * .6) continue; if (onCourse.some(o => x > o.b[0] - 7 && x < o.b[2] + 7 && z > o.b[1] - 7 && z < o.b[3] + 7 && (inside(o.p, x, z) || inside(o.p, x + 6, z) || inside(o.p, x - 6, z) || inside(o.p, x, z + 6) || inside(o.p, x, z - 6)))) continue; const q = R(); outer.push({ x, z, y: bil(M, x, z) - .5, kind: q < .4 ? 0 : q < .72 ? 1 : q < .88 ? 2 : 3, s: .85 + R() * .8, r: R() * 6.28 }); }
     plant(FAR, outer);
+    // white stakes where out of bounds begins
+    { const pts = []; const put = (x, z) => { if (segd(x, z, h.path) > OB - .4 && x > x0 + 4 && x < x1 - 4 && z > z0 + 4 && z < z1 - 4 && surface(x, z) !== 4 && !pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 11)) pts.push([x, z]); };
+      h.path.forEach(([bx, bz], i) => { for (let a = 0; a < 6.28; a += .16) put(bx + Math.cos(a) * OB, bz + Math.sin(a) * OB); if (!i) return; const [ax, az] = h.path[i - 1], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l; for (let t = 0; t < l; t += 14) for (const s of [-1, 1]) put(ax + (bx - ax) * t / l + nx * OB * s, az + (bz - az) * t / l + nz * OB * s); });
+      if (pts.length) { const m = new T.InstancedMesh(new T.BoxGeometry(.09, 1.1, .09).translate(0, .5, 0), new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#555' }), pts.length); pts.forEach(([x, z], i) => { m.setMatrixAt(i, ob.matrix.makeTranslation(x, height(x, z), z)); }); m.frustumCulled = false; group.add(m); } }
+    // trees are solid: trunks bounce the ball, leaves catch it
+    const cells = new Map(), key = (i, j) => i * 4096 + j, TR = [.42, .3, .26, .22, 0], TH = [3.4, 5, 8.8, 9, 0], CY = [7.2, 6.6, 9, 6.2, .6], CR = [5, 3.5, 2.7, 1.6, 1.45], CH = [1.9, 3, 1.5, 4.6, .9], THICK = [.2, .24, .1, .34, .8];
+    for (const t of trees) { const k = key(t.x - x0 >> 3, t.z - z0 >> 3); cells.has(k) ? cells.get(k).push(t) : cells.set(k, [t]); }
+    const around = (x, z, fn) => { const i = x - x0 >> 3, j = z - z0 >> 3; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of cells.get(key(i + a, j + b)) || []) fn(t, Math.hypot(x - t.x, z - t.z)); };
+    function bump(b, dt) {
+      if (b.y - height(b.x, b.z) > 19) return ''; let hit = ''; const v = Math.hypot(b.vx, b.vy, b.vz); if (v < .5) return '';
+      around(b.x, b.z, (t, q) => {
+        if (hit) return; const k = t.kind, y = b.y - t.y;
+        if (q < TR[k] * t.s && y < TH[k] * t.s) { const nx = (b.x - t.x) / (q || 1), nz = (b.z - t.z) / (q || 1), n = b.vx * nx + b.vz * nz; if (n < 0) { b.vx = (b.vx - 1.6 * n * nx) * .42; b.vz = (b.vz - 1.6 * n * nz) * .42; b.vy *= .5; b.w *= .2; hit = 'trunk'; } return; }
+        const ex = q / (CR[k] * t.s), ey = (y - CY[k] * t.s) / (CH[k] * t.s); if (ex * ex + ey * ey > 1) return;
+        if (Math.random() < THICK[k] * v * dt) { const a = (Math.random() - .5) * 1.5, c = Math.cos(a), s = Math.sin(a), m = .2 + Math.random() * .4, x = b.vx; b.vx = (x * c - b.vz * s) * m; b.vz = (x * s + b.vz * c) * m; b.vy = b.vy * m - Math.random() * 2; b.w *= .25; hit = 'leaves'; }
+      }); return hit;
+    }
     // tufts of rough, kept around wherever you are standing
     const nT = quality ? 5200 : 2400, tufts = new T.InstancedMesh(TUFT, Y.leafMat('.05'), nT); tufts.frustumCulled = false; tufts.count = 0; tufts.receiveShadow = true; group.add(tufts); let last = [1e9, 1e9];
     const seedTufts = (x, z) => { const RR = quality ? 18 : 13, st = Math.sqrt(Math.PI * RR * RR / nT) * .92, ns = Math.ceil(RR / st); let n = 0; for (let i = -ns; i <= ns; i++) for (let j = -ns; j <= ns && n < nT; j++) { const gx = Math.round(x / st) + i, gz = Math.round(z / st) + j, h1 = Math.abs(Math.sin(gx * 127.1 + gz * 311.7) * 43758.5) % 1, h2 = Math.abs(Math.sin(gx * 269.5 + gz * 183.3) * 43758.5) % 1, X = (gx + h1) * st, Z = (gz + h2) * st, q = Math.hypot(X - x, Z - z); if (q > RR) continue; const e = (h1 * 7.7 + h2) % 1, rot = h2 * 6.28; if (surface(X, Z) || surface(X + 1.1, Z) || surface(X - 1.1, Z) || surface(X, Z + 1.1) || surface(X, Z - 1.1) || Math.hypot(X - x, Z - z) < .5) continue; const k = (.4 + e * .55) * Math.min(1, (RR - q) / 7); ob.position.set(X, height(X, Z) - .02, Z); ob.rotation.set(0, rot, 0); ob.scale.set(k, k * .8, k); ob.updateMatrix(); tufts.setMatrixAt(n, ob.matrix); tufts.setColorAt(n++, co.setRGB(.7 + e * .4, .8 + e * .3, .7)); } tufts.count = n; tufts.instanceMatrix.needsUpdate = true; if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true; last = [x, z]; };
@@ -158,7 +175,8 @@ const Course3D = (() => {
     const [tx, tz] = h.path[0];
     return {
       hole: h, group, height, surface, pin, flag, tee: { x: tx, z: tz, y: height(tx, tz) }, map: mini, mapInfo: { x0, z0, px: px * mini.width / c.width }, bounds: { x0, z0, x1, z1 },
-      out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
+      bump, off: (x, z) => segd(x, z, h.path), bushes: (x, z) => { let r = false; around(x, z, (t, q) => { if (t.kind === 4 && q < 1.2 * t.s) r = true; }); return r; }, clear(p) { around(p.x, p.z, (t, q) => { const m = .9 * t.s; if (t.kind < 4 && q < m) { const a = q ? Math.atan2(p.z - t.z, p.x - t.x) : 0; p.x = t.x + Math.cos(a) * m; p.z = t.z + Math.sin(a) * m; } }); return p; },
+      ob: (x, z) => segd(x, z, h.path) > OB, out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
       tick(t, at) { Y.clock.value = t; tufts.visible = !!at && !Y.lean; if (tufts.visible && Math.hypot(at.x - last[0], at.z - last[1]) > (at.fly ? 9 : .3)) seedTufts(at.x, at.z); const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 6 - p.getX(i) * 6) * .09 * p.getX(i)); p.needsUpdate = true; },
       dispose() { group.traverse(o => { if (o.geometry && !TREES.includes(o.geometry) && !FAR.includes(o.geometry) && o.geometry !== TUFT) o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.isCanvasTexture && o.material.map.dispose(); o.isInstancedMesh && o.dispose(); o.material.dispose(); } }); }
     };
