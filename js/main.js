@@ -121,12 +121,12 @@
       grip() { audio(); guide(() => { if (G.mode !== 'home' && G.phase === 'address') stance(); choose(then); }); },
       prac() { dlg.close(); practise(() => stance()); }, close() { dlg.close(); }, motion: () => pick('motion'), camera: () => pick('camera'), touch: () => pick('touch'), pad: () => pick('pad'), stick: () => pick('stick')
     });
-    async function pick(m) { audio(); const msg = $('#dmsg'); msg.textContent = m === 'motion' ? 'Asking for the motion sensor' : m === 'camera' ? 'Asking for the camera' : m === 'pad' ? 'Pick the controller in the browser window that opens' : ''; try { await Input.start(m, t => msg.textContent = t); if (!dlg.open) return Input.stop(); V.mode = m === 'pad' ? 'motion' : m; V.last = null; set.input = m; save(); dlg.close(); const go = () => then ? then() : stance(), start = () => Swing.gyro(m) && !cal().gain[m] ? practise(go) : go(); Swing.gyro(m) && !set.held ? guide(start) : start(); } catch (e) { msg.textContent = e.friendly ? e.message : 'That did not start. Try another way to swing.'; if (!e.friendly) console.error(e); } }
+    async function pick(m) { audio(); if (m === 'motion' || m === 'pad') G.tried = m; const msg = $('#dmsg'); msg.textContent = m === 'motion' ? 'Asking for the motion sensor' : m === 'camera' ? 'Asking for the camera' : m === 'pad' ? 'Pick the controller in the browser window that opens' : ''; try { await Input.start(m, t => msg.textContent = t); if (!dlg.open) return Input.stop(); V.mode = m === 'pad' ? 'motion' : m; V.last = null; set.input = m; save(); dlg.close(); const go = () => then ? then() : stance(), start = () => Swing.gyro(m) && !cal().gain[m] ? practise(go) : go(); Swing.gyro(m) && !set.held ? guide(start) : start(); } catch (e) { msg.textContent = e.friendly ? e.message : 'That did not start. Try another way to swing.'; if (!e.friendly) console.error(e); } }
   }
   /* where to point it and which way to twist it, on a picture that turns with your hands. Without a sensor running it plays as a demonstration */
-  function guide(then) {
-    const live = Input.mode === 'motion' || Input.mode === 'pad', pad = live ? Input.mode === 'pad' : !matchMedia('(pointer:coarse)').matches; if (live) Input.arm(false); G.guiding = true;
-    Grip.guide({ sheet, pad, left: V.left, show: LV().show, live: live ? () => Input.face : null, tick(n) { if (n === 6) snd.ready(); else tone(620 + n * 70, .11, .16); Input.buzz(110, 255); }, square() { Input.buzz(45, 160); }, done() { G.guiding = false; if (live) { set.held = 1; save(); } dlg.close(); then(); } });
+  function guide(then, kind) {
+    const live = Input.mode === 'motion' || Input.mode === 'pad', pad = live ? Input.mode === 'pad' : kind != null ? kind : G.tried ? G.tried === 'pad' : !matchMedia('(pointer:coarse)').matches; if (live) Input.arm(false); G.guiding = true;
+    Grip.guide({ sheet, pad, left: V.left, show: LV().show, live: live ? () => Input.face : null, swap: k => guide(then, k), tick(n) { if (n === 6) snd.ready(); else tone(620 + n * 70, .11, .16); Input.buzz(110, 255); }, square() { Input.buzz(45, 160); }, done() { G.guiding = false; if (live) { set.held = 1; save(); } dlg.close(); then(); } });
   }
   /* two practice swings teach the game how big and fast your full swing is */
   function practise(go) {
