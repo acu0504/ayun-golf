@@ -98,7 +98,7 @@ input{-webkit-user-select:text;user-select:text}.pl{display:flex;align-items:cen
 
 dialog h3{font-size:17px;font-weight:780;margin:14px 0 8px}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.lv button{padding:10px 12px;border-radius:12px;background:#eef2e4;text-align:left;font-size:14px;line-height:1.3;color:var(--mute)}.lv b{display:block;font-size:16px;color:var(--ink)}.lv .on{background:var(--deep);color:#d5e3cb}.lv .on b{color:#fff}.lv button:last-child.on{background:var(--red);color:#ffe3e0}
-.set.col{flex-direction:column;align-items:stretch;gap:6px}.set.col div{display:grid;grid-template-columns:repeat(4,auto)}@media(max-width:600px){.set.col div{grid-template-columns:1fr 1fr}}
+.set.col{grid-column:1/-1;flex-direction:column;align-items:stretch;gap:6px}.set.col div{display:grid;grid-template-columns:repeat(4,auto)}@media(max-width:600px){.set.col div{grid-template-columns:1fr 1fr}}
 
 #nineN{margin:0 0 6px;font-size:14px;color:var(--mute)}
 @media(max-width:600px){.set:has([data-a=nine]){flex-wrap:wrap}}

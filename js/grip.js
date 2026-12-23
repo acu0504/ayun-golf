@@ -20,7 +20,7 @@ const Grip = (() => {
 
   /* the club head beside the ball, seen from above with the target at the top. a: degrees open or null, d: centimetres from the ball or null,
      hit: what happened at the ball, once it has been hit */
-  function near(g, W, H, { a, d, left, hit, note }) {
+  function near(g, W, H, { a, d, left, hit, note, stand }) {
     const s = left ? -1 : 1, c = a == null ? '#cfd8d3' : hue(a), z = Math.min(W / 116, H / 138), x = W / 2 + s * 8 * z, y = 45 * z, floor = H - 49 * z; g.clearRect(0, 0, W, H); g.fillStyle = '#0d3b2e'; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = 'rgba(255,253,246,.6)'; g.lineWidth = 1.6 * z; g.setLineDash([1.5 * z, 5 * z]); g.beginPath(); g.moveTo(x, floor); g.lineTo(x, 15 * z); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(x, 6 * z); g.lineTo(x, 19 * z); g.strokeStyle = '#fffdf6'; g.stroke(); g.beginPath(); g.moveTo(x, 5 * z); g.lineTo(x + 9 * z, 8.5 * z); g.lineTo(x, 12 * z); g.fillStyle = '#d8202c'; g.fill();
     const gap = 7 * z + (d == null ? 0 : Math.max(0, floor - y - 27 * z) * (1 - Math.exp(-Math.max(0, d - 2) / 45))); g.save(); g.translate(x, y + (hit ? 5.5 * z : gap)); g.rotate((a || 0) * s * RAD);
@@ -29,7 +29,7 @@ const Grip = (() => {
     g.beginPath(); g.moveTo(-s * 14 * z, 0); g.lineTo(s * 15 * z, 0); g.lineTo(s * 17 * z, 8 * z); g.quadraticCurveTo(s * 4 * z, 13 * z, -s * 14 * z, 7 * z); g.closePath(); g.fillStyle = '#cfd8d3'; g.fill(); g.beginPath(); g.moveTo(-s * 14 * z, 0); g.lineTo(s * 15 * z, 0); g.strokeStyle = c; g.lineWidth = 3.4 * z; g.stroke(); g.restore();
     g.beginPath(); g.arc(x, y, 4.6 * z, 0, 7); g.fillStyle = '#fff'; g.fill();
     const line = (t, px, yy, col, w) => { g.font = `${w} ${px * z}px Archivo,sans-serif`; const m = g.measureText(t).width; if (m > W - 8 * z) g.font = `${w} ${px * z * (W - 8 * z) / m}px Archivo,sans-serif`; g.fillStyle = col; g.fillText(t, W / 2, yy); }; g.textAlign = 'center';
-    line(a == null ? hit ? 'Hit' : 'Your club' : word(a), 18, H - 31 * z, c, 800); line(hit || (d == null ? note || '' : d < 4 ? 'at the ball' : d < 100 ? `${d < 20 ? Math.round(d) : Math.round(d / 5) * 5} cm from ball` : `${(d / 100).toFixed(1)} m from ball`), 13.5, H - 16 * z, '#fffdf6', 700); line('estimate', 9.5, H - 5 * z, 'rgba(255,253,246,.7)', 600);
+    line(a == null ? hit ? 'Hit' : 'Your club' : word(a), 18, H - 31 * z, c, 800); line(hit || stand || (d == null ? note || '' : d < 4 ? 'at the ball' : d < 100 ? `${d < 20 ? Math.round(d) : Math.round(d / 5) * 5} cm from ball` : `${(d / 100).toFixed(1)} m from ball`), 13.5, H - 16 * z, '#fffdf6', 700); line('estimate', 9.5, H - 5 * z, 'rgba(255,253,246,.7)', 600);
   }
 
   /* ---- two pictures of one scene: from the side, to show it pointing down like a club, and looking down at your own hands, to show the face ---- */
