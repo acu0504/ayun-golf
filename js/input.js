@@ -10,17 +10,17 @@ const Input = (() => {
   function make(src) {
     level = face = null; tape = [];
     det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
-    det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
+    det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; clock = new Swing.Clock(); if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
   /* before a swing the game can hold the sensor back until the club is held right: gate(face, turning speed) says true to let it through, 'again' to start over */
-  let gate = null; const pass = t => { if (!gate || trk.n || det.state !== 'idle' && det.state !== 'address') return true; const g = gate(face, omega, t); if (g === true) return true; if (g === 'again' || trk.set) { trk.clear(); det.reset(); } trk.lt = t; return false; };
+  let clock = null, gate = null; const pass = t => { if (!gate || trk.n || det.state !== 'idle' && det.state !== 'address') return true; const g = gate(face, omega, t); if (g === true) return true; if (g === 'again' || trk.set) { trk.clear(); det.reset(); } trk.lt = t; return false; };
   /* the last seconds of raw sensor readings. They stay in this page: nothing is stored or sent unless the player presses the button that saves them */
   let tape = []; const keep = (w, a, t) => { tape.push([t, ...w, ...a]); if (tape.length > 400 && t - tape[0][0] > 14) tape.splice(0, 200); };
   let level = null, face = null; const flat = (w, a, t, pad) => { level = level || new Swing.Level(); level.push(w, a, t, pad ? 1 : trk.gravity); if (level.u) face = Swing.facing(level.u, pad, left); };
   function onMotion(e) {
     const r = e.rotationRate, a = e.accelerationIncludingGravity; if (!r || r.alpha == null || !a || a.x == null) return; seen++;
-    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; flat(w, [a.x, a.y, a.z], e.timeStamp / 1000, false); keep(w, [a.x, a.y, a.z], e.timeStamp / 1000); if (!armed || !pass(e.timeStamp / 1000)) return;
-    const s = trk.push(w, [a.x, a.y, a.z], e.timeStamp / 1000); h.hint(det.state === 'idle' ? trk.hint || 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
+    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; const t = clock.at(e.timeStamp / 1000); flat(w, [a.x, a.y, a.z], t, false); keep(w, [a.x, a.y, a.z], t); if (!armed || !pass(t)) return;
+    const s = trk.push(w, [a.x, a.y, a.z], t); h.hint(det.state === 'idle' ? trk.hint || 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
   }
   async function motion() {
     const fail = m => Object.assign(new Error(m), { friendly: true }), inApp = 'Motion is blocked here. If you opened this inside another app, open it in Safari or Chrome instead.';

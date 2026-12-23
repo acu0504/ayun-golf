@@ -101,9 +101,9 @@ const Grip = (() => {
   }
 
   /* ---- the guide: one thing at a time, ticked off as you do it ---- */
-  function steps(pad, left) {
+  function steps(pad, left, easy) {
     const front = pad ? 'buttons' : 'screen', are = pad ? 'are' : 'is', away = left ? 'left' : 'right', across = left ? 'right' : 'left';
-    return [
+    const all = [
       pad ? ['Point the controller down at the ball', `Hold only the ${left ? 'left' : 'right'} handle, like a club grip. The other handle sticks out, down at the ball.`] : ['Point the top of the phone down at the ball', 'Hold the bottom half in both hands, like a club handle. The top points down at the ball, never flat.'],
       [`Turn the ${front} sideways, to your ${across}`, `The ${front} ${are} your club face, so ${pad ? 'they look at the target. The triggers face up at you' : 'it looks at the target'}.`],
       ['Twist it square', 'Turn it until the arrow points at the flag. A square face sends the ball straight.'],
@@ -112,12 +112,14 @@ const Grip = (() => {
       ['Bring it back to square', 'Start every swing here, and bring it back here at the ball.'],
       ['That is your hold', 'Before every swing I tell you what to change, then beep when it is right.']
     ];
+    if (easy) { all[2] = ['That is all. No twisting', 'However you hold it when it beeps counts as square. Hold still, wait for the beep, then swing.']; all[6] = ['That is your hold', 'Hold still until the beep, then swing. There is nothing to line up.']; }
+    return all;
   }
   let run = null;
   /* o: sheet, pad, left, show, live() gives {tilt, face} or null for a demonstration, swap(pad) to change what is shown in a demonstration, tick(n), square(), done() */
   function guide(o) {
-    stop(); const st = steps(o.pad, o.left), demo = !o.live; let n = 0, since = 0, was = false, last = performance.now(), t0 = last, shown = -1, raf = 0;
-    o.sheet(`<h2 id="gT"></h2><p id="gD"></p>${demo && o.swap ? `<div class="set gk"><div>${[[false, 'Phone'], [true, 'PS5 or PS4'], ...(o.cam ? [['cam', 'Camera']] : [])].map(([v, t]) => `<button data-a="${v === 'cam' ? 'gcam' : v ? 'gpad' : 'gphone'}" class="${v === !!o.pad ? 'on' : ''}" aria-pressed="${v === !!o.pad}">${t}</button>`).join('')}</div></div>` : ''}<div class="gv"><canvas id="gC" role="img" aria-label="${o.pad ? 'Controller' : 'Phone'} held in both hands like a club, pointing down at the ball"></canvas><i id="gA"></i><i id="gE"></i></div><div class="gr" role="status"><b id="gF"></b><span id="gB"></span></div><div class="gs">${st.slice(0, 6).map(() => '<i></i>').join('')}</div><button class="btn wide" data-a="next" id="gN"></button>`, { next: () => finish(), gpad: () => o.pad || o.swap(true), gphone: () => o.pad && o.swap(false), gcam: () => { stop(); o.cam(); } }, true);
+    stop(); const st = steps(o.pad, o.left, o.easy), demo = !o.live; let n = 0, since = 0, was = false, last = performance.now(), t0 = last, shown = -1, raf = 0;
+    o.sheet(`<h2 id="gT"></h2><p id="gD"></p>${demo && o.swap ? `<div class="set gk"><div>${[[false, 'Phone'], [true, 'PS5 or PS4'], ...(o.cam ? [['cam', 'Camera']] : [])].map(([v, t]) => `<button data-a="${v === 'cam' ? 'gcam' : v ? 'gpad' : 'gphone'}" class="${v === !!o.pad ? 'on' : ''}" aria-pressed="${v === !!o.pad}">${t}</button>`).join('')}</div></div>` : ''}<div class="gv"><canvas id="gC" role="img" aria-label="${o.pad ? 'Controller' : 'Phone'} held in both hands like a club, pointing down at the ball"></canvas><i id="gA"></i><i id="gE"></i></div><div class="gr" role="status"><b id="gF"></b><span id="gB"></span></div><div class="gs">${st.slice(0, o.easy ? 3 : 6).map(() => '<i></i>').join('')}</div><button class="btn wide" data-a="next" id="gN"></button>`, { next: () => finish(), gpad: () => o.pad || o.swap(true), gphone: () => o.pad && o.swap(false), gcam: () => { stop(); o.cam(); } }, true);
     const $ = i => document.getElementById(i), cv = $('gC'), v = scene(cv, o.pad, o.left), finish = () => { stop(); o.done(); };
     if (!v) cv.hidden = true;
     const text = () => { if (shown === n) return; shown = n; $('gT').textContent = st[n][0]; $('gD').textContent = st[n][1]; $('gN').textContent = n === 6 ? 'Continue' : demo ? 'Got it' : 'Skip'; $('gN').classList.toggle('hot', n === 6 || demo); document.querySelectorAll('.gs i').forEach((e, i) => e.className = demo ? i === n ? 'on' : '' : i < n ? 'on' : ''); };
@@ -129,15 +131,15 @@ const Grip = (() => {
       for (const [id, k, b, big] of [['gA', one, b1, 1], ['gE', two, b2, both]]) { const el = $(id); el.textContent = CAP[k]; el.style.left = b[0] + 8 + 'px'; el.style.top = b[1] + (big ? 7 : b[3] - 24) + 'px'; el.className = big ? '' : 'sm'; }
       return [[one, b1, first], [two, b2, first]];
     }
-    const up = () => { n++; since = 0; if (o.tick) o.tick(n); };
+    const up = () => { n = o.easy && n === 2 ? 6 : n + 1; since = 0; if (o.tick) o.tick(n); };
     function frame(ms) {
       raf = requestAnimationFrame(frame); step((ms - last) / 1000, ms);
     }
     function step(dt, ms) {
       if (!cv.isConnected) return stop(); dt = Math.min(.1, Math.max(0, dt)); last = ms; let p;
-      if (demo) { const t = Math.max(0, ms - t0) / 1000 % 18, k = Math.floor(t / 3); n = k; p = { tilt: k === 0 ? TILT - 34 * Math.max(0, 1 - t / 1.4) : TILT, face: [0, 62 * Math.max(0, 1 - (t - 3) / 1.3), 16 * Math.max(0, 1 - (t - 6) / 1.2), 32 * Math.min(1, (t - 9) / 1), 32 - 64 * Math.min(1, (t - 12) / 1), -32 * Math.max(0, 1 - (t - 15) / 1)][k] }; }
+      if (demo) { const t = Math.max(0, ms - t0) / 1000 % (o.easy ? 9 : 18), k = Math.floor(t / 3); n = k; p = { tilt: k === 0 ? TILT - 34 * Math.max(0, 1 - t / 1.4) : TILT, face: [0, 62 * Math.max(0, 1 - (t - 3) / 1.3), 16 * Math.max(0, 1 - (t - 6) / 1.2), 32 * Math.min(1, (t - 9) / 1), 32 - 64 * Math.min(1, (t - 12) / 1), -32 * Math.max(0, 1 - (t - 15) / 1)][k] }; }
       else {
-        p = o.live() || { tilt: 0, face: null }; const aimed = p.tilt > 18 && p.tilt < 78, f = p.face == null ? 180 : p.face, ok = [aimed, aimed && Math.abs(f) < 60, aimed && Math.abs(f) < SQUARE, aimed && f > 14 && f < 90, aimed && f < -14 && f > -90, aimed && Math.abs(f) < SQUARE][n];
+        p = o.live() || { tilt: 0, face: null }; if (o.easy && n > 1) p = { ...p, face: 0 }; const aimed = p.tilt > 18 && p.tilt < 78, f = p.face == null ? 180 : p.face, ok = [aimed, aimed && Math.abs(f) < (o.easy ? 75 : 60), aimed && Math.abs(f) < SQUARE, aimed && f > 14 && f < 90, aimed && f < -14 && f > -90, aimed && Math.abs(f) < SQUARE][n];
         if (n < 6) { since = ok ? since + dt : 0; if (since > [.5, .4, .6, .3, .3, .6][n]) up(); }
         const sq = aimed && Math.abs(f) < SQUARE; if (sq && !was && n > 1 && o.square) o.square(); was = sq || (was && aimed && Math.abs(f) < SQUARE + 2);
       }

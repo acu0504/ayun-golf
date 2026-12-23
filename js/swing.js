@@ -224,6 +224,16 @@ const Swing = (() => {
 
   /* The player never aims the phone. Any grip works: we remember how it sat at address, find the plane of the
      swing from the way it turns, and measure everything against that plane. */
+  /* A web page stamps a phone reading when it gets round to it, not when the sensor took it, so a busy moment bunches readings together.
+     The sensor itself is steady: count its readings, and lean on the ones that arrived with the least delay. */
+  class Clock {
+    constructor() { this.seen = []; this.t = null; }
+    at(ts) {
+      const q = this.seen; if (q.length && (ts - q[q.length - 1] > .25 || ts < q[q.length - 1])) { q.length = 0; this.t = null; }
+      q.push(ts); if (q.length > 121) q.shift(); if (this.t == null || q.length < 12) return this.t = Math.max(ts, (this.t ?? ts - 1) + .001);
+      const T = (ts - q[0]) / (q.length - 1), late = ts - this.t - T; this.t += late > .15 ? T + late : Math.max(T * .3, T + late * (late < 0 ? .3 : .03)); return this.t;
+    }
+  }
   class MotionTracker {
     constructor(det) { this.d = det; this.left = false; this.gravity = 1; this.clear(); }
     clear() { this.q = [1, 0, 0, 0]; this.w0 = null; this.f1 = this.f2 = null; this.calm = 9; this.still = 0; this.rest = 0; this.bias = [0, 0, 0]; this.acc = []; this.set = false; this.lt = null; this.fresh(); this.hint = ''; }
@@ -251,7 +261,8 @@ const Swing = (() => {
       this.q = qmul(this.q, [Math.cos(l * dt / 2), g[0] * k, g[1] * k, g[2] * k]);
       const x = { t, q: this.q, s: qrot(this.q, this.s0), sp: l * DEG, dt, th: 0, dev: 0, g: qrot(this.q, g), clip: w.some(v => Math.abs(v) * DEG > 1980) };      // most of these sensors stop reading near 2000 degrees a second
       if (!this.n) {                                    // not turning yet, or only just
-        const turn = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG; this.buf.push(x);
+        const all = 2 * Math.acos(clamp(Math.abs(this.q[0]), 0, 1)) * DEG, bend = Math.acos(clamp(V.dot(x.s, this.s0), -1, 1)) * DEG; if (all > 9 && bend < all * .15) this.club = false;      // held crossways: the end we took for the club head is the one thing that stays put
+        const turn = putt && this.club ? bend : all; this.buf.push(x);      // rolling the wrists over a putt moves nothing: only the club leaving its place counts
         if (turn < (putt ? .8 : 4)) this.buf = this.buf.slice(-2);
         if (turn < (putt ? 2.5 : 16)) return x;
         /* a small push towards the target first is part of getting ready, not the start of a backswing */
@@ -268,7 +279,7 @@ const Swing = (() => {
     }
     begin(list) {
       const q = this.q, sg = (q[0] < 0 ? -1 : 1) * (this.left ? 1 : -1); this.th = 0; this.d.reset(); this.d.state = 'address'; this.d.start = list[0].t;
-      this.plane(V.mul(V.norm([q[1], q[2], q[3]]), sg)); this.hist = list.slice(); for (const y of list) this.measure(y);
+      this.plane(this.d.putt && this.club ? V.norm(V.mul(V.cross(this.s0, list[list.length - 1].s), this.left ? 1 : -1)) : V.mul(V.norm([q[1], q[2], q[3]]), sg)); this.hist = list.slice(); for (const y of list) this.measure(y);
     }
     measure(x) {
       this.place(x, this.th); this.th = x.th; const was = this.d.state; this.d.feed(x); const now = this.d.state;
@@ -297,14 +308,14 @@ const Swing = (() => {
     }
     /* the top of a putt shows which way it turned far better than its first few degrees */
     line() {
-      this.fits = 1; const p = this.d.s.filter(y => y.s), m = this.d.max, q = m.q, l = Math.hypot(q[1], q[2], q[3]); if (l < .02) return; let n = V.mul([q[1], q[2], q[3]], (q[0] < 0 ? -1 : 1) * (this.left ? 1 : -1) / l); if (V.dot(n, this.n) < .1) return;
+      this.fits = 1; const p = this.d.s.filter(y => y.s), q = this.d.max.q, club = this.club, c = club ? V.cross(this.s0, this.d.max.s) : [q[1], q[2], q[3]], l = Math.hypot(...c); if (l < (club ? .04 : .02)) return; const n = V.mul(c, (club || q[0] >= 0 ? 1 : -1) * (this.left ? 1 : -1) / l); if (V.dot(n, this.n) < .1) return;
       this.plane(n); let th = 0; for (const y of p) { this.place(y, th); th = y.th; } this.th = th; this.d.max = this.d.top = p.reduce((a, y) => y.th > a.th ? y : a, p[0]);
     }
     zero() {
       const n = this.acc.length, m = [0, 0, 0, 0, 0, 0]; for (const r of this.acc) r.forEach((v, i) => m[i] += v / n);
       this.up = V.norm(V.mul(m.slice(3, 6), this.gravity)); let off = 0; for (const r of this.acc) off = Math.max(off, Math.hypot(r[0] - m[0], r[1] - m[1], r[2] - m[2])); if (off < .03 && Math.hypot(...m.slice(0, 3)) < .09) this.bias = m.slice(0, 3); this.q = [1, 0, 0, 0]; this.fresh();
-      const o = facing(this.up, this.anyAxis, this.left), m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.hold = o;
-      this.s0 = o.ok || Math.abs(o.tilt) > 17 && !this.anyAxis ? shaft(this.up, this.anyAxis, this.left).map(v => o.tilt < 0 ? -v : v) : this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : V.mul(this.up, -1);
+      const o = facing(this.up, this.anyAxis, this.left), m0 = this.up.reduce((k, v, i, u) => Math.abs(v) > Math.abs(u[k]) ? i : k, 0); this.hold = o; this.club = o.tilt > 8;
+      this.s0 = o.ok || (this.anyAxis ? o.tilt > 28 : Math.abs(o.tilt) > 17) ? shaft(this.up, this.anyAxis, this.left).map(v => o.tilt < 0 ? -v : v) : this.anyAxis ? [0, 1, 2].map(i => i === m0 ? -Math.sign(this.up[i]) : 0) : V.mul(this.up, -1);
       this.addr = o.ok ? o.face * (this.left ? -1 : 1) : 0;      // how far right of the target the face starts
       this.set = true; this.d.address(this.lt);
     }
@@ -367,6 +378,6 @@ const Swing = (() => {
     }
   }
 
-  return { curve, PROFILE, Detector, StickTracker, MotionTracker, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
+  return { curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;
