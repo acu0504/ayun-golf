@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23T19:15:15+00:00",
+"updated": "2026-12-23T19:52:48+00:00",
 "steps": [
 [
 "done",
@@ -10,20 +10,32 @@
 "This progress page"
 ],
 [
-"now",
+"done",
 "Every screen fits phones, iPads and laptops, with a full screen button"
 ],
 [
-"wait",
+"done",
 "Camera swings with a stick or remote as the club"
 ],
 [
-"wait",
-"Club face and distance from the ball shown while you play"
+"done",
+"Motion swing fix: the new sideways hold, and live help before each swing"
+],
+[
+"done",
+"Ultimate move effects, and Trainer Acu's new lines"
+],
+[
+"now",
+"Phone as the club, laptop as the big screen"
 ],
 [
 "wait",
-"Realistic golfer"
+"Real layouts for UPM and Kota Seriemas"
+],
+[
+"wait",
+"Realistic golfers, with morning or golden evening"
 ],
 [
 "wait",
