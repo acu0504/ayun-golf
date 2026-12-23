@@ -149,7 +149,7 @@ gl_FragColor=vec4(c,1.);
     club.traverse(o => { o.receiveShadow = false; });
     const tip = new T.Object3D(); tip.position.set(0, -.98, 0); club.add(tip);
     g.userData = { set(th, left) { const k = left ? 1 : -1, a = Math.max(-150, Math.min(260, th)) * Math.PI / 180; arms.rotation.z = k * a * .62; club.rotation.z = k * a * .38; body.rotation.y = k * Math.max(-1, Math.min(1.35, a * .42)); head.rotation.y = -body.rotation.y; }, club(id, putt) { put.visible = !!putt; wood.visible = !putt && /^(d|\dw|\dh|w)/i.test(id); iron.visible = !putt && !wood.visible; }, tip };
-    g.userData.club('d'); return g;
+    g.userData.shirt = c => shirt.color.set(c); g.userData.club('d'); return g;
   }
   const soft = () => { const c = canvas(64, 64), g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(8,16,8,.5)'); q.addColorStop(1, 'rgba(8,16,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
   return { soft, SUN, clock, rng, ground, trees, leafMat, tuft, water, sky, golfer, SPREAD, TALL };
