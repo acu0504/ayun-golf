@@ -1,0 +1,16 @@
+TrueArc
+Copyright (c) 2026 the maker of TrueArc (github.com/acu0504). All rights reserved.
+
+You may play TrueArc at its official address and share the link.
+
+Without written permission from the maker, you may not copy, change, republish, sell or host
+the original parts of TrueArc, or pass them off as your own. The original parts include the
+game code written for TrueArc, the name and logo, the effects, the voice recordings, the songs
+and the screen designs.
+
+This does not apply to the parts made by other people. Those keep their own licences, which are
+listed under Credits in README.md and in the files themselves. They include the course map data
+in data/ (Open Database License), three.js, MediaPipe, jsQR, the QR code generator, the golfer
+models, the Archivo font and the sky and ground pictures.
+
+Nothing here takes away rights that the law or GitHub's terms of service give you.

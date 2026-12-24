@@ -8,11 +8,11 @@ Play: https://acu0504.github.io/ayun-golf/
 - **Camera:** any browser with a camera. The video stays on the device.
 - **PS5 or PS4 controller:** Chrome or Edge on a computer, by USB or Bluetooth.
 
-It is a plain static site with no build step. To run it locally: `python3 -m http.server`, then open http://localhost:8000.
+TrueArc is not open source. See [LICENSE.txt](LICENSE.txt).
 
 ## Privacy
 
-The game has no accounts, cookies, ads or tracking. Settings and swing scores are saved only in the player's own browser. A content security policy in `index.html` stops the page from contacting any other site, so camera video and swing data cannot be sent anywhere.
+The game has no accounts, cookies or ads. Settings and swing scores are saved only in the player's own browser. If a player adds a nickname to the shared leaderboard, the nickname, strokes, par, number of holes and time are kept in Google Firebase, where everyone can see them. [GoatCounter](https://www.goatcounter.com) counts visits and rounds started, and nothing about the player or their swings. A content security policy in `index.html` stops the page from contacting any site that isn't listed there, and camera video and swing data stay on the device.
 
 ## Credits
 
