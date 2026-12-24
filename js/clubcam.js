@@ -1,16 +1,18 @@
-/* Camera swings with a stick or remote in your hands: finds it in the picture, follows its end as the club head, and works out how the
-   lead hand has turned as a guess at the club face. Everything stays in the page; no picture is kept.
+/* Camera swings: draws the club from your hands and body. A stick seen clearly in the picture may only turn it a little (LEAN), because
+   rooms are full of lines that look like a stick. At the ball the club runs from your hands down to the ball. In the swing it carries on from your arms, with
+   the wrists hinging the way a golfer's do. It turns no faster than a real club can, and hides while your hands can't be followed.
    Points are in picture heights: x runs 0 to the picture's shape, y runs 0 to 1. */
 const ClubCam = (() => {
-  const N = 224, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = cv.height = N;
-  const RAD = Math.PI / 180, BODY = 50, L = new Float32Array(N * N), RIDGE = [0, 1, 2, 3].map(() => new Float32Array(N * N));                       // shoulders to hips is about 50 cm on an adult
-  const wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const N = 224, LEAN = 20, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = cv.height = N; const L = new Float32Array(N * N), RIDGE = [0, 1, 2, 3].map(() => new Float32Array(N * N));
+  const RAD = Math.PI / 180, wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), see = p => (p.visibility ?? 1) > .3;
-  const S = { on: false, sure: 0, ang: null, len: 0, head: null, ball: null, trail: [], face: null, face0: null, dist: null, hit: null, was: null, spin: 0, T: 0, down: false, near: null, bare: false, est: false, miss: 0, grip: {} };
-  function clear() { Object.assign(S, { on: false, sure: 0, ang: null, head: null, ball: null, trail: [], face: null, face0: null, dist: null, was: null, spin: 0, near: null, last: null, h0: null, u: 0, top: 0, bare: false, est: false, miss: 0, odd: 0, grip: {} }); }
+  const S = {};
+  /* on: sure enough to draw. ang: where the club points, 0 is straight down. u: the same as an angle back from the ball. h0: the hands */
+  function clear() { Object.assign(S, { on: false, sure: 0, ang: null, u: 0, head: null, ball: null, trail: [], face: null, face0: null, h0: null, was: null, rest: 0, r0: 0, top: 0, reach: 0, last: null, grip: {}, off: 0, saw: null, sawT: 0, good: 0 }); }
+  clear();
 
-  /* a stick is a thin line that starts at the hands: brighter or darker than what is on both sides of it, all the way out */
-  function look(pic, hands, T, skip, guess, body, arm, may) {
+  /* a stick is a thin line that starts at the hands and points about where the arms say (aim). This gives how many degrees it is off that: brighter or darker than what is on both sides of it, all the way out */
+  function look(pic, hands, T, skip, aim, body) {
     const R = T * 2.1, vh = pic.height, k = N / (2 * R); g.fillStyle = '#777'; g.fillRect(0, 0, N, N); g.drawImage(pic, (hands.x - R) * vh, (hands.y - R) * vh, 2 * R * vh, 2 * R * vh, 0, 0, N, N);
     const d = g.getImageData(0, 0, N, N).data; for (let i = 0; i < N * N; i++) L[i] = d[i * 4] * .35 + d[i * 4 + 1] * .5 + d[i * 4 + 2] * .15;
     // how much each point looks like part of a thin line, for lines running four ways
@@ -29,13 +31,8 @@ const ClubCam = (() => {
       }
       return top;
     };
-    let best = null, any = null; const hinge = d => { const h = Math.abs(wrap(d - arm)); return h > 125 ? Math.max(.1, 1 - (h - 125) / 40) : 1; };
-    for (let a = 0; a < 360; a += 2) {
-      if ((may && !may(a)) || skip.some(s => Math.abs(wrap(a - s)) < 20)) continue; const q = ray(a), o = guess == null ? 0 : Math.abs(wrap(a - guess.a)); q.any = q.score * hinge(a); q.r = q.any * Math.max(.12, 1 - Math.max(0, o - guess.free) / 70);
-      if (!best || q.r > best.r) best = q; if (!any || q.any > any.any) any = q;
-    }
-    const fine = q => { if (!q || q.len < .3) return null; let sx = 0, sw = 0; for (let a = -3; a <= 3; a++) { const v = ray(q.deg + a).score ** 3; sx += a * v; sw += v; } q.deg += sw ? sx / sw : 0; return q; };
-    S.dbg = d => ray(d); return { best: fine(best), any: any === best ? null : fine(any) };
+    let best = null; for (let a = aim - LEAN; a <= aim + LEAN; a += 2) { if (skip.some(s => Math.abs(wrap(a - s)) < 15)) continue; const q = ray(a); if (!best || q.score > best.score) best = q; }
+    if (!best || best.len < .45 || best.score < 1.6) return null; let sx = 0, sw = 0; for (let a = -3; a <= 3; a++) { const v = ray(best.deg + a).score ** 3; sx += a * v; sw += v; } return wrap(best.deg + (sw ? sx / sw : 0) - aim);
   }
 
   /* how the lead hand is turned about the forearm. Only the change since you set up means anything */
@@ -43,66 +40,48 @@ const ClubCam = (() => {
     const [w, e, k, i] = left ? [16, 14, 18, 20] : [15, 13, 17, 19]; if (![w, k, i].every(n => see(p[n]))) return null;
     const ax = p[w].x - p[e].x, ay = p[w].y - p[e].y, l = Math.hypot(ax, ay) || 1, dx = p[i].x - p[k].x, dy = p[i].y - p[k].y, dz = (p[i].z || 0) - (p[k].z || 0); return Math.atan2(dz, (dx * ay - dy * ax) / l) / RAD;
   }
+  /* the club's angle back from the ball when the hands have come th degrees round. Going back the arms lead and the wrists hinge later;
+     coming down the wrists hold the club behind the hands, then let it go past them after the ball */
+  const hinge = th => { const s = clamp((th - 20) / 80, 0, 1); return 90 * s * s * (3 - 2 * s); };
+  const back = th => clamp(th, -40, 140) + hinge(th), down = (th, top) => th > 0 ? Math.min(top, th + Math.min(90, th) * 1.15) : Math.max(-220, th * 1.55);
 
-  /* where the club can be, as an angle back from the ball, when the hands have come th degrees round: the wrists hold it behind them on
-     the way down and let it go past them after the ball */
-  const likely = (th, top) => th > 0 ? Math.min(top, th + Math.min(90, th) * 1.15) : th * 1.55;
   /* p: landmarks in picture heights. state and th: what the swing detector is doing, and how far round the hands are */
   function push(pic, p, left, state, t, th = 0) {
-    const sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), H = Swing.hands(p, S.grip, state === 'idle'); if (!H) { S.on = S.est = false; return S; }
-    let hands = { x: H.x, y: H.y }; const side = left ? 1 : -1, dt = S.was ? clamp(t - S.was, .01, .2) : .03, dir = (a, b) => Math.atan2(b.x - a.x, b.y - a.y) / RAD, skip = [13, 14].filter(i => see(p[i]) && i + 2 !== H.bad).map(i => dir(hands, p[i])), low = H.low; S.T = T;
-    const vx = S.h0 ? (hands.x - S.h0.x) / dt : 0, vy = S.h0 ? (hands.y - S.h0.y) / dt : 0, quick = Math.hypot(vx, vy) / T > 2.2; S.h0 = { x: hands.x, y: hands.y }; S.was = t;
-    const still = state === 'idle' || state === 'address', fall = state === 'down' || state === 'through', arm = dir(sh, hands), stale = S.ang == null || t - (S.seen || 0) > .35;
-    if (state === 'idle' && !low) { S.on = S.est = S.bare = false; S.sure = S.miss = 0; S.head = S.dist = S.ang = null; return S; }
-    if (state === 'back') S.top = Math.max(S.top || 0, S.u || 0, th * 1.3); if (still) S.top = 0;
-    const guess = fall ? { a: side * likely(th, S.top || 200), free: 50 } : stale ? { a: arm, free: still ? 35 : 95 } : { a: S.ang + S.spin * dt, free: 14 + Math.min(70, Math.abs(S.spin) * dt) };
-    /* standing at the ball the club points down, whatever lines the room has. Going back it is always ahead of the hands, never left behind.
-       So a shelf or a door frame can't be taken for a club */
-    const may = still ? a => Math.abs(wrap(a - clamp(arm, -25, 25))) < 45 + th * 3 : state === 'back' && th > 15 ? a => Math.abs(wrap(side * a - th * 1.6)) < 60 + th * .7 : null;
-    if (still && S.ang != null && !may(S.ang)) S.ang = null;
-    // body tracking runs a little behind quick hands, so look where they are heading as well
-    const out = p[11].x < p[12].x ? [11, 12, 24, 23] : [12, 11, 23, 24], body = out.map(i => p[i]), tries = S.bare && !still ? [] : quick ? [0, .035, .07] : [0]; let f = null;
-    for (const k of tries) { const h = { x: hands.x + vx * k, y: hands.y + vy * k }, r = look(pic, h, T, skip, guess, body, dir(sh, h), may); if (r.best) r.best.h = h; if (r.any) r.any.h = h; if (!f || (r.best && r.best.r > (f.best ? f.best.r : 0))) f = r; }
-    let q = f && f.best;
-    // following the wrong line? A much clearer one somewhere else for a few pictures running takes over
-    S.other = f && !fall && f.any && (!q || f.any.any > q.any * 1.35) ? (S.other || 0) + 1 : 0; if (S.other > 2) { q = f.any; q.r = q.any; S.ang = null; S.other = 0; } let ok = q && q.r > (fall ? 1.5 : 1.15);
-    // a line that stays put while your hands go back is part of the room
-    S.odd = ok && state === 'back' && th > 25 && side * wrap(q.deg) < th * .5 && side * wrap(q.deg) > -90 ? (S.odd || 0) + 1 : 0; if (S.odd > 1) { S.bare = true; S.trail = []; S.last = null; ok = false; S.sure = 0; }
-    if (ok) {
-      hands = q.h; const jump = S.ang == null ? 0 : wrap(q.deg - S.ang); S.spin = S.ang == null ? 0 : S.spin * .4 + jump / dt * .6; S.ang = wrap(q.deg);
-      // degrees back from the ball, counted on past the half turn
-      const u = side * S.ang; S.u = still ? u : u + 360 * Math.round(((fall ? likely(th, S.top || 200) : S.u || 0) - u) / 360); S.seen = t; S.sure = Math.min(1, S.sure + .25); if (still) S.len = S.len ? S.len + (Math.min(1.9, q.end / T) - S.len) * .2 : q.end / T;
-    } else S.sure = Math.max(0, S.sure - (fall ? .06 : .12));
-    if (still) { S.miss = ok ? 0 : S.miss + dt; S.bare = S.miss > .5; }
-    S.on = S.sure >= .5 && !S.bare; S.est = false; if (!S.on || !ok) { S.head = null; S.dist = null; } else {
-      // the club is drawn full length: from your hands down to the ground where you set up, and that long all the way round
-      const a = S.ang * RAD, ground = Math.max(...[27, 28, 29, 30, 31, 32].map(i => p[i]).filter(see).map(v => v.y), hands.y + T * .8) + T * .1;
-      if (still && low && Math.cos(a) > .5 && (!S.ball || (th < 1.5 && Math.abs(S.spin) < 25))) { const l = (ground - hands.y) / Math.cos(a), x = hands.x + Math.sin(a) * l, k = S.ball && Math.abs(S.ball.x - x) < T * .25 ? .15 : 1; S.reach = S.reach && k < 1 ? S.reach + (l - S.reach) * k : l; S.ball = k < 1 ? { x: S.ball.x + (x - S.ball.x) * k, y: S.ball.y + (ground - S.ball.y) * k } : { x, y: ground }; S.near = null; if (state === 'address') { S.trail = []; S.last = null; } }
-      if (S.reach) {
-        const put = (h, u, est) => { const b = side * u * RAD, q = { x: h.x + Math.sin(b) * S.reach, y: h.y + Math.cos(b) * S.reach, t, back: state === 'back' || state === 'address', est }; if (S.trail.length < 400) S.trail.push(q); return q; };
-        if (still) S.head = { x: hands.x + Math.sin(a) * S.reach, y: hands.y + Math.cos(a) * S.reach, t };
-        else {
-          // between two pictures the head moves on a curve, so fill in the part nobody saw
-          const L = S.last, turn = L ? S.u - L.u : 0, n = L && t - L.t < .3 ? Math.min(30, Math.floor(Math.abs(turn) / 8)) : 0; if (L && t - L.t >= .3) S.trail.push(null); const from = S.trail.length;
-          for (let i = 1; i < n; i++) put({ x: L.h.x + (hands.x - L.h.x) * i / n, y: L.h.y + (hands.y - L.h.y) * i / n }, L.u + turn * i / n, Math.abs(turn) > 40); S.head = put(hands, S.u, false);
-          // the closest the head came to the ball on the way down
-          if (S.ball && fall) for (let i = Math.max(1, from); i < S.trail.length; i++) { const q = S.trail[i]; if (!q) continue; const dy = (q.y - S.ball.y) / T * BODY, d = Math.hypot(q.x - S.ball.x, q.y - S.ball.y) / T * BODY; if (!S.near || d < S.near.d) S.near = { d, low: dy, gap: Math.abs(turn) }; }
-        }
-        S.last = still ? { h: hands, u: S.u, t } : { h: hands, u: S.u, t };
+    const sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), still = state === 'idle' || state === 'address', fall = state === 'down' || state === 'through', side = left ? 1 : -1;
+    const dt = S.was == null ? .03 : clamp(t - S.was, .005, .2), H = Swing.hands(p, S.grip, state === 'idle'); S.was = t;
+    if (!H || (state === 'idle' && !H.low)) { S.on = false; S.sure = 0; S.head = S.ang = S.h0 = S.last = S.ball = null; return S; }
+    // can these hands be right? Not on top of the chest, and not further from the last picture than hands can go
+    const far = Math.hypot(H.x - sh.x, H.y - sh.y - T * .12) / T, pace = S.h0 ? Math.hypot(H.x - S.h0.x, H.y - S.h0.y) / T / Math.max(dt, t - S.good) : 0, bad = far < .4 || pace > (still ? 5 : state === 'back' ? 10 : 26); if (!bad) S.good = t;
+    S.sure = clamp(S.sure + (bad ? -4 : 5) * dt, 0, 1);
+    if (!bad || !S.h0) { const k = S.h0 ? 1 - Math.exp(-dt * (still ? 9 : 60)) : 1, o = S.h0 || H; S.h0 = { x: o.x + (H.x - o.x) * k, y: o.y + (H.y - o.y) * k }; }
+    const h = S.h0;
+    if (still && Math.abs(th) < 3) {
+      // the ball lies on the ground below your hands, a little to the side your arms lean
+      const ground = Math.max(...[27, 28, 29, 30, 31, 32].map(i => p[i]).filter(see).map(v => v.y), h.y + T * .8) + T * .1, l = ground - h.y, x = h.x + Math.tan(clamp(Math.atan2(h.x - sh.x, h.y - sh.y), -.17, .17)) * l;
+      const k = S.ball ? 1 - Math.exp(-dt * 2) : 1, b = S.ball || { x, y: ground }; S.ball = { x: clamp(b.x + (x - b.x) * k, h.x - l * .36, h.x + l * .36), y: b.y + (ground - b.y) * k }; S.reach = Math.hypot(S.ball.x - h.x, S.ball.y - h.y); S.rest = Math.atan2(S.ball.x - h.x, S.ball.y - h.y) / RAD; S.top = 0; S.trail = []; if (!bad) S.r0 = S.r0 ? S.r0 + (far - S.r0) * k : far;
+    }
+    if (!S.reach) S.reach = T * 1.5;
+    /* a stick that keeps the same angle to your arms for a quarter of a second is yours. Lines in the room don't turn with you */
+    if (!bad && S.ang != null && !fall && T > .08) {
+      const aim = S.ang - S.off, body = (p[11].x < p[12].x ? [11, 12, 24, 23] : [12, 11, 23, 24]).map(i => p[i]), d = look(pic, h, T, [13, 14].filter(i => see(p[i]) && i + 2 !== S.grip.bad).map(i => Math.atan2(p[i].x - h.x, p[i].y - h.y) / RAD), aim, body);
+      if (d == null || S.saw == null || Math.abs(d - S.saw) > 7) S.sawT = t; if (d != null) S.saw = S.saw == null || Math.abs(d - S.saw) > 7 ? d : S.saw + (d - S.saw) * .3; else S.saw = null;
+      S.off += clamp((d != null && t - S.sawT > .25 ? clamp(S.saw, -LEAN, LEAN) : 0) - S.off, -60 * dt, 60 * dt);
+    } else if (fall) S.off -= clamp(S.off, -60 * dt, 60 * dt);
+    if (!bad) {
+      // hands pulled in close to the body aren't a backswing, even when they move across: the club stays down until the arms swing out on the arc
+      const out = clamp((far / (S.r0 || far) - .6) / .25, 0, 1), w = out + (1 - out) * clamp((th - 70) / 25, 0, 1), up = back(th * w); if (state === 'back') S.top = Math.max(S.top, S.u);
+      const lean = side * S.rest * (1 - clamp(Math.abs(th) / 40, 0, 1)), to = side * S.off + lean + (still && Math.abs(th) < 3 ? 0 : fall ? down(th * w, S.top || 200) : up), most = (still ? 200 : state === 'back' ? 700 : 2000) * dt, from = S.u;
+      S.u = S.ang == null ? to : S.u + clamp((to - S.u) * (1 - Math.exp(-dt * (still ? 12 : state === 'back' ? 25 : 70))), -most, most); S.ang = wrap(side * S.u);
+      const tip = (c, u) => ({ x: c.x + Math.sin(side * u * RAD) * S.reach, y: c.y + Math.cos(side * u * RAD) * S.reach, t, back: !fall }); S.head = tip(h, S.u);
+      if (!still) {
+        // between two pictures the head moves on a curve, so fill in the part nobody saw
+        const L = S.last, n = L ? Math.min(30, Math.floor(Math.abs(S.u - from) / 8)) : 0; for (let i = 1; i < n; i++) S.trail.push({ ...tip({ x: L.x + (h.x - L.x) * i / n, y: L.y + (h.y - L.y) * i / n }, from + (S.u - from) * i / n), est: Math.abs(S.u - from) > 40 }); S.trail.push(S.head); if (S.trail.length > 400) S.trail.splice(0, 100);
       }
-      if (S.ball && S.head) S.dist = Math.hypot(S.head.x - S.ball.x, S.head.y - S.ball.y) / T * BODY;
+      S.last = { ...h };
     }
-    /* bare hands, or a club the camera can't see just now: draw one that carries on from your arms, so it still points where you point */
-    if (still) S.a0 = clamp(side * arm, -25, 25); const gone = !still && !ok && t - (S.seen || 0) > .12;
-    if ((S.bare && (low || !still)) || gone) {
-      const u = still ? S.a0 + th * .6 : fall ? likely(th, S.top || 200) : th * 1.6 + (S.a0 || 0), a = side * u * RAD; if (still || !S.reach) S.reach = (Math.max(...[27, 28].map(i => p[i]).filter(see).map(v => v.y), hands.y + T * .8) + T * .1 - hands.y) / (still ? Math.cos(a) : 1);
-      S.est = true; S.dist = null; S.last = null; S.head = { x: hands.x + Math.sin(a) * S.reach, y: hands.y + Math.cos(a) * S.reach, t }; if (S.bare) { S.u = u; S.ang = wrap(side * u); S.ball = S.near = null; }
-      if (still) S.trail = []; else if (S.trail.length < 400) S.trail.push({ ...S.head, back: state === 'back', est: true });
-    }
-    const f2 = turn(p, left); if (f2 != null) { if (still && low && th < 1.5) { S.face0 = S.face0 == null ? f2 : S.face0 + wrap(f2 - S.face0) * .12; S.face = 0; } else if (S.face0 != null) { const v = clamp(wrap(f2 - S.face0), -60, 60); S.face = S.face == null ? v : S.face + (v - S.face) * .45; } }
+    S.on = S.ang != null && (S.on ? S.sure > .4 : S.sure > .75);
+    const f = turn(p, left); if (f != null) { if (still && H.low && th < 1.5) { S.face0 = S.face0 == null ? f : S.face0 + wrap(f - S.face0) * .12; S.face = 0; } else if (S.face0 != null) { const v = clamp(wrap(f - S.face0), -60, 60); S.face = S.face == null ? v : S.face + (v - S.face) * .45; } }
     return S;
   }
-  /* what the camera saw at the ball. Quick swings blur, so this only speaks up when it had a clear view */
-  function result() { const n = S.near; if (!n || n.gap > 80) return null; return { d: n.d, low: n.low }; }
-  return { push, clear, result, look, S, cv };
+  return { push, clear, S };
 })();

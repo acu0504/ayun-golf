@@ -53,10 +53,9 @@ const ArcView = (() => {
       const P = S.trail; for (let i = 1; i < P.length; i++) if (P[i] && P[i - 1]) line(X(P[i - 1]), X(P[i]), P[i].back ? '#8fd6f0' : P[i].est ? 'rgba(200,240,122,.55)' : '#c8f07a', (P[i].est ? 2.5 : 4) * z);
       if (S.ball) { const b = X(S.ball); g.beginPath(); g.arc(...b, 6 * z, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * z; g.strokeStyle = '#d8202c'; g.stroke(); }
       const hands = S.h0;
-      if ((S.on || S.est) && S.head && hands) {
-        const a = X(hands), b = X(S.head), c = S.face == null || S.dist > 70 ? '#c8f07a' : Grip.hue(S.face), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; line(a, b, 'rgba(7,37,28,.7)', 8 * z); line(a, b, S.est ? 'rgba(255,253,246,.7)' : '#fffdf6', 4 * z);
+      if (S.on && S.head && hands) {
+        const a = X(hands), b = X(S.head), c = S.face == null ? '#c8f07a' : Grip.hue(S.face), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; line(a, b, 'rgba(7,37,28,.7)', 8 * z); line(a, b, '#fffdf6', 4 * z);
         const w = 13 * z; line([b[0] - n[0] * w, b[1] - n[1] * w], [b[0] + n[0] * w, b[1] + n[1] * w], c, 7 * z);
-        if (S.dist != null && !o.plain) { const m = S.dist; text(m < 6 ? 'At the ball' : m < 100 ? `${Math.round(m)} cm` : `${(m / 100).toFixed(1)} m`, clamp(b[0], 46 * z, W - 46 * z), clamp(b[1] - 20 * z, 24 * z, H - 8), c, 17 * z); }
       }
     }
     g.restore();
