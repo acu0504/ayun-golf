@@ -31,7 +31,8 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     for (const n in parts) api.part[n] = Real.touch && lazy.has(n) ? later(n) : parts[n](K, api);
     skip();
     /* one part in trouble is switched off and never stops the round. A part may slow the game (part.pace) and move the camera after the game has placed it */
-    api.frame = (dt, t, s) => { bits.visible = true; bits.renderOrder = s.busy ? 23.5 : 19; let p = 1; for (const n in api.part) { const x = api.part[n]; if (x.frame && !x.broken) try { x.frame(dt, t, s); } catch (e) { x.broken = true; x.pace = 1; console.error('effect ' + n, e); try { x.stop && x.stop(); } catch (e2) { } }       if (x.pace) p = Math.min(p, x.pace); } api.pace = p; clock.value += dt * (s.busy ? o.ult.gritPace || 1 : p); };
+    const AHEAD = { full: ['whoosh', 'drum', 'thud', 'debris', 'fire-whoosh', 'wind-gust', 'roar', 'monkey', 'splash-big'], putt: ['whoosh', 'drum', 'thud', 'debris', 'fire-whoosh', 'heartbeat', 'crowd-gasp', 'growl', 'roar', 'splash-big', 'wind-gust'] }; let was = '';
+    api.frame = (dt, t, s) => { const now = s.phase === 'address' && s.G.mode === 'play' && api.on() ? s.G.club && s.G.club.putt ? 'putt' : 'full' : ''; if (now && now !== was) { was = now; K.ready(AHEAD[now]); } bits.visible = true; bits.renderOrder = s.busy ? 23.5 : 19; let p = 1; for (const n in api.part) { const x = api.part[n]; if (x.frame && !x.broken) try { x.frame(dt, t, s); } catch (e) { x.broken = true; x.pace = 1; console.error('effect ' + n, e); try { x.stop && x.stop(); } catch (e2) { } }       if (x.pace) p = Math.min(p, x.pace); } api.pace = p; clock.value += dt * (s.busy ? o.ult.gritPace || 1 : p); };
     api.stop = () => { for (const n in api.part) if (api.part[n].stop) api.part[n].stop(); K.clearGrit(); };
     return api;
   }
