@@ -38,7 +38,7 @@
   /* which song fits the moment, and how loud: soft under a swing, a voice or a special move, silent for the tempo beat and on a phone that is the club */
   const ended = () => dlg.open && G.phase !== 'address' && G.route && (G.ps.length ? G.ps.every(p => p.scores.length >= G.route.length) : G.scores.length >= G.route.length);
   function music() {
-    const m = G.mode, big = ult.active || mo.part.fireworks && mo.part.fireworks.active; let k = m === 'home' ? 'menu' : m === 'control' || m === 'train' && G.drill === 'tempo' ? '' : m === 'play' && ended() ? 'end' : m === 'play' && G.route && G.route.length > 1 && G.hole === G.route.length - 1 ? 'last' : Real.time.high < 25 ? 'evening' : 'course';
+    const m = G.mode, big = ult.active || mo.part.skybreaker && mo.part.skybreaker.active || mo.part.fireworks && mo.part.fireworks.active; let k = m === 'home' ? 'menu' : m === 'control' || m === 'train' && G.drill === 'tempo' ? '' : m === 'play' && ended() ? 'end' : m === 'play' && G.route && G.route.length > 1 && G.hole === G.route.length - 1 ? 'last' : Real.time.high < 25 ? 'evening' : 'course';
     Music.mood(k, Ambience.ducked || big ? .3 : m !== 'home' && G.phase === 'address' && !dlg.open ? .45 : 1);
   }
   Music.setting = set.music; setInterval(music, 200); addEventListener('click', () => { if (set.music === 'off') return; if (!ac) try { ac = new (window.AudioContext || webkitAudioContext)(); } catch (e) { } if (ac && ac.state === 'suspended') ac.resume(); Music.use(ac); }, true);      // the first tap anywhere starts the menu song
@@ -391,7 +391,7 @@
     cancel(w) { if (topAt > 20) record(w, null, 300); calm(); hushAir(); V.trail = []; V.live = null; V.ready = false; if (w === 'unread') { V.last = null; hint('I could not read that swing, so no score. Try again'); } else if (w === 'short' ? 0 : w === 'lift' || w === 'slow') hint(w === 'lift' ? Input.mode === 'stick' ? 'Push through past the middle' : 'Swing through past the ball' : 'That was too slow to count. Try again'); else if (w === 'direction') hint(`Take the club away from the target first${Input.mode === 'touch' ? '' : '. Check left or right hand in settings'}`); man.userData.set(0, V.left); }
   };
   act.key = k => {           // controller buttons: d-pad picks club and aim, Cross moves on
-    audio(); if (ult.active) { if (k === 'cross') ult.skip(); return; } if (mo.part.fireworks && mo.part.fireworks.active) { if (k === 'cross') mo.part.fireworks.skip(); return; } if (mo.part.grave && mo.part.grave.on) { if (k === 'cross') mo.part.grave.skip(); return; } if (k === 'cross') { const b = dlg.open && $('#dlg [data-a=next]'); if (b) b.click(); return; } if (dlg.open) return;
+    audio(); if (ult.active) { if (k === 'cross') ult.skip(); return; } { const q = ['fireworks', 'grave', 'dragon', 'cyclone', 'stink', 'heist', 'skybreaker'].map(n => mo.part[n]).find(p => p && (p.on === true || p.active)); if (q) { if (k === 'cross') q.skip(); return; } } if (k === 'cross') { const b = dlg.open && $('#dlg [data-a=next]'); if (b) b.click(); return; } if (dlg.open) return;
     ({ left: $('#aL'), right: $('#aR'), up: $('#cNext'), down: $('#cPrev') })[k].click();
   };
   act.lighten = () => lighten(); Input.on(act);
@@ -453,7 +453,7 @@
   function settle(b) {
     const pin = scene3.pin, carry = b.carry ? dist(G.from, b.carry) : 0, total = dist(G.from, b); let msg = '', wait = 1500;
     if (G.mode === 'train') { const f = $('#fly'); if (f) f.innerHTML = `${G.contact ? `${G.contact}. ` : ''}Ball <b>${Math.round(b.done === 'water' ? carry : total)} m, ${G.shape.toLowerCase()}</b>`; G.phase = 'wait'; G.timer = setTimeout(() => { if (G.mode !== 'train') return; G.ball = { x: scene3.tee.x, z: scene3.tee.z, y: scene3.tee.y }; G.tee = true; G.strokes = 0; const cl = G.club, a = G.aim, tg = G.target; stance(true); G.club = cl; G.aim = a; G.target = tg; stance(); eye.copy(eyeT); look.copy(lookT); }, Input.mode === 'camera' ? 4500 : 1100); return; }
-    if (b.done === 'cup') { G.phase = 'wait'; G.timer = setTimeout(won, 700); return; }
+    if (b.done === 'cup') { G.phase = 'wait'; if (G.mode === 'play' && (G.club.putt && stage('dragon', { from: G.from, pin }, won) || G.strokes > 1 && scene3.surface(G.from.x, G.from.z) !== 2 && stage('cyclone', { from: G.from }, won))) return; G.timer = setTimeout(won, 700); return; }
     if (b.done === 'water') { snd.splash(); snd.groan(); msg = 'In the water. +1 penalty'; G.strokes++; G.pens++; G.wet++; const f = b.dry || G.from; G.ball = { x: f.x, z: f.z }; }
     else if (b.done === 'out') { snd.no(); snd.groan(); msg = 'Out of bounds. +1, and play it again'; G.strokes++; G.pens++; G.ball = { x: G.from.x, z: G.from.z }; G.tee = !!G.teed; }
     else { G.ball = scene3.clear({ x: b.x, z: b.z }); const d = dist(G.ball, pin); if (d < LV().gimme) { G.strokes++; G.putts++; toast('Tap-in given'); snd.cup(); G.phase = 'wait'; if (breakout(b, () => ult.rank(G.strokes, scene3.hole.par) === 'par' ? holed() : won())) return; G.timer = setTimeout(won, 900); return; } const where = scene3.surface(b.x, b.z); G.plug = where === 3 && set.level !== 'easy' && b.steep && Math.random() < .4; if (!G.club.putt) { const l = where === 5 ? P.SURF[5].name : lieAt(G.ball, where)[0]; msg = `${G.contact ? G.contact + '. ' : ''}${Math.round(total)} m, ${b.tree === 'house' ? 'hit a house' : b.tree ? 'hit a tree' : G.shape.toLowerCase()}`; if (where === 3 || where === 0) { msg += `. ${l}`; if (where === 3 || /Deep|bushes/.test(l)) snd.groan(); } wait = 2000; } else if (b.lip) msg = 'Lipped out!'; else if (d > 1.2) msg = `${d.toFixed(1)} m left`; }
@@ -461,7 +461,7 @@
     G.ball.y = scene3.height(G.ball.x, G.ball.z); if (msg) toast(msg); G.phase = 'wait';
     if (G.strokes >= scene3.hole.par + 6) { toast('Picked up'); G.timer = setTimeout(holed, wait); return; }
     if (breakout(b, next)) return;
-    if (b.done === 'water' && mo.part.grave && mo.part.grave.play({ x: b.x, z: b.z, from: G.from, scene3 }, next)) return; G.timer = setTimeout(next, wait);
+    if (b.done === 'water' && mo.part.grave && mo.part.grave.play({ x: b.x, z: b.z, from: G.from, scene3 }, next)) return; if (b.done === 'out' && stage('heist', { x: b.x, z: b.z }, next)) return; G.timer = setTimeout(next, wait);
   }
   /* ---------- playing together ---------- */
   const tag = p => esc(p.name), total = p => p.scores.reduce((a, s) => a + s.n - s.par, 0), vsPar = v => v === 0 ? 'level' : v > 0 ? `${v} over` : `${-v} under`;
@@ -500,9 +500,14 @@
   /* par or better sets off the ultimate move first, then the score */
   function won() { const k = G.mode === 'play' && ult.rank(G.strokes, scene3.hole.par); if (!k) return holed(); ult.play(k, { pin: scene3.pin, ball: G.from, golfer: man, shade: manShade, left: V.left, aim: G.aim, height: scene3.height }, holed); }
   /* a whole round under par: fireworks over the clubhouse, once, before the final card. v is the score against par */
+  /* a short scene of its own from js/n-*.js, before the game goes on */
+  function stage(k, c, then) { const p = mo.part[k]; return !!p && !p.broken && p.play({ scene3, man, ballM, shade: manShade, left: V.left, ...c }, then); }
+  /* a new personal best on this course: the kites, once, before the fireworks and the final card. A first round has nothing to beat */
+  function record(n, go) { const f = mo.part.skybreaker, old = store.get(bestKey(), {})[roundKey()]; if (!f || f.broken || !old || n >= old || G.broke === G.route) return false; G.broke = G.route; return f.play({ scene3, golfer: man, left: V.left, aim: G.aim, hide: [manShade, ballM, shade, trail, dots, ring], score: n }, go); }
   function party(v, go) { const f = mo.part.fireworks; if (!f || v >= 0 || G.partied === G.route) return false; G.partied = G.route; return f.play({ scene3, hide: [man, manShade, ballM, shade, trail], score: v }, go); }
   function holed() {
-    if (G.mode !== 'play') return; if (me()) { const h = scene3.hole, d = G.strokes - h.par, p = me(); if (p.done) return; G.scores.push({ par: h.par, n: G.strokes, len: h.len, putts: G.putts, pens: G.pens }); keep(); p.done = true; if (d <= 0) snd.cup(); toast(`${p.name}: ${G.strokes === 1 ? 'Hole in one!' : ({ '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' })[d] || `${d} over par`}`); clearTimeout(G.timer); G.phase = 'wait'; G.timer = setTimeout(next, 1100); return; }
+    if (G.mode !== 'play') return; if (!(me() && me().done) && G.strokes - scene3.hole.par > 2 && stage('stink', { over: G.strokes - scene3.hole.par, key: [G.route, G.hole, me()] }, holed)) return; if (me()) { const h = scene3.hole, d = G.strokes - h.par, p = me(); if (p.done) return; G.scores.push({ par: h.par, n: G.strokes, len: h.len, putts: G.putts, pens: G.pens }); keep(); p.done = true; if (d <= 0) snd.cup(); toast(`${p.name}: ${G.strokes === 1 ? 'Hole in one!' : ({ '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' })[d] || `${d} over par`}`); clearTimeout(G.timer); G.phase = 'wait'; G.timer = setTimeout(next, 1100); return; }
+    if (G.scores.length + 1 >= G.route.length && record(G.scores.reduce((a, q) => a + q.n, 0) + G.strokes, holed)) return;
     if (G.scores.length + 1 >= G.route.length && party(G.scores.reduce((a, q) => a + q.n - q.par, 0) + G.strokes - scene3.hole.par, holed)) return;
     const h = scene3.hole, d = G.strokes - h.par; G.scores.push({ par: h.par, n: G.strokes, len: h.len, putts: G.putts, pens: G.pens }); const name = G.strokes === 1 ? 'Hole in one!' : ({ '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' })[d] || `${d} over par`; if (d <= 0) snd.cup();
     const last = G.scores.length >= G.route.length, tot = G.scores.reduce((a, s) => a + s.n, 0), par = G.scores.reduce((a, s) => a + s.par, 0), v = tot - par, vs = v === 0 ? 'level par' : v > 0 ? `${v} over` : `${-v} under`, av = G.swings.length ? Math.round(G.swings.reduce((a, b) => a + b, 0) / G.swings.length) : null;

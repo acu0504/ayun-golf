@@ -2,7 +2,7 @@
    Every effect is a part: Moments.part(name, kit => ({ frame(dt, t, s), stop(), ... })). Parts share one set of flying bits (grit) and the
    tools of js/ultimate.js. All of it is drawn in code. */
 const Moments = (() => {
-  const T = THREE, V3 = T.Vector3, parts = {};
+  const T = THREE, V3 = T.Vector3, parts = {}, lazy = new Set(['dragon', 'cyclone', 'stink', 'heist', 'skybreaker']);
   function make(o) {
     const K = Object.assign({}, o.ult.kit, { ult: o.ult, audio: o.audio, height: (x, z) => o.height()(x, z), T, V3 }), { mat, add, small, U } = K;
 
@@ -25,8 +25,11 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     K.grit = (n, x, y, z, f) => { n = Math.max(1, Math.round(n * (small ? .45 : 1) * (K.calm() ? .6 : 1))); for (let i = 0; i < n; i++) { const p = f(Math.random(), Math.random() * 6.283, Math.random()), k = pi++ % NP, c = p.c; iP.setXYZ(k, x + (p.x || 0), y + (p.y || 0), z + (p.z || 0)); iV.setXYZ(k, p.vx || 0, p.vy || 0, p.vz || 0); iT.setXYZW(k, clock.value + (p.wait || 0), p.life, p.size, p.kind || 0); iG.setXYZ(k, p.g == null ? -9.8 : p.g, p.drag || .8, p.floor == null ? -1e4 : p.floor); iC.setXYZW(k, c[0], c[1], c[2], c[3] == null ? 1 : c[3]); } for (const a of [iP, iV, iT, iG, iC]) a.needsUpdate = true; };
     o.ult.grit = K.grit; K.clearGrit = () => { iT.array.fill(0); iT.needsUpdate = true; };
 
-    const api = { pace: 1, kit: K, part: {}, on: () => o.ult.level !== 'off' }; for (const n in parts) api.part[n] = parts[n](K, api);
-    Effects.mirror.skip = K.root.children.filter(m => m.material && (!m.material.depthTest || m.userData.flat));      // what is painted on the lens has no reflection in a lake
+    const api = { pace: 1, kit: K, part: {}, on: () => o.ult.level !== 'off' }; const skip = () => Effects.mirror.skip = K.root.children.filter(m => m.material && (!m.material.depthTest || m.userData.flat));      // what is painted on the lens has no reflection in a lake
+    /* on a phone a scene with a play() of its own is only made the first time it is needed, to save memory */
+    const later = n => ({ play: (...a) => { if (!api.on()) return false; try { api.part[n] = parts[n](K, api); skip(); return api.part[n].play(...a); } catch (e) { console.error(n, e); api.part[n] = { broken: true }; return false; } } });
+    for (const n in parts) api.part[n] = Real.touch && lazy.has(n) ? later(n) : parts[n](K, api);
+    skip();
     /* one part in trouble is switched off and never stops the round. A part may slow the game (part.pace) and move the camera after the game has placed it */
     api.frame = (dt, t, s) => { bits.visible = true; bits.renderOrder = s.busy ? 23.5 : 19; let p = 1; for (const n in api.part) { const x = api.part[n]; if (x.frame && !x.broken) try { x.frame(dt, t, s); } catch (e) { x.broken = true; x.pace = 1; console.error('effect ' + n, e); try { x.stop && x.stop(); } catch (e2) { } }       if (x.pace) p = Math.min(p, x.pace); } api.pace = p; clock.value += dt * (s.busy ? o.ult.gritPace || 1 : p); };
     api.stop = () => { for (const n in api.part) if (api.part[n].stop) api.part[n].stop(); K.clearGrit(); };
