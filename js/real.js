@@ -15,7 +15,7 @@ const Real = (() => {
   function guess() {
     const mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
     let chip = ''; try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); chip = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''; const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) { }
-    if (!/RTX|GTX|Radeon.*(RX|Pro)|Arc.*[AB]\d{3}|Apple/i.test(chip) && /Intel.*(U?HD|Iris)|Radeon(\(TM\))? (Vega|R\d|Graphics)|Mali|Adreno|Microsoft Basic/i.test(chip)) { weak = true; return 'light'; }
+    if (!/RTX|GTX|Radeon.*(RX|Pro)|Arc.*[AB]\d{3}|Apple/i.test(chip) && /Intel.*(U?HD|Iris|Graphics)|GeForce MX|Radeon(\(TM\))? (Vega|R\d|Graphics)|Mali|Adreno|Microsoft Basic/i.test(chip)) { weak = true; return 'light'; }
     return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
   }
   const auto = best(); if (weak && !pick.eased) { pick.eased = true; if (pick.level !== 'auto') pick.level = 'auto'; try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } }
