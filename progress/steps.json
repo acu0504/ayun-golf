@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23T21:00:32+00:00",
+"updated": "2026-12-24T00:21:15+00:00",
 "steps": [
 [
 "done",
@@ -38,19 +38,19 @@
 "Realistic golfers, with morning or golden evening"
 ],
 [
-"now",
+"done",
 "Realistic grass, sand, water, trees and sky"
 ],
 [
-"wait",
+"done",
 "Three graphics levels: light for phones, standard, and 4K"
 ],
 [
-"wait",
+"done",
 "Course and hole pictures on the home and loading screens"
 ],
 [
-"wait",
+"now",
 "Final test of everything, and memory check"
 ]
 ]
