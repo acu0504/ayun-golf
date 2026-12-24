@@ -10,12 +10,16 @@ const Real = (() => {
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
   function best() { if (window.AYUN_REAL && !touch) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
   const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+  /* graphics built into the processor, as in most laptops, can't keep the detailed course smooth: they start light, and a heavier choice made before this was known is put back to Auto once */
+  let weak = false;
   function guess() {
     const mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
     let chip = ''; try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); chip = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''; const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) { }
+    if (!/RTX|GTX|Radeon.*(RX|Pro)|Arc.*[AB]\d{3}|Apple/i.test(chip) && /Intel.*(U?HD|Iris)|Radeon(\(TM\))? (Vega|R\d|Graphics)|Mali|Adreno|Microsoft Basic/i.test(chip)) { weak = true; return 'light'; }
     return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
   }
-  const auto = best(), level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
+  const auto = best(); if (weak && !pick.eased) { pick.eased = true; if (pick.level !== 'auto') pick.level = 'auto'; try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } }
+  const level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
   const VER = (document.querySelector('meta[name=version]') || {}).content, kin = n => { const k = n.replace(/\d+$/, ''); return Object.keys(AYUN_REAL).find(q => q.replace(/\d+$/, '') === k); }, src = n => window.AYUN_REAL ? AYUN_REAL[n] || AYUN_REAL[kin(n)] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
   async function bytes(n) { const u = src(n); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('no file ' + n); return r.arrayBuffer(); }
   async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
@@ -30,5 +34,5 @@ const Real = (() => {
   const run = v => { if (v === running) return; running = v; if (touch) note(v && !document.hidden); }; addEventListener('pagehide', () => note(false)); document.addEventListener('visibilitychange', () => { if (touch && running) note(!document.hidden); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
   if (fell) { pick.safe = VER || ''; save(); }
-  return { load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
+  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
 })();
