@@ -50,10 +50,13 @@ const Pad = (() => {
   /* 0x40 with a zero further on asks the PS5 controller for its motors at full power, in case something turned them down */
   /* vibration: rumble follows the swing from moment to moment, buzz is one hit that nothing interrupts */
   let level = 0, sent = 0, until = 0, stopT = 0; const now = () => performance.now();
-  function drive(v) { level = v; sent = now(); if (dev) dev.sendReport(...packet(v, v, bt)).catch(() => { }); }
+  /* v: the heavy motor on the left. r: the light one on the right, the same unless given */
+  function drive(v, r = v) { level = Math.max(v, r); sent = now(); if (dev) dev.sendReport(...packet(Math.round(v), Math.round(r), bt)).catch(() => { }); }
   function halt(ms) { clearTimeout(stopT); stopT = setTimeout(() => { until = 0; drive(0); }, ms); }
   function rumble(v) { if (!dev || now() < until) return; v = Math.max(0, Math.min(255, Math.round(v))); if (now() - sent > 28 && Math.abs(v - level) > 6) drive(v); halt(130); }
-  function buzz(ms, strong = 120) { if (!dev) return; until = now() + ms; drive(strong); halt(ms); }
-  return { get link() { return four ? bt ? 'PS4 Bluetooth' : 'PS4 USB' : bt ? 'PS5 Bluetooth' : 'PS5 USB'; }, open, close, buzz, rumble, parse, calibration, packet, crc32 };
+  function buzz(ms, strong = 120, light = strong) { if (!dev) return; until = now() + ms; drive(strong, light); halt(ms); }
+  /* silence right now, and for the next ms nothing but a buzz gets through */
+  function hush(ms) { if (!dev) return; until = now() + ms; if (level) drive(0); halt(ms); }
+  return { get link() { return four ? bt ? 'PS4 Bluetooth' : 'PS4 USB' : bt ? 'PS5 Bluetooth' : 'PS5 USB'; }, open, close, buzz, hush, rumble, parse, calibration, packet, crc32 };
 })();
 if (typeof module !== 'undefined') module.exports = Pad;

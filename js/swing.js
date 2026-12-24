@@ -13,7 +13,8 @@ const Swing = (() => {
     touch:  { full: 210, half: 100, ref: 1300, minBack: 30, free: 3, bad: 20 }
   };
 
-  PROFILE.pad = PROFILE.motion; PROFILE.stick = { full: 210, half: 105, ref: 1000, minBack: 30, free: 3, bad: 20 };
+  PROFILE.pad = { ...PROFILE.motion }; Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone is short and light, with no club head to steady it, so it wanders more in the same good swing
+  PROFILE.stick = { full: 210, half: 105, ref: 1000, minBack: 30, free: 3, bad: 20 };
   let tight = 1; const strict = k => { tight = k; };        // how strict the scoring is: below 1 forgives less
   const gyro = s => s === 'motion' || s === 'pad' || s === 'remote';
 
@@ -143,6 +144,15 @@ const Swing = (() => {
     r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
     return r;
   }
+  /* A sensor can't see the ground, so how the club met the ball is worked out from its height and from when it was fastest. Everybody has their own habit there:
+     hands that come back higher, a swing that slows before the ball. What counts as a miss is a swing unlike the player's own last few, never the habit itself. */
+  const met = r => r.low - Math.max(0, r.release - .3) * 35 - Math.max(0, .75 - r.slow) * 40 + Math.max(0, 1.8 - r.ratio) * 8;
+  const middle = a => { const q = [...a].sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; }, slack = r => r.src === 'motion' || r.src === 'remote' ? 1.5 : 1;      // remote: a phone paired with a big screen
+  const kind = r => r.src + (r.topTh < 100 ? ' small' : '');
+  /* two practice swings teach where this player's face and strike sit */
+  function learn(cal, got, src) { const lim = src === 'motion' ? 20 : 8; cal.base[src] = { face: clamp(got.reduce((a, r) => a + r.face, 0) / got.length, -lim, lim), low: clamp(got.reduce((a, r) => a + r.low, 0) / got.length, -8, 8) }; cal.habit = cal.habit || {}; for (const k of Object.keys(cal.habit)) if (k.startsWith(src)) delete cal.habit[k]; for (const r of got) (cal.habit[kind(r)] = cal.habit[kind(r)] || []).push(Math.round(met(r) * 10) / 10); }
+  /* what to measure this swing against. The swing then joins the player's last five */
+  function habit(cal, r) { cal.habit = cal.habit || {}; const l = cal.habit[kind(r)] = cal.habit[kind(r)] || [], now = Math.round(met(r) * 10) / 10, b = { face: 0, low: 0, ...(cal.base || {})[r.src], strike: clamp(l.length ? middle(l) : now, -40, 40) }; l.push(now); if (l.length > 5) l.shift(); return b; }
   /* Motion swings only: what twisting the handle and missing the low point do to the ball.
      base = where this player's square, clean practice swings end up, so a natural habit is not read as a miss.
      turn: degrees the face is twisted from square, + = to the right. z: how high (+) or low (-) the club came into the ball, in degrees of swing. */
@@ -150,8 +160,8 @@ const Swing = (() => {
     if (r.putt || r.turn != null || !gyro(r.src)) return r;
     const b = base || { face: 0, low: 0 }, open = left ? -1 : 1, what = r.src === 'pad' ? 'controller' : 'phone';
     const set = r.addr || 0; r.turn = clamp(r.face + set - b.face, -90, 90); const early = Math.abs(set) > 5 && set * r.turn > 0 && Math.abs(set) > Math.abs(r.turn) * .6, ns = Math.round(Math.abs(set));
-    r.z = clamp(r.low - b.low - Math.max(0, r.release - .3) * 35 - Math.max(0, .75 - r.slow) * 40 + Math.max(0, 1.8 - r.ratio) * 8, -40, 40);
-    r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4 * tight) / (32 * tight), 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4 * tight) / (16 * tight), 0, 1);
+    const z = slack(r); r.z = clamp(met(r) - (b.strike ?? b.low), -40, 40);
+    r.arc = r.score; r.parts.face = 100 * clamp(1 - (Math.abs(r.turn) - 4 * tight * z) / (32 * tight * z), 0, 1); r.parts.low = 100 * clamp(1 - (Math.abs(r.z) - 4 * tight * z) / (16 * tight * z), 0, 1);
     r.score = Math.round(r.arc * (.35 + .4 * r.parts.face / 100 + .25 * r.parts.low / 100));
     const lf = (100 - r.parts.face) * .4, lz = (100 - r.parts.low) * .25, n = Math.round(Math.abs(r.turn));
     if (Math.max(lf, lz) > Math.max(6, 100 - r.arc)) r.tip = lf >= lz
@@ -162,9 +172,9 @@ const Swing = (() => {
   }
   /* the shot a graded swing hits. L: show = how much of a miss reaches the ball, strike = how strict contact is (more is stricter) */
   function flight(r, L, left) {
-    const s = left ? -1 : 1, f = Math.sign(r.turn) * 26 * Math.tanh(Math.max(0, Math.abs(r.turn) - 3 * tight) / 45), pa = 12 * Math.tanh(r.path / 22);
+    const s = left ? -1 : 1, z = slack(r), f = Math.sign(r.turn) * 26 * Math.tanh(Math.max(0, Math.abs(r.turn) / z - 3 * tight) / 45), pa = 12 * Math.tanh(r.path / 22);
     const start = (f * .8 + pa * .2) * L.show; let curve = clamp((f - pa) * 1.9 * L.show, -45, 45), v = 1 - .008 * Math.abs(f), loft = clamp(1 + f * s * .02, .55, 1.15), spin = 1, name = '';
-    const over = Math.abs(r.z) - 6 / L.strike, k = clamp(over / 7, 0, 1), m = clamp((80 - r.arc) / 55, 0, 1) * L.strike, e = Math.min(1, m), a = r.parts;
+    const over = Math.abs(r.z) / z - 6 / L.strike, k = clamp(over / 7, 0, 1), m = clamp((80 - r.arc) / 55, 0, 1) * L.strike, e = Math.min(1, m), a = r.parts;
     if (over > 0 && r.z < 0) { if (over < 7) { name = 'Hit it fat'; v *= .88 - .28 * k; loft *= 1.08; spin = .7; } else { name = 'Chunked it'; v *= .3; loft *= .9; spin = .4; } }
     else if (over > 0) { if (over < 7) { name = 'Hit it thin'; v *= .95 - .13 * k; loft *= .75 - .4 * k; spin = .55; } else { name = 'Topped it'; v *= .4; loft = .16; spin = .25; } }
     else if (m > .1 && Math.min(a.plane, a.match) <= Math.min(a.tempo, a.release)) { const heel = r.over > 0; name = heel ? 'Off the heel' : 'Off the toe'; v *= 1 - .3 * e; spin = .85; curve = clamp(curve + (heel ? 13 : -13) * e * s * L.show, -45, 45); }
@@ -414,6 +424,6 @@ const Swing = (() => {
     }
   }
 
-  return { curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, grade, flight, facing, Level, strict };
+  return { curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

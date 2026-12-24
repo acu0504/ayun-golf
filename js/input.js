@@ -8,14 +8,16 @@ const Input = (() => {
   /* the hosting page may have to say yes before the browser asks */
   async function allow(what) { if (!perm || !perm.request) return; try { if (perm.state && await perm.state(what) === 'unavailable') throw Object.assign(new Error('unavailable'), { blocked: true }); await perm.request([what]); } catch (e) { if (e.blocked) throw e; } }
   function make(src) {
-    level = face = null; tape = [];
+    level = face = null; tape = []; echo = src === 'pad' ? new Feel.Echo(GUESS.pad()) : null;
     det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), small: () => h.small && h.small(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
     det.putt = putt; det.chip = chip; det.part = part; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; clock = new Swing.Clock(); if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
   /* before a swing the game can hold the sensor back until the club is held right: gate(face, turning speed) says true to let it through, 'again' to start over */
   let clock = null, gate = null; const pass = t => { if (!gate || trk.n || det.state !== 'idle' && det.state !== 'address') return true; const g = gate(face, omega, t); if (g === true) return true; if (g === 'again' || trk.set) { trk.clear(); det.reset(); } trk.lt = t; return false; };
   /* the last seconds of raw sensor readings. They stay in this page: nothing is stored or sent unless the player presses the button that saves them */
-  let tape = []; const keep = (w, a, t) => { tape.push([t, ...w, ...a]); if (tape.length > 400 && t - tape[0][0] > 14) tape.splice(0, 200); };
+  let tape = []; const keep = (w, a, t) => { const now = performance.now(); if (mode === 'pad' && echo) echo.rest(a, now); tape.push([t, ...w, ...a, now]); if (tape.length > 400 && t - tape[0][0] > 14) tape.splice(0, 200); };
+  /* how long this player's controller takes to feel a buzz, in milliseconds: measured from the buzz at every beep */
+  let echo = null; const GUESS = { pad: () => /Blue/.test(Pad.link) ? 45 : 15, motion: () => 30 };
   let level = null, face = null; const flat = (w, a, t, pad) => { level = level || new Swing.Level(); level.push(w, a, t, pad ? 1 : trk.gravity); if (level.u) face = Swing.facing(level.u, pad, left); };
   function onMotion(e) {
     const r = e.rotationRate, a = e.accelerationIncludingGravity; if (!r || r.alpha == null || !a || a.x == null) return; seen++;
@@ -60,10 +62,18 @@ const Input = (() => {
     if (mode === 'stick') { if (now < quiet || now - pulse < 60) return; pulse = now; return play(150, k * 255); }
     if (mode !== 'motion' || !navigator.vibrate || now < quiet || now - pulse < 110) return; pulse = now; navigator.vibrate(Math.round(35 + 85 * k));      // Android phones only change length, not strength; iPhones allow neither
   }
-  function play(ms, strong) { const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: strong / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
-  let quiet = 0; function buzz(ms, strong) { strong *= power; if (!strong) return; quiet = performance.now() + ms; if (mode === 'pad') Pad.buzz(ms, strong); else if (mode === 'stick') play(ms, strong); else if (mode === 'motion' && navigator.vibrate) navigator.vibrate(ms); }
+  function play(ms, strong, light = strong) { const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: light / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
+  let quiet = 0; function buzz(ms, strong, light = strong) { strong *= power; light *= power; if (!strong && !light) return; quiet = performance.now() + ms; if (mode === 'pad') Pad.buzz(ms, strong, light); else if (mode === 'stick') play(ms, strong, light); else if (mode === 'motion' && navigator.vibrate) navigator.vibrate(ms); }
   /* several hits in a row: on for the first number, off for the next, and so on, in milliseconds */
   function hits(list) { beats.forEach(clearTimeout); beats = []; let t = 0; list.forEach((ms, i) => { if (!(i % 2)) beats.push(setTimeout(() => buzz(ms, 255), t)); t += ms; }); }
+  /* a hit made of steps, each [milliseconds, heavy motor, light motor] from 0 to 1. Android phones have one motor and no strengths, so they get the same steps as on and off */
+  function steps(list) {
+    beats.forEach(clearTimeout); beats = []; if (!power || !list.length) return; let t = 0;
+    if (mode === 'motion') { if (!navigator.vibrate) return; const v = []; for (const [ms, a, b] of list) { const on = Math.max(a, b) > .3; if (on === !(v.length % 2)) v.push(ms); else if (v.length) v[v.length - 1] += ms; else v.push(0, ms); } quiet = performance.now() + v.reduce((a, b) => a + b, 0); navigator.vibrate(v); return; }
+    for (const [ms, a, b] of list) { if (a || b) { const go = () => buzz(ms, a * 255, b * 255); if (t) beats.push(setTimeout(go, t)); else go(); } t += ms; }
+  }
+  /* a moment of silence before the ball */
+  function hush(ms) { quiet = performance.now() + ms; if (mode === 'pad') Pad.hush(ms); else if (mode === 'motion' && navigator.vibrate) navigator.vibrate(0); }
   async function bytes(url, note) { const r = await fetch(url); if (!r.ok) throw new Error('missing ' + url); const rd = r.body.getReader(), out = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; note(n); } const b = new Uint8Array(n); n = 0; for (const c of out) { b.set(c, n); n += c.length; } return b; }
   async function camera(note) {
     const fail = m => Object.assign(new Error(m), { friendly: true });
@@ -99,7 +109,10 @@ const Input = (() => {
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.chip != null) chip = o.chip; if (o.part != null) part = o.part; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.chip = chip; det.part = part; det.left = left; } if (trk) trk.left = left; },
     set gate(f) { gate = f; }, get samples() { return det ? det.s : null; },
-    recording() { if (tape.length < 30) return null; const t0 = tape[0][0], big = mode === 'pad' ? 1 : 100; return { game: 'TrueArc', kind: 'swing', v: 1, src: mode, link: mode === 'pad' ? Pad.link : '', left, putt, gravity: trk ? trk.gravity : 1, scale: [1e4, 1e3, big], rows: tape.map(r => [Math.round((r[0] - t0) * 1e4), ...r.slice(1, 4).map(v => Math.round(v * 1e3)), ...r.slice(4).map(v => Math.round(v * big))]) }; },
-    buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    recording() { if (tape.length < 30) return null; const t0 = tape[0][0], big = mode === 'pad' ? 1 : 100; return { game: 'TrueArc', kind: 'swing', v: 1, src: mode, link: mode === 'pad' ? Pad.link : '', left, putt, gravity: trk ? trk.gravity : 1, scale: [1e4, 1e3, big], rows: tape.map(r => [Math.round((r[0] - t0) * 1e4), ...r.slice(1, 4).map(v => Math.round(v * 1e3)), ...r.slice(4, 7).map(v => Math.round(v * big))]) }; },
+    /* the last secs seconds, with when each reading reached the page (last number, in tenths of a millisecond) */
+    clip(secs) { const d = this.recording(); if (!d) return null; const end = tape[tape.length - 1][0], i = tape.findIndex(r => r[0] > end - secs), z = d.rows[i][0], n0 = tape[i][7]; d.kind = 'swing-feel'; d.v = 2; d.lead = this.lead; d.rows = d.rows.slice(i).map((r, j) => [r[0] - z, ...r.slice(1), Math.round((tape[i + j][7] - n0) * 10)]); d.t0 = tape[i][0]; return d; },
+    get lead() { return mode === 'pad' ? echo ? echo.ms : 45 : mode === 'motion' ? GUESS.motion() : 0; }, listen() { if (mode === 'pad' && echo && power) echo.start(performance.now()); },
+    buzz, rumble, hits, steps, hush, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();
