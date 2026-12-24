@@ -20,7 +20,7 @@ float a=smoothstep(15.,6.,r)*uK;gl_FragColor=lit(max(c,0.)*a,a*.35);}`, { polygo
   /* the stone: a fat rounded slab, carved, mossy at the foot and leaning a little */
   const W = 1.62, H = 2.42, sh = new T.Shape(); sh.moveTo(-W / 2, -.7); sh.lineTo(-W / 2, H - W * .5); sh.absarc(0, H - W * .5, W / 2, Math.PI, 0, true); sh.lineTo(W / 2, -.7); sh.closePath();
   const slab = new T.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: true, bevelThickness: .07, bevelSize: .07, bevelSegments: 4, curveSegments: 28 }); slab.translate(0, 0, -.15);
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1536; const face = new T.CanvasTexture(cv); face.anisotropy = 4;
+  const cv = document.createElement('canvas'); cv.width = Real.touch ? 512 : 1024; cv.height = cv.width * 1.5; const face = new T.CanvasTexture(cv); face.anisotropy = 4;
   const stone = mine(slab, mat({ ...now, uF: val(face), uE: val(new V3()), uC2: pool.material.uniforms.uC2, uWet: val(0), uY: val(0) }, 'varying vec3 p,n,w;void main(){p=position;n=normalize(mat3(modelMatrix)*normal);vec4 m=modelMatrix*vec4(position,1.);w=m.xyz;gl_Position=projectionMatrix*viewMatrix*m;}', `varying vec3 p,n,w;uniform sampler2D uF;uniform vec3 uE;uniform float uK,uWet,uY;float cut(vec2 q){return texture2D(uF,vec2(q.x/${W.toFixed(2)}+.5,q.y/${H.toFixed(2)})).r;}
 void main(){vec3 N=normalize(n);vec2 q=p.xy;float f=fbm(q*5.)+.5*(nn(q*38.+p.z*20.)-.5);float front=smoothstep(.5,.9,abs(p.z)>.15?1.:0.)*step(0.,p.z);float t=front*cut(q),hi=front*(cut(q+vec2(-.011,.014))),lo=front*(cut(q+vec2(.011,-.014)));
 vec3 al=mix(vec3(.30,.33,.38),vec3(.56,.58,.6),f);float cr=abs(q.x-.52+.10*sin(q.y*9.)+.05*sin(q.y*23.));cr=smoothstep(.014,.003,cr)*step(1.55,q.y);al*=1.-.65*cr;float moss=smoothstep(.55,.0,q.y-.5*(fbm(q*6.+3.)-.3));al=mix(al,vec3(.10,.24,.10)*(.7+f),moss*.85);
@@ -53,7 +53,7 @@ c=mix(c,vec3(.03,.06,.16),clamp(eye+br+mo,0.,1.));c=mix(c,vec3(.25,.75,2.2),tear
 
   const EPITAPH = [n => ['A PERFECTLY', 'GOOD BALL', `STRUCK ${n} M`, 'WRONG WAY'], n => ['ONE GOLF BALL', 'BRAND NEW', `FLEW ${n} M`, 'NEVER SWAM'], n => ['BALL NO. 3', 'LOVED BY MANY', `LASTED ${n} M`, 'BLAME THE WIND'], n => ['A BRAVE BALL', 'IT TRUSTED YOU', `FOR ${n} M`, 'BIG MISTAKE']];
   let turn = 0; function carve(n) {
-    const c = cv.getContext('2d'), L = EPITAPH[turn++ % EPITAPH.length](n); c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1536); c.fillStyle = c.strokeStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineWidth = 13;
+    const c = cv.getContext('2d'), L = EPITAPH[turn++ % EPITAPH.length](n); c.setTransform(cv.width / 1024, 0, 0, cv.width / 1024, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1536); c.fillStyle = c.strokeStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineWidth = 13;
     c.beginPath(); c.arc(512, 262, 92, 0, 7); c.stroke(); for (const [x, y] of [[-34, -34], [0, -40], [34, -34], [-48, 0], [-16, -4], [16, -4], [48, 0], [-32, 32], [0, 34], [32, 32]]) { c.beginPath(); c.arc(512 + x, 262 + y, 8, 0, 7); c.fill(); }
     const line = (t, y, s, w = 860) => { c.font = `900 ${s}px Archivo, Georgia, serif`; const m = c.measureText(t).width; if (m > w) c.font = `900 ${s * w / m | 0}px Archivo, Georgia, serif`; c.fillText(t, 512, y); };
     line('HERE LIES', 520, 128, 700); c.fillRect(312, 556, 400, 11); L.forEach((t, i) => line(t, 688 + i * 138, 122)); face.needsUpdate = true;
@@ -79,7 +79,7 @@ c=mix(c,vec3(.03,.06,.16),clamp(eye+br+mo,0.,1.));c=mix(c,vec3(.25,.75,2.2),tear
   /* the band plays: a slow march nobody asked for, and a tired horn at the end */
   const horn = (m, at, d, v = .16) => { const f = 440 * 2 ** ((m - 69) / 12); K.osc('sawtooth', f, f * .985, d, v, { at, atk: .07, lp: [900, 420], q: 2 }); K.osc('triangle', f * 1.004, f * .98, d, v * .8, { at, atk: .05 }); };
   const CUE = [[0, () => { K.open(); S.bell(.4); K.air('lowpass', 700, 120, .8, .25); }], [.45, r => { S.rumble(1.2, .4); S.choir([38, 50, 53, 57], 4, .2, { atk: .6 }); }], [.6, () => drops(90, 3)], [.9, () => drops(70, 2.4)], [1.55, () => { S.drum(.9, 0, .7); S.bell(.32); drops(60, 2); }], [1.75, () => { horn(50, 0, .5); horn(50, .55, .38); horn(50, .9, .2); horn(53, 1.15, .7); }], [2.5, () => { K.osc('sine', 420, 980, 1.6, .07, { atk: .3 }); }], [3.35, () => { horn(49, 0, .32, .2); horn(48, .34, .32, .2); horn(47, .68, .85, .22); }]];
-  const LEN = 5; let warm = 2;
+  const LEN = 5; let warm = Real.touch ? 1 : 2;
   P.frame = (dt, t, s) => {
     if (warm) { ALL.forEach(m => m.visible = warm > 1); g.position.set(0, -900, 0); g.updateMatrixWorld(true); warm--; if (warm) return; ALL.forEach(m => m.visible = false); }
     if (!run) return; if (s.busy || s.G.mode !== 'play') return end(false); const r = run; r.t += dt; while (r.next < CUE.length && r.t >= CUE[r.next][0]) CUE[r.next++][1](r); if (r.t >= LEN) return end(true);
@@ -119,7 +119,7 @@ vec3 fc=mix(C,vec3(1.9,1.55,.35)*A,eye);fc=mix(fc,vec3(.02,.02,.03)*A,max(eye*pu
   /* when it loses: a small rainbow where it used to be */
   const bow = add(quad, mat({ uK: val(0) }, 'varying vec2 q;void main(){q=position.xy;vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.);m.xy+=q*vec2(2.1,2.1);gl_Position=projectionMatrix*m;}', 'varying vec2 q;uniform float uK;void main(){vec2 p=q-vec2(0.,-.55);float r=(length(p)-.62)/.25;float a=smoothstep(0.,.12,r)*smoothstep(1.,.88,r)*smoothstep(0.,.35,p.y)*uK;vec3 c=clamp(abs(mod((1.-r)*4.8+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);gl_FragColor=lit(c*c*a*1.25,a*.35);}'), 23);
 
-  const mem = new WeakMap(), P = { on: false }; let k = 0, br = -1, bolt = 2, fl = 0, sw = 0, wet = 0, arr = 0, seen = null, warm = 2; const ALL = [puff, rain, shade, bow];
+  const mem = new WeakMap(), P = { on: false }; let k = 0, br = -1, bolt = 2, fl = 0, sw = 0, wet = 0, arr = 0, seen = null, warm = Real.touch ? 1 : 2; const ALL = [puff, rain, shade, bow];
   P.force = v => { P.forced = v; };      // for pictures and tests
   const off = () => { ALL.forEach(m => m.visible = false); k = 0; br = -1; arr = 0; P.on = false; }; P.stop = off;
   /* cursed when the last hole on this player's card was over par, until they strike one well */

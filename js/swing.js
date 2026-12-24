@@ -371,21 +371,36 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
   }
 
   /* ---- camera: hands travelling round the chest, seen face-on ---- */
+  /* where your hands are. Both hold one club, so when the two wrists are seen far apart one of them is a mistake: body tracking often folds
+     a dark or hidden arm up to the chest. While you stand still the wrist hanging low in front of you is right, later the one that carries
+     on from the last picture. m keeps { at, bad } from picture to picture; bad is the landmark not to trust */
+  function hands(p, m, still) {
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), I = [15, 16].filter(i => (p[i].visibility ?? 1) > .3);
+    if (!I.length || T < .05) { m.at = m.bad = null; return null; }
+    const [a, b] = I.map(i => p[i]), d = b ? Math.hypot(a.x - b.x, a.y - b.y) / T : 0, low = q => q.y > sh.y + T * .62, half = Math.abs(p[11].x - p[12].x) / 2 + T * .1; let bad = null;
+    if (d > .35) {
+      if (m.bad != null && !still && m.at) bad = Math.hypot(a.x - m.at.x, a.y - m.at.y) > Math.hypot(b.x - m.at.x, b.y - m.at.y) ? 15 : 16;
+      else if (low(a) !== low(b)) { const good = low(a) ? a : b; if (Math.abs(good.x - (sh.x + hip.x) / 2) < half) bad = good === a ? 16 : 15; }
+      if (bad == null && !still && m.at && d > .6) bad = Math.hypot(a.x - m.at.x, a.y - m.at.y) > Math.hypot(b.x - m.at.x, b.y - m.at.y) ? 15 : 16;
+    }
+    let h = b ? mid(a, b) : a; if (bad != null) { const g = p[31 - bad], q = p[bad], w = clamp((.6 - d) / .25, 0, 1); h = { x: (g.x + q.x * w) / (1 + w), y: (g.y + q.y * w) / (1 + w) }; }
+    m.bad = bad; m.at = h; return { x: h.x, y: h.y, T, low: low(h), together: !b || bad != null || d < .6, bad };
+  }
   class BodyTracker {
     constructor(det) { this.d = det; this.left = false; this.clear(); }
-    clear() { this.ref = null; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; }
+    clear() { this.ref = null; this.grip = {}; this.high = 0; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; }
     /* p: 33 pose landmarks in image units already multiplied by the aspect ratio */
     push(p, t) {
       const P = i => p[i], mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
       const sh = mid(P(11), P(12)), hip = mid(P(23), P(24)), wr = [P(15), P(16)].filter(q => (q.visibility ?? 1) > .3);
       const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y);
       if (!wr.length || torso < .05) { this.hint = 'Step back until your whole body is in view'; return; }
-      const h = wr.length === 2 ? mid(wr[0], wr[1]) : wr[0], st = this.d.state;
+      const st = this.d.state, H = hands(p, this.grip, st === 'idle'), h = { x: H.x, y: H.y };
       this.hands = h; this.hist.push({ h, t }); while (this.hist.length && t - this.hist[0].t > .5) this.hist.shift();
       if (st === 'idle' || st === 'address') {
         const move = Math.max(...this.hist.map(q => Math.hypot(q.h.x - h.x, q.h.y - h.y))) / torso;
-        const low = h.y > sh.y + torso * .62, together = wr.length < 2 || Math.hypot(wr[0].x - wr[1].x, wr[0].y - wr[1].y) < torso * .6;
-        this.hint = !low ? 'Lower your hands to the ball' : !together ? 'Bring your hands together' : '';
+        const { low, together } = H; this.high = low ? 0 : this.high || t;
+        this.hint = !low ? t - this.high > 4 ? 'Hands not seen clearly. Try more light, or step closer' : 'Lower your hands to the ball' : !together ? 'Bring your hands together' : '';
         if (low && together && move < .09 && t - this.hist[0].t > .4) {
           const c = { x: sh.x, y: sh.y + torso * .12 };
           this.ref = { c, r: Math.hypot(h.x - c.x, h.y - c.y), a: Math.atan2(h.x - c.x, h.y - c.y), torso, nose: P(0) };
@@ -427,6 +442,6 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     }
   }
 
-  return { curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
+  return { hands, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

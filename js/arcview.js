@@ -41,7 +41,7 @@ const ArcView = (() => {
     g.drawImage(frame, ox, oy, vw * k, vh * k); g.fillStyle = 'rgba(8,35,27,.22)'; g.fillRect(0, 0, W, H);
     const X = p => [ox + p.x * u, oy + p.y * u], side = v.left ? 1 : -1, line = (a, b, c, w) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
     const text = (t, x, y, c, px) => { g.save(); g.translate(x, y); g.scale(-1, 1); g.font = `800 ${Math.round(px)}px Archivo,sans-serif`; g.textAlign = 'center'; g.lineWidth = px * .22; g.strokeStyle = 'rgba(7,37,28,.85)'; g.strokeText(t, 0, 0); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
-    if (pose) for (const [a, b] of BONES) if ((pose[a].visibility ?? 1) >= .3 && (pose[b].visibility ?? 1) >= .3) line(X(pose[a]), X(pose[b]), 'rgba(255,253,246,.75)', 2.5 * z);
+    const lost = pose && ClubCam.S.grip.bad; if (pose) for (const [a, b] of BONES) if (a !== lost && b !== lost && (pose[a].visibility ?? 1) >= .3 && (pose[b].visibility ?? 1) >= .3) line(X(pose[a]), X(pose[b]), 'rgba(255,253,246,.75)', 2.5 * z);
     if (ref && !o.plain) {
       const pt = (th, dev) => { const a = ref.a + side * th * Math.PI / 180, r = ref.r * (1 + dev / 60); return X({ x: ref.c.x + Math.sin(a) * r, y: ref.c.y + Math.cos(a) * r }); };
       g.beginPath(); for (let t = -100; t <= (v.target || 150); t += 5) g.lineTo(...pt(t, 0)); g.strokeStyle = 'rgba(200,240,122,.3)'; g.lineWidth = ref.r * u * .24; g.stroke(); g.strokeStyle = '#fffdf6'; g.lineWidth = 2 * z; g.setLineDash([2 * z, 7 * z]); g.stroke(); g.setLineDash([]);
@@ -52,9 +52,9 @@ const ArcView = (() => {
       // the path of the club head: blue going back, green coming down
       const P = S.trail; for (let i = 1; i < P.length; i++) if (P[i] && P[i - 1]) line(X(P[i - 1]), X(P[i]), P[i].back ? '#8fd6f0' : P[i].est ? 'rgba(200,240,122,.55)' : '#c8f07a', (P[i].est ? 2.5 : 4) * z);
       if (S.ball) { const b = X(S.ball); g.beginPath(); g.arc(...b, 6 * z, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * z; g.strokeStyle = '#d8202c'; g.stroke(); }
-      const h = [15, 16].filter(i => (pose[i].visibility ?? 1) > .3).map(i => pose[i]), hands = h.length ? { x: h.reduce((a, q) => a + q.x, 0) / h.length, y: h.reduce((a, q) => a + q.y, 0) / h.length } : null;
-      if (S.on && S.head && hands) {
-        const a = X(hands), b = X(S.head), c = S.face == null || S.dist > 70 ? '#c8f07a' : Grip.hue(S.face), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; line(a, b, 'rgba(7,37,28,.7)', 8 * z); line(a, b, '#fffdf6', 4 * z);
+      const hands = S.h0;
+      if ((S.on || S.est) && S.head && hands) {
+        const a = X(hands), b = X(S.head), c = S.face == null || S.dist > 70 ? '#c8f07a' : Grip.hue(S.face), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; line(a, b, 'rgba(7,37,28,.7)', 8 * z); line(a, b, S.est ? 'rgba(255,253,246,.7)' : '#fffdf6', 4 * z);
         const w = 13 * z; line([b[0] - n[0] * w, b[1] - n[1] * w], [b[0] + n[0] * w, b[1] + n[1] * w], c, 7 * z);
         if (S.dist != null && !o.plain) { const m = S.dist; text(m < 6 ? 'At the ball' : m < 100 ? `${Math.round(m)} cm` : `${(m / 100).toFixed(1)} m`, clamp(b[0], 46 * z, W - 46 * z), clamp(b[1] - 20 * z, 24 * z, H - 8), c, 17 * z); }
       }

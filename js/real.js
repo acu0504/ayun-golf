@@ -8,7 +8,7 @@ const Real = (() => {
     eve: { name: 'Evening', at: .6375, high: 17, sun: '#ffb469', power: 3.3, above: '#c6bda9', below: '#6e5a3c', fill: 1.95, haze: [.72, .58, .45], gain: 1.1, warm: [1.7, 1.2, .72], exposure: 1.62 }
   };
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
-  function best() { if (window.AYUN_REAL) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
+  function best() { if (window.AYUN_REAL && !touch) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
   const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
   function guess() {
     const mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
@@ -16,7 +16,7 @@ const Real = (() => {
     return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
   }
   const auto = best(), level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
-  const VER = (document.querySelector('meta[name=version]') || {}).content, src = n => window.AYUN_REAL ? AYUN_REAL[n] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
+  const VER = (document.querySelector('meta[name=version]') || {}).content, kin = n => { const k = n.replace(/\d+$/, ''); return Object.keys(AYUN_REAL).find(q => q.replace(/\d+$/, '') === k); }, src = n => window.AYUN_REAL ? AYUN_REAL[n] || AYUN_REAL[kin(n)] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
   async function bytes(n) { const u = src(n); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('no file ' + n); return r.arrayBuffer(); }
   async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
   async function texture(n, o = {}) { const t = new T.Texture(await picture(n)); Object.assign(t, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: level === 'light' ? 4 : 8 }, o); t.onUpdate = () => { t.source.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; }      // once the graphics chip has it, the copy in memory can go

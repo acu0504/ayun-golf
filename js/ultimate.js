@@ -292,7 +292,7 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     /* the game's slow-device ladder: fewer sparks, then no storm sky and no lens lines */
     api.lean = () => { api.heavy = api.heavy > .6 ? .5 : .3; };
     /* once a frame, after the game has set its camera. ball: where it is while it flies, or null */
-    let warm = 3; api.frame = (dt, ball) => { if (!A_ && !run && ac()) kit(ac());
+    let warm = Real.touch ? 1 : 3; api.frame = (dt, ball) => { if (!A_ && !run && ac()) kit(ac());
       if (warm) { all.forEach(m => m.visible = warm > 1); rocks.visible = warm > 1; if (warm === 3) { quarry(0, 0, 1, 2, () => -900); lift(0); } warm--; if (!warm) reset(); else return; }      // draw everything once, unseen, so nothing stutters later
       if (stopFor > 0) { stopFor -= dt; api.pace = .04; } else if (!run) api.pace = Math.min(1, api.pace + dt * 5); const r = run; if (quick > 0 && !r) { quick -= dt; if (quick < .35) tx.classList.add('off'); if (quick <= 0) { el.className = ''; tx.className = 't'; } } let k = 0; const t0 = U.uT.value; U.uT.value += dt * (r ? r.flow : Math.max(.15, api.pace)); const fdt = U.uT.value - t0;
       if (r) {
