@@ -21,6 +21,9 @@ float fk=max(dot(fv,(viewMatrix*vec4(uSun,0.)).xyz),0.);gl_FragColor.rgb=mix(gl_
 #endif`;
   for (const k in T.ShaderLib) if (T.ShaderLib[k].uniforms.fogColor) T.ShaderLib[k].uniforms.uSun = { value: SUN }; T.UniformsLib.fog.uSun = { value: SUN };
 
+  /* still water shows the far bank: the course is drawn once more from below the surface, small, for the nearest pool in view */
+  const blank = new T.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
+  const mirror = { pools: [], mat: null, u: { uMir: { value: blank }, uMat: { value: new T.Matrix4() }, uMy: { value: new T.Vector2() } } };
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const mat = (u, f) => new T.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + f, depthTest: false, depthWrite: false, toneMapped: false });
@@ -29,42 +32,63 @@ float fk=max(dot(fv,(viewMatrix*vec4(uSun,0.)).xyz),0.);gl_FragColor.rgb=mix(gl_
     const gl = R.getContext(); if (!R.capabilities.isWebGL2 || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null;
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(tri, null), sc = new T.Scene(); quad.frustumCulled = false; sc.add(quad);
     const rt = (w, h, o = {}) => new T.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), Object.assign({ type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }, o));
-    let main = null, down = [], up = [], rays = null, W = 0, H = 0; const LV = high ? 5 : 4, S = { bloom: true, rays: high, samples: 4 };
+    let main = null, down = [], up = [], rays = null, ao = null, mir = null, tick = 0, W = 0, H = 0; const LV = high ? 5 : 4, S = { bloom: true, rays: high, samples: 4, ao: high && !Real.lite, mirror: high && !Real.lite };
     const bright = mat({ t: { value: null }, px: { value: new T.Vector2() } }, `uniform sampler2D t;uniform vec2 px;void main(){vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;vec3 c=min(texture2D(t,v+o).rgb,vec3(24.));float k=1./(1.+max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}s/=w;float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(.75,1.9,l),smoothstep(2.4,5.,l));}`);
     const dn = mat({ t: { value: null }, px: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 px;void main(){vec4 s=texture2D(t,v)*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;s+=texture2D(t,v+o*1.5);}gl_FragColor=s/8.;}');
     const us = mat({ t: { value: null }, b: { value: null }, px: { value: new T.Vector2() } }, 'uniform sampler2D t,b;uniform vec2 px;void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;s+=texture2D(t,v+o)*2.;}s+=texture2D(t,v+vec2(px.x*2.,0.))+texture2D(t,v-vec2(px.x*2.,0.))+texture2D(t,v+vec2(0.,px.y*2.))+texture2D(t,v-vec2(0.,px.y*2.));gl_FragColor=texture2D(b,v)+s/12.*1.05;}');
     const ray = mat({ t: { value: null }, s: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 s;void main(){vec2 d=(s-v)*.55/36.;vec2 p=v+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));float a=0.,w=1.;for(int i=0;i<36;i++){a+=texture2D(t,p).a*w;w*=.955;p+=d;}gl_FragColor=vec4(vec3(1.,.82,.55)*a/18.,1.);}');
-    const fin = mat({ t: { value: null }, b: { value: null }, r: { value: null }, k: { value: new T.Vector3(.09, 0, 1) }, g: { value: new T.Vector2(1.26, 1.34) }, px: { value: new T.Vector2() } }, `uniform sampler2D t,b,r;uniform vec3 k;uniform vec2 px,g;
+    const fin = mat({ t: { value: null }, b: { value: null }, r: { value: null }, o: { value: null }, ok: { value: 0 }, k: { value: new T.Vector3(.09, 0, 1) }, g: { value: new T.Vector2(1.26, 1.34) }, px: { value: new T.Vector2() } }, `uniform sampler2D t,b,r,o;uniform float ok;uniform vec3 k;uniform vec2 px,g;
 vec3 curve(vec3 x){vec3 a=x*x,c=a*a;return 15.5*c*a-40.14*c*x+31.96*c-6.868*a*x+.4298*a+.1191*x-.00232;}
 void main(){vec3 c=texture2D(t,v).rgb;vec3 n=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)*.25;
-vec3 lo=c/(1.+c),ln=n/(1.+n);lo=clamp(lo+(lo-ln)*.38,0.,.985);c=lo/(1.-lo);
+vec3 lo=c/(1.+c),ln=n/(1.+n);lo=clamp(lo+(lo-ln)*.22,0.,.985);c=lo/(1.-lo);
+if(ok>.5){vec2 q=px*1.5;float a=(texture2D(o,v+q*vec2(1.,.4)).r+texture2D(o,v+q*vec2(-.4,1.)).r+texture2D(o,v+q*vec2(-1.,-.4)).r+texture2D(o,v+q*vec2(.4,-1.)).r)*.25;c*=mix(vec3(a),vec3(1.),vec3(.02,.05,.0)+.12*a);}
 c+=texture2D(b,v).rgb*k.x+texture2D(r,v).rgb*k.y;c*=k.z;
 c=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*c;
 c=curve((clamp(log2(max(c,1e-10)),-12.47393,4.026069)+12.47393)/16.5);
 float l=dot(c,vec3(.2126,.7152,.0722));c=pow(max(c,0.),vec3(g.x));l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*g.y;c*=mix(vec3(.985,1.,1.03),vec3(1.03,1.005,.96),smoothstep(.1,.8,l));
 c=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*c;
 vec2 q=v-.5;c*=1.-.2*smoothstep(.35,1.,length(q*vec2(1.15,1.)));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
+    /* shade where things meet: under the golfer's feet, inside the trees, along the edge of the rough */
+    const occ = mat({ d: { value: null }, pi: { value: new T.Matrix4() }, f: { value: 1 }, nf: { value: new T.Vector2() } }, `uniform sampler2D d;uniform mat4 pi;uniform float f;uniform vec2 nf;
+float z(vec2 u){float q=texture2D(d,u).r*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-q*(nf.y-nf.x));}
+vec3 at(vec2 u,float e){vec4 p=pi*vec4(u*2.-1.,1.,1.);return p.xyz/-p.z*e;}
+void main(){float e=z(v);if(e>420.){gl_FragColor=vec4(1.);return;}vec3 P=at(v,e),X=dFdx(P),Y=dFdy(P);vec3 N=normalize(cross(X,Y));if(dot(N,P)>0.)N=-N;
+float R=clamp(e*.035,.28,2.4),s=clamp(R*f/e*.5,.003,.09),an=6.2832*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))),o=0.;vec2 as=vec2(pi[1][1]/pi[0][0],1.);
+for(int i=0;i<12;i++){float r=(float(i)+.6)/12.,a=an+float(i)*2.4;vec2 u=v+vec2(cos(a),sin(a))*as*s*r;vec3 D=at(u,z(u))-P;float l=length(D);o+=max(0.,dot(N,D)/max(l,.001)-.12)*smoothstep(R*1.6,R*.3,l);}
+gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(160.,420.,e))),1.);}`);
+    const vc = new T.PerspectiveCamera(), pl = new T.Plane(), q4 = new T.Vector4(), fr = new T.Frustum(), fm = new T.Matrix4(), vp = new T.Vector3(), look = new T.Vector3(), qq = new T.Vector4();
+    function reflect(scene, view) {
+      const M = mirror, U = M.u; if (!S.mirror || !S.rays || !M.pools.length) { U.uMy.value.y = 0; return; }
+      view.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse)); let best = null, bd = 420; vp.setFromMatrixPosition(view.matrixWorld);
+      for (const p of M.pools) { const b = p.m.geometry.boundingSphere, d = b.center.distanceTo(vp) - b.radius; if (d < bd && vp.y > p.y + .3 && fr.intersectsSphere(b)) { bd = d; best = p; } }
+      if (!best) { U.uMy.value.y = 0; return; } if (U.uMy.value.y && U.uMy.value.x === best.y && tick++ % 2) return;
+      if (!mir) mir = rt(W * (Real.ultra ? .6 : .45), H * (Real.ultra ? .6 : .45), { depthBuffer: true });
+      const h = best.y; vc.position.set(vp.x, 2 * h - vp.y, vp.z); view.getWorldDirection(look); look.y *= -1; vc.up.set(0, 1, 0); vc.near = view.near; vc.far = view.far; vc.projectionMatrix.copy(view.projectionMatrix); vc.lookAt(vp.x + look.x, vc.position.y + look.y, vp.z + look.z); vc.updateMatrixWorld();
+      U.uMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+      pl.set(look.set(0, 1, 0), -h + .05).applyMatrix4(vc.matrixWorldInverse); q4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = vc.projectionMatrix.elements; qq.set((Math.sign(q4.x) + e[8]) / e[0], (Math.sign(q4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); q4.multiplyScalar(2 / q4.dot(qq)); e[2] = q4.x; e[6] = q4.y; e[10] = q4.z + 1; e[14] = q4.w; vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
+      for (const p of M.pools) p.m.visible = false; const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(mir); R.render(scene, vc); R.shadowMap.autoUpdate = sh; for (const p of M.pools) p.m.visible = true; U.uMir.value = mir.texture; U.uMy.value.set(h, 1);
+    }
     const black = new T.DataTexture(new Uint8Array(4), 1, 1); black.needsUpdate = true;
-    function free() { [main, rays, ...down, ...up].forEach(x => x && x.dispose()); main = rays = null; down = []; up = []; }
+    function free() { mirror.u.uMy.value.y = 0; mirror.u.uMir.value = blank; if (main && main.depthTexture) main.depthTexture.dispose(); [main, rays, ao, mir, ...down, ...up].forEach(x => x && x.dispose()); main = rays = ao = mir = null; down = []; up = []; }
     function size() {
-      const s = R.getDrawingBufferSize(new T.Vector2()); if (s.x === W && s.y === H && main && main.samples === S.samples) return; free(); W = s.x; H = s.y; main = rt(W, H, { depthBuffer: true, samples: S.samples });
+      const s = R.getDrawingBufferSize(new T.Vector2()); if (s.x === W && s.y === H && main && main.samples === S.samples) return; free(); W = s.x; H = s.y; main = rt(W, H, { depthBuffer: true, samples: S.samples, depthTexture: S.ao ? new T.DepthTexture(W, H, T.FloatType) : null }); if (S.ao) ao = rt(W >> 1, H >> 1);
       for (let i = 0; i < LV; i++) { down.push(rt(W >> i + 1, H >> i + 1)); if (i < LV - 1) up.push(rt(W >> i + 1, H >> i + 1)); } rays = rt(W >> 2, H >> 2);
     }
     const pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, cam); };
     const p3 = new T.Vector3();
     function render(scene, view) {
-      size(); const sh = R.shadowMap.autoUpdate; R.setRenderTarget(main); R.render(scene, view); R.shadowMap.autoUpdate = false; let kr = 0;
+      size(); reflect(scene, view); const sh = R.shadowMap.autoUpdate; R.setRenderTarget(main); R.render(scene, view); R.shadowMap.autoUpdate = false; let kr = 0; const shade = ao && S.bloom; if (shade) { const u = occ.uniforms; u.d.value = main.depthTexture; u.pi.value.copy(view.projectionMatrixInverse); u.f.value = view.projectionMatrix.elements[5]; u.nf.value.set(view.near, view.far); pass(occ, ao); }
       if (S.bloom) {
         bright.uniforms.t.value = main.texture; bright.uniforms.px.value.set(1 / W, 1 / H); pass(bright, down[0]);
         for (let i = 1; i < LV; i++) { dn.uniforms.t.value = down[i - 1].texture; dn.uniforms.px.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); pass(dn, down[i]); }
         let last = down[LV - 1]; for (let i = LV - 2; i >= 0; i--) { us.uniforms.t.value = last.texture; us.uniforms.b.value = down[i].texture; us.uniforms.px.value.set(1 / last.width, 1 / last.height); pass(us, up[i]); last = up[i]; }
         if (S.rays) { p3.copy(SUN).multiplyScalar(5000).add(view.position); const ahead = p3.clone().sub(view.position).dot(view.getWorldDirection(new T.Vector3())) > 0; p3.project(view); const x = p3.x * .5 + .5, y = p3.y * .5 + .5, off = Math.max(0, Math.max(-x, x - 1, -y, y - 1)); if (ahead && off < .45) { kr = .5 * (1 - off / .45); ray.uniforms.t.value = down[1].texture; ray.uniforms.s.value.set(x, y); pass(ray, rays); } }
       }
-      const u = fin.uniforms; u.t.value = main.texture; u.b.value = S.bloom ? up[0].texture : black; u.r.value = kr ? rays.texture : black; if (Real.on) u.g.value.set(1.12, 1.0); u.k.value.set(S.bloom ? Real.on ? .045 : .085 : 0, kr, Real.on ? Real.time.exposure : API.exposure); u.px.value.set(1 / W, 1 / H); pass(fin, null); R.shadowMap.autoUpdate = sh;
+      const u = fin.uniforms; u.t.value = main.texture; u.ok.value = shade ? 1 : 0; u.o.value = shade ? ao.texture : black; u.b.value = S.bloom ? up[0].texture : black; u.r.value = kr ? rays.texture : black; if (Real.on) u.g.value.set(1.16, 1.1); u.k.value.set(S.bloom ? Real.on ? .045 : .085 : 0, kr, Real.on ? Real.time.exposure : API.exposure); u.px.value.set(1 / W, 1 / H); pass(fin, null); R.shadowMap.autoUpdate = sh;
     }
     const API = { render, set: S, exposure: 1.72, ok() { R.setRenderTarget(main); const g = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(null); return g; } }; return API;
   }
   /* late light from the side: long shadows, and leaves lit from behind. x and z point from the tee to the green */
   function aim(x, z, k) { const a = Math.atan2(x, -z) + k; const e = (Real.on ? Real.time.high : 33) / 57.2958; SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }
-  return { make, SUN, aim };
+  return { make, SUN, aim, mirror };
 })();

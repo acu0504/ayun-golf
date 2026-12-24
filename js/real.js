@@ -1,7 +1,7 @@
 /* Photographs for the course: sky, grass, sand, leaves and bark, in three sizes to suit the device. If they can't be loaded, everything is drawn in code instead. */
 const Real = (() => {
   const T = THREE, KEY = 'truearc.look', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })(), pick = { level: 'auto', time: 'day', ...saved };
-  const LEVELS = { light: { name: 'Light', sky: 2048, ground: 512, leaf: 1024, people: 512 }, standard: { name: 'Standard', sky: 4096, ground: 1024, leaf: 2048, people: 1024 }, ultra: { name: '4K', sky: 8192, ground: 1024, leaf: 2048, people: 1024 } };
+  const LEVELS = { light: { name: 'Light', sky: 2048, ground: 512, leaf: 1024, people: 512 }, standard: { name: 'Standard', sky: 8192, ground: 1024, leaf: 2048, people: 1024 }, ultra: { name: '4K', sky: 8192, ground: 1024, leaf: 2048, people: 1024 } };
   /* where the sun stands in each picture (share of the way round), how high it shines on the course, and the colours that go with it */
   const TIMES = {
     day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: 1.32 },
@@ -20,7 +20,7 @@ const Real = (() => {
   async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
   async function texture(n, o = {}) { const t = new T.Texture(await picture(n)); Object.assign(t, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: level === 'light' ? 4 : 8 }, o); t.onUpdate = () => { t.source.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; }      // once the graphics chip has it, the copy in memory can go
   async function load(tick = () => { }) {
-    let max = 4096; try { max = document.createElement('canvas').getContext('webgl2').getParameter(3379); } catch (e) { } const s = Math.min(size.sky, max), time = pick.time;
+    let max = 4096; try { max = document.createElement('canvas').getContext('webgl2').getParameter(3379); } catch (e) { } const s = Math.min(window.AYUN_REAL ? 4096 : size.sky, max), time = pick.time;
     const jobs = [['sky', `${time}_${s}`, { generateMipmaps: false, minFilter: T.LinearFilter, wrapT: T.ClampToEdgeWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 1 }]]; if (!tex.leaf) jobs.push(...['mown', 'rough', 'sand', 'wild'].map(n => [n, `${n}_${size.ground}`]), ['leaf', `leaf_${size.leaf}`, { colorSpace: T.SRGBColorSpace, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping }]);
     let n = 0; const got = await Promise.all(jobs.map(async ([k, f, o]) => { const t = await texture(f, o); tick(++n / jobs.length); return [k, t]; })); for (const [k, t] of got) { if (tex[k]) tex[k].dispose(); tex[k] = t; } on = true; held = time;
   }

@@ -57,16 +57,25 @@ const Buildings = (() => {
     }
     const t = new T.DataArrayTexture(data, S, S, COUNT); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = S > 256 ? 8 : 4; t.needsUpdate = true; return t;
   }
+  const GRAIN = `float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`;
+  /* glass shows the photographed sky above and dark trees below */
+  const PANE = () => Real.on ? 'vec3 rw=(vec4(r+(n3(vAt*1.3)-.5)*.05,0.)*viewMatrix).xyz;float su=(atan(rw.x,-rw.z)-atan(uSun.x,-uSun.z))/6.2831853+uSk.x;vec3 sp=textureLod(uSkyP,vec2(su,1.-min(acos(clamp(abs(rw.y)+.02,-1.,1.))/3.14159265/.53125,.985)),0.).rgb;sk=mix(vec3(.05,.075,.03),sp/(1.12-sp)*uSk.y,smoothstep(.0,.16,rw.y+.05*n3(vAt*.7)));f=.2+.8*f;' : '';
   function material(o) {
     art = art || paint(o.lite ? 256 : 512); const m = new T.MeshLambertMaterial({ vertexColors: true }), sky = new T.Color(...(o.evening ? [1.15, .74, .46] : [.62, .8, 1.02]));
     m.onBeforeCompile = s => {
-      s.uniforms.uArt = { value: art }; s.uniforms.uSky = { value: sky }; s.uniforms.uDusk = { value: o.evening ? 1 : 0 };
-      s.vertexShader = 'attribute vec3 tile;varying vec3 vTile;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTile=tile;');
-      s.fragmentShader = 'varying vec3 vTile;uniform highp sampler2DArray uArt;uniform vec3 uSky;uniform float uDusk;float pane=0.;\n' + s.fragmentShader
+      s.uniforms.uArt = { value: art }; if (Real.on) { s.uniforms.uSkyP = { value: Real.tex.sky }; s.uniforms.uSk = { value: new T.Vector4(Real.time.at, Real.time.gain, 0, 0) }; s.uniforms.uSun = { value: Effects.SUN }; } s.uniforms.uSky = { value: sky }; s.uniforms.uDusk = { value: o.evening ? 1 : 0 };
+      s.vertexShader = 'attribute vec3 tile;varying vec3 vTile,vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTile=tile;vAt=position;');
+      s.fragmentShader = (Real.on ? '#ifndef USE_FOG\nuniform vec3 uSun;\n#endif\nuniform sampler2D uSkyP;uniform vec4 uSk;\n' : '') + GRAIN + 'varying vec3 vTile,vAt;uniform highp sampler2DArray uArt;uniform vec3 uSky;uniform float uDusk;float pane=0.;\n' + s.fragmentShader
         .replace('#include <map_fragment>', 'vec4 art=texture(uArt,vec3(vTile.xy,floor(vTile.z+.5)));pane=1.-art.a;')
-        .replace('#include <color_fragment>', 'diffuseColor.rgb*=art.rgb*mix(vColor.rgb,vec3(1.),pane);')
+        .replace('#include <color_fragment>', `diffuseColor.rgb*=art.rgb*mix(vColor.rgb,vec3(1.),pane);
+          {float wall=1.-pane,big=n3(vAt*.33),fine=n3(vAt*5.),run=n3(vec3(vAt.x*2.6,vAt.y*.22,vAt.z*2.6));      // rain marks, damp and the grain of paint
+          diffuseColor.rgb*=mix(1.,(.80+.26*big)*(.94+.12*fine),wall);diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.67,.58),wall*.62*smoothstep(.56,.86,run));
+          float r=h1(vec3(floor(vTile.xy),vTile.z*3.1)+.5),cu=step(.45,r)*step(.25,fract(vTile.x*.5+r));      // some windows have curtains
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.42,.38,.31),vec3(.30,.34,.37),fract(r*5.))*(.72+.28*sin(vTile.x*70.)),pane*cu*.55);diffuseColor.rgb*=mix(1.,.55,pane);}`)
         .replace('#include <opaque_fragment>', `if(pane>.02){vec3 V=normalize(vViewPosition),r=reflect(-V,normal);float up=(vec4(r,0.)*viewMatrix).y,f=.1+.9*pow(1.-max(dot(V,normal),0.),4.);
-          outgoingLight=mix(outgoingLight,uSky*mix(.28,1.,smoothstep(-.12,.4,up)),pane*min(f,.85));
+          vec3 sk=uSky*mix(.28,1.,smoothstep(-.12,.4,up));${PANE()}outgoingLight=mix(outgoingLight,sk,pane*min(f,.88));
           vec2 id=floor(vTile.xy);float h=fract(sin(dot(id,vec2(127.1,311.7))+vTile.z*7.3)*43758.55);outgoingLight+=pane*uDusk*step(.72,h)*vec3(.82,.4,.13)*(.3+.4*fract(h*17.));}
           #include <opaque_fragment>`);
     }; m.customProgramCacheKey = () => 'buildings'; return m;
