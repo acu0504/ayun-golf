@@ -7,7 +7,7 @@
    Sounds.clip(name)             { b: buffer, from, to } for a loop, or null */
 const Sounds = (() => {
   const ROOM = 12e6, packs = {}, clips = {}, asked = {}, last = {}; let ac = null, room = 0;      // ROOM: bytes of decoded fx clips kept at a time
-  const LATER = /^(birds|night|breeze|koel|robin|claps|ooh|aww|leaves)/;                          // base clips decoded only when first wanted
+  const LATER = /^(birds|night|breeze|koel|robin|claps|ooh|aww)/;                          // base clips decoded only when first wanted
   const where = name => Object.keys(packs).find(p => packs[p].ix && packs[p].ix[name]);
   async function get(p) {
     if (window.AYUN_SOUND) { const V = AYUN_SOUND[p], t = atob(V.bin), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return { ix: V.ix, b: b.buffer }; }

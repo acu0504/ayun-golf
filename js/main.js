@@ -54,7 +54,7 @@
       else if (/fat|Chunk/.test(n)) { if (Sounds.any('fat', 2, { gain: .5 + .5 * p })) { Sounds.any('iron', 4, { gain: .16, rate: .85, when: .012 }); return; } noise(.2, 170, 1, .7); tone(95, .14, .4, 'sine', 0, 60); }
       else snd.hit(p * .8, .86);
     },
-    tree(k) { Ambience.hit(k); }, groan() { setTimeout(() => Ambience.crowd('sigh', .2), 350); }, no() { tone(210, .16, .08, 'triangle'); }
+    tree(k) { Ambience.hit(k); }, groan() { setTimeout(() => Ambience.crowd('sigh', .36), 350); }, no() { tone(210, .16, .08, 'triangle'); }
   };
   function say(t) { if (set.speak) Coach.speak(t); }
   /* which song fits the moment, and how loud: soft under a swing, a voice or a special move, silent for the tempo beat and on a phone that is the club */

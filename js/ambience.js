@@ -67,7 +67,7 @@ const Ambience = (() => {
     s.buffer = buffer('hit' + key, h.secs, (d, sr) => { h.make(d, sr); level01(d, .85); }); s.playbackRate.value = rand(.94, 1.06) * (1.08 - .1 * p); f.frequency.value = 2200 + 9000 * p; g.gain.value = h.vol * (.22 + .78 * p); s.connect(g).connect(f); s.start(); return true;
   }
   const CROWD = { claps: ['claps', 'claps2'], sigh: ['aww'], ooh: ['ooh', 'ooh2'] };
-  function crowd(kind, loud = .3) { if (!ac || level === 'off') return; const l = CROWD[kind], n = l[Math.floor(Math.random() * l.length)]; Sounds.play(n, { gain: loud, rate: rand(.96, 1.04), pan: rand(-.4, .4), dest: fx }); }
+  function crowd(kind, loud = .3) { if (!ac || level === 'off') return; const l = CROWD[kind], n = l[Math.floor(Math.random() * l.length)]; Sounds.need(n).then(ok => ok && Sounds.play(n, { gain: loud, rate: rand(.96, 1.04), pan: rand(-.4, .4), dest: fx })); }
   addEventListener('visibilitychange', wake);
   return { start, stop, hit, crowd, LEVELS: { normal: 'On', low: 'Low', off: 'Off' }, HITS, get ducked() { return ducked; }, duck(v) { if (ducked === !!v) return; ducked = !!v; apply(.3); }, get level() { return level; }, set level(v) { level = LEVEL[v] == null ? 'normal' : v; wake(); }, get wind() { return wind; }, set wind(v) { wind = Math.max(0, +v || 0); }, get evening() { return evening; }, set evening(v) { if (evening === !!v) return; evening = !!v; wake(); }, get playing() { return !!timer; } };
 })();
