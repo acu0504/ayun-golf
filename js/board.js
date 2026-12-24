@@ -1,7 +1,7 @@
 /* The leaderboard: nicknames and finished rounds. Scores stay on this device, and also go to the shared board once SHARED names one.
    A shared score holds the nickname, strokes, par, holes and the time. Nothing else is sent. */
 window.Board = (() => {
-  const SHARED = '';      // the Firebase project's id. Not a secret: what anyone may do is decided by the rules kept there. Empty = this device only
+  const SHARED = 'truearc-1c883';      // the Firebase project's id. Not a secret: what anyone may do is decided by the rules kept there. Empty = this device only
   const LEVELS = ['easy', 'real', 'tour', 'acu'], TOP = 20, KEY = 'ayun.board', WAIT = 'ayun.board.wait', SELF = 'ayun.board.me';
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const shared = !!SHARED && location.protocol !== 'file:' && !window.claude && !!(window.crypto && crypto.subtle);
