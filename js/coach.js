@@ -95,10 +95,10 @@ const Coach = (() => {
   async function speak(parts) {
     if (!ac || !packs[who]) return; const me = ++turn, mine = clips[who]; hush(); const p = await packs[who]; if (!p || me !== turn) return;
     const list = (await Promise.all([].concat(parts).filter(Boolean).map(t => { const at = p.ix[t]; if (!at) return null; return mine[t] = mine[t] || new Promise((ok, no) => { const q = ac.decodeAudioData(p.b.slice(at[0], at[0] + at[1]), ok, no); q && q.catch && q.catch(no); }).catch(() => null); }))).filter(Boolean);
-    if (me !== turn) return; let t = ac.currentTime + .05; for (const b of list) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = .95; s.connect(g).connect(ac.destination); s.start(t); t += b.duration + .06; playing.push(s); } last = list.length;
+    if (me !== turn) return; let t = ac.currentTime + .05; for (const b of list) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = .95; s.connect(g).connect(ac.destination); s.start(t); t += b.duration + .06; playing.push(s); } last = list.length; if (list.length) { Ambience.duck(true); setTimeout(() => { if (me === turn) Ambience.duck(false); }, (t - ac.currentTime) * 1000); }
   }
   function shout(k) { const t = MOVES[k]; if (t) speak(t); }
-  function hush() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; }
+  function hush() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; Ambience.duck(false); }
   let last = 0;
   return { line, speak, shout, use, hush, be, VOICES, get name() { return VOICES[who].name; }, get last() { return last; } };
 })();

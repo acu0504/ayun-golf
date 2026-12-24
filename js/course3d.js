@@ -200,16 +200,10 @@ const Course3D = (() => {
     // real building footprints and heights
     const homes_ = new Uint8Array(sw * sh); let near = raw.bld; if (raw.bld.length) {
       { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; near = raw.bld.map(b => [Math.hypot(b.p[0] - X, b.p[1] - Z) - b.h * 6, b]).sort((a, b) => a[0] - b[0]).slice(0, quality ? 1500 : 700).map(q => q[1]); }
-      const P = [], U = [], C = [], tint = ['#efe9dc', '#e4ddd0', '#f4f1ea', '#d9cfc0', '#e9d8c4', '#cfd6d8'].map(q => new T.Color(q)), roof = [new T.Color('#9a4a34'), new T.Color('#a8a49a')];
-      const tri = (a, b, e, ua, ub, ue, k) => { P.push(...a, ...b, ...e); U.push(...ua, ...ub, ...ue); for (let q = 0; q < 3; q++) C.push(k.r, k.g, k.b); };
-      near.forEach((b, n) => {
-        const p = b.p, m = p.length / 2, y = bil(M, p[0], p[1]) - 2, t = y + 2 + b.h, k = tint[n % 6], pts = []; if (cut(p[0], p[1], -4) && surface(p[0], p[1])) return; scan(p, x0, z0, 1, sw, sh, (i, j) => homes_[j * sw + i] = Math.min(255, Math.ceil(b.h) + 1));
-        for (let i = 0; i < m; i++) { const j = (i + 1) % m, a = [p[2 * i], y, p[2 * i + 1]], e = [p[2 * j], y, p[2 * j + 1]], A = [a[0], t, a[2]], E = [e[0], t, e[2]], l = Math.hypot(a[0] - e[0], a[2] - e[2]) / 6, v = b.h / 6.4; tri(a, e, E, [0, 0], [l, 0], [l, v], k); tri(a, E, A, [0, 0], [l, v], [0, v], k); pts.push(new T.Vector2(p[2 * i], p[2 * i + 1])); }
-        const rc = b.h < 14 ? roof[n % 3 ? 0 : 1] : roof[1]; if (b.h < 14 && m < 9) { let X = 0, Z = 0; for (const q of pts) { X += q.x / m; Z += q.y / m; } const far = Math.max(...pts.map(q => Math.hypot(q.x - X, q.y - Z))); if (far < 26) { const ap = [X, t + Math.min(3.4, far * .34), Z]; for (let i = 0; i < m; i++) { const a = pts[i], e = pts[(i + 1) % m], o = q => [X + (q.x - X) * 1.07, t - .15, Z + (q.y - Z) * 1.07]; tri(o(a), o(e), ap, [0, 0], [0, 0], [0, 0], rc); } return; } } for (const f of T.ShapeUtils.triangulateShape(pts, [])) { const [a, e, o] = f.map(q => [pts[q].x, t, pts[q].y]); tri(a, e, o, [0, 0], [0, 0], [0, 0], rc); }
-      });
-      const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); q.setAttribute('color', new T.Float32BufferAttribute(C, 3)); q.computeVertexNormals();
-      const wc = canvas(128, 128), wg = wc.getContext('2d'); wg.fillStyle = '#fff'; wg.fillRect(0, 0, 128, 128); for (const e of [0, 64]) { wg.fillStyle = '#c9c6bf'; wg.fillRect(0, e + 58, 128, 5); for (const a of [12, 76]) { wg.fillStyle = '#e9e6df'; wg.fillRect(a - 3, e + 11, 42, 38); const q = wg.createLinearGradient(0, e + 14, 0, e + 46); q.addColorStop(0, '#6d8696'); q.addColorStop(1, '#2f3f49'); wg.fillStyle = q; wg.fillRect(a, e + 14, 36, 32); wg.fillStyle = '#d8d5cd'; wg.fillRect(a + 17, e + 14, 2, 32); } }  const wt = new T.CanvasTexture(wc); wt.wrapS = wt.wrapT = T.RepeatWrapping; wt.colorSpace = T.SRGBColorSpace;
-      const bm = new T.Mesh(q, new T.MeshLambertMaterial({ map: wt, vertexColors: true, side: T.DoubleSide })); bm.receiveShadow = true; casters.push(bm); group.add(bm);
+      const own = raw.clubhouse === undefined ? Buildings.club(raw) : raw.clubhouse; if (own && !near.includes(own) && Math.hypot(own.p[0] - x0, own.p[1] - z0) < 1500) near.push(own);
+      near = near.filter(b => { const p = b.p; if (cut(p[0], p[1], -4) && surface(p[0], p[1])) return false; scan(p, x0, z0, 1, sw, sh, (i, j) => homes_[j * sw + i] = Math.min(255, Math.ceil(b.h) + 1)); return true; });
+      const lay = (x, z) => { if (cut(x, z, 0)) return height(x, z); const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return bil(M, x, z) * k + (bil(F, x, z) - (k ? 0 : 1)) * (1 - k); };
+      const bm = Buildings.make(near, { ground: lay, dist: (x, z) => segd(x, z, h.path), club: own, front: h.path[0], lite: Real.lite, evening: Real.on && Real.time.high < 25 }); casters.push(bm); group.add(bm);
     }
     // pin
     const gb = box(h.green); let px_ = (gb[0] + gb[2]) / 2, pz = (gb[1] + gb[3]) / 2; if (!inside(h.green, px_, pz)) [px_, pz] = h.path[h.path.length - 1];
