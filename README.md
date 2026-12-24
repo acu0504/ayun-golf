@@ -19,6 +19,7 @@ The game has no accounts, cookies or ads. Settings and swing scores are saved on
 - Course shapes, water and buildings: © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright), via [Overture Maps](https://overturemaps.org). The files in `data/` are derived from that data and are available under the same licence.
 - Holes at Bangi, UPM, Kota Seriemas, Kota Permai, Tropicana, Carey Island and Bukit Utama: traced by hand from satellite pictures (Esri, Vantor, Earthstar Geographics and the GIS User Community) and matched to published scorecards.
 - Skies: [Poly Haven](https://polyhaven.com). Grass, sand, leaf and bark pictures: [ambientCG](https://ambientcg.com). Both CC0.
+- Hits, landings, birds, wind and people: recordings from [freesound.org](https://freesound.org), all CC0, listed in [sound/CREDITS.md](sound/CREDITS.md).
 - Golfers: changed from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, MIT licence.
 - [jsQR](https://github.com/cozmo/jsQR), Apache 2.0 licence, and QR Code Generator, MIT licence.
 - Terrain: SRTM, via Mapzen terrain tiles.

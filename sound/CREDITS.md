@@ -1,0 +1,65 @@
+# Recordings used in the game
+
+All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and levelled.
+
+- Lions two, by Bidone: https://freesound.org/s/69571/
+- Golf 12, by zolopher: https://freesound.org/s/75206/
+- Golf 14, by zolopher: https://freesound.org/s/75208/
+- Golf 3, by zolopher: https://freesound.org/s/75212/
+- leafpilehit, by j1987: https://freesound.org/s/106130/
+- asian night sounds 1, by Selector: https://freesound.org/s/109440/
+- Golf Ball Putt, by lmbubec: https://freesound.org/s/119451/
+- aww, by phmiller42: https://freesound.org/s/124996/
+- Strong wind blowing and howling in the middle of the desert of Atacama, in the "moon valley" (Chile), by felix.blume: https://freesound.org/s/146914/
+- ApplesDroppingThudinaForest, by kvgarlic: https://freesound.org/s/149418/
+- rcok falls in to sand, by SoundCollectah: https://freesound.org/s/158466/
+- fireworks impact11, by schafferdavid: https://freesound.org/s/198327/
+- Bass Drum Hit single, by jcdecha: https://freesound.org/s/235453/
+- Birds and Jungle (imperfect cause near movie set), by Cymeon: https://freesound.org/s/245404/
+- morning bell2, by barkenov: https://freesound.org/s/251231/
+- Water Splash 01, by aglinder: https://freesound.org/s/264483/
+- Sticks in dirt 2, by worthahep88: https://freesound.org/s/319214/
+- Talll Grass Hits 2, by worthahep88: https://freesound.org/s/319215/
+- Single Rock hit dirt 2, by worthahep88: https://freesound.org/s/319229/
+- Crowd Oooh, by deleted_user_2104797: https://freesound.org/s/324890/
+- Crowd gasp, by deleted_user_2104797: https://freesound.org/s/324895/
+- BottleRocket05, by kingsrow: https://freesound.org/s/349792/
+- NYE Single Boom, by LOVEBURD: https://freesound.org/s/376660/
+- flag flap 3, by RichieMcMullen: https://freesound.org/s/386796/
+- Heartbeat V2, by morganpurkis: https://freesound.org/s/390429/
+- Flamethrower Weapon Long Bursts, by AslakHostaker: https://freesound.org/s/395039/
+- golf club hit series, by DrMaysta: https://freesound.org/s/402994/
+- hit - wooden - tree 02, by Anthousai: https://freesound.org/s/406281/
+- putt, by 170129: https://freesound.org/s/408260/
+- Swinging staff whoosh (low) 04, by Nightflame: https://freesound.org/s/422494/
+- Swinging staff whoosh (strong) 06, by Nightflame: https://freesound.org/s/422511/
+- Swinging staff whoosh (strong) 10, by Nightflame: https://freesound.org/s/422512/
+- G12-21-Monkey Chattering, by craigsmith: https://freesound.org/s/437953/
+- G26-04-Bricks Fall, by craigsmith: https://freesound.org/s/438321/
+- Flies buzzing, by Mafon2: https://freesound.org/s/443047/
+- Splash 4, by lurpsis: https://freesound.org/s/444018/
+- Koel-01-44k, by ramblinglibrarian: https://freesound.org/s/460466/
+- Fireplace 1 mono, by Deweak: https://freesound.org/s/462916/
+- Axe Hit Tree Leaves, by fractanimal: https://freesound.org/s/466456/
+- Oriental Magpie Robin, by alexanderweidner: https://freesound.org/s/476338/
+- Magpie Robin Singing, by soumen59: https://freesound.org/s/478637/
+- R02-06-Medium Crowd Applause, by craigsmith: https://freesound.org/s/480682/
+- R08-54-Large Crowd Cheering at Event, by craigsmith: https://freesound.org/s/480765/
+- R26-27-Sword Whooshes, by craigsmith: https://freesound.org/s/481950/
+- Rock Hitting Log 1 19, by Joao_Janz: https://freesound.org/s/504402/
+- Rock Dropped on Forest Ground 1 3, by Joao_Janz: https://freesound.org/s/504435/
+- Minigolf putt, right into the hole!, by pfranzen: https://freesound.org/s/512505/
+- POOL CANONBALL DIVE 4, by tbsounddesigns: https://freesound.org/s/530152/
+- thunder sharp dry crack, by cognito perceptu: https://freesound.org/s/536900/
+- Heavy sand impacts, by 200221-WeanBekker: https://freesound.org/s/543699/
+- golf ball, by Firecat_the_potato_YT: https://freesound.org/s/544365/
+- Bush Branches Rustling 1 16, by Sheyvan: https://freesound.org/s/569484/
+- Rolling thunder short muffled ms 77mel 190903, by TRP: https://freesound.org/s/574391/
+- Wind bright trees med white noise slow variability Saint John 190928, by TRP: https://freesound.org/s/574550/
+- Wind in Cottonwood Trees Utah MP3, by Danjocross: https://freesound.org/s/579250/
+- big log on dirt throwing, by krypaw: https://freesound.org/s/584891/
+- Driver hitting golf ball, by Scottrex05: https://freesound.org/s/593483/
+- Rock Splash 8, by deadrobotmusic: https://freesound.org/s/609953/
+- Tropical Rain - moderate, by nyoz: https://freesound.org/s/614203/
+- golf ball hits, by fluctuating_frequency: https://freesound.org/s/622414/
+- golf ball hits stereo, by fluctuating_frequency: https://freesound.org/s/622415/
