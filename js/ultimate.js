@@ -8,10 +8,10 @@ const Ultimate = (() => {
 
   /* outer flame, body, core. Values over 1 are brighter than white paper, so the game's own glow picks them up */
   const FIRE = {
-    drive: [[1.3, .13, .012], [5.5, 1.35, .1], [12, 7, 2.6]], par: [[1.05, .36, .04], [4.6, 2.1, .42], [11, 9, 5.5]], birdie: [[.1, .2, 1.3], [.6, 1.7, 6], [7, 10, 14]],
+    drive: [[1.3, .13, .012], [5.5, 1.35, .1], [12, 7, 2.6]], bunker: [[1.15, .42, .1], [4.8, 2.3, .6], [11, 8.6, 5]], par: [[1.05, .36, .04], [4.6, 2.1, .42], [11, 9, 5.5]], birdie: [[.1, .2, 1.3], [.6, 1.7, 6], [7, 10, 14]],
     eagle: [[1.3, .06, .025], [6.5, .75, .1], [13, 5.5, 2]], albatross: [[.7, .05, .9], [4.2, .7, 5.2], [12, 8, 13]], ace: [[1.5, .1, .015], [7, 1.9, .16], [15, 10, 4.6]]
   };
-  const MOVE = { drive: ['Curve of Fury', 'Pure draw', 1.5], par: ['Par Punisher', 'Par', 2.95], birdie: ['Birdie Barrage', 'Birdie', 4.6], eagle: ['Eagle Annihilation', 'Eagle', 7], albatross: ['Albatross Armageddon', 'Albatross', 7], ace: ['One Shot Apocalypse', 'Hole in one', 10.6] };
+  const MOVE = { drive: ['Curve of Fury', 'Pure draw', 1.5], bunker: ['Bunker Breakout', 'Out of the sand', 5.2], par: ['Par Punisher', 'Par', 2.95], birdie: ['Birdie Barrage', 'Birdie', 4.6], eagle: ['Eagle Annihilation', 'Eagle', 7], albatross: ['Albatross Armageddon', 'Albatross', 7], ace: ['One Shot Apocalypse', 'Hole in one', 10.6] };
   const rank = (n, par) => n === 1 ? 'ace' : n - par <= -3 ? 'albatross' : n - par === -2 ? 'eagle' : n - par === -1 ? 'birdie' : n === par ? 'par' : null;
 
   const LIB = `uniform float uT;uniform vec3 uA,uB,uC;
@@ -109,7 +109,7 @@ float ed=smoothstep(0.,.004,d),rim=smoothstep(.016,0.,d)*ed,hot=smoothstep(.008,
     function strike(x, y, z, tall = 90, wide = 1, sx = 0, sz = 0) {
       const b = bi++ % NB, base = b * (BS + BR * BB); let q = base; life[b] = .0001; last[b] = 0; const run = (p, w0, w1, v) => { for (let i = 0; i < p.length - 1; i++, q++) { A.copy(p[i]); B.copy(p[i + 1]); C.copy(B).sub(A); D.copy(A).sub(cam.position); D.cross(C).normalize(); const a = mix(w0, w1, i / (p.length - 1)), e = mix(w0, w1, (i + 1) / (p.length - 1)); [[A, -a, -1], [A, a, 1], [B, -e, -1], [B, e, 1]].forEach(([s, m, u], j) => { const o = (q * 4 + j); bp[o * 3] = s.x + D.x * m; bp[o * 3 + 1] = s.y + D.y * m; bp[o * 3 + 2] = s.z + D.z * m; bu[o * 2] = u; bu[o * 2 + 1] = v; }); } };
       const main = [], j = tall * .02; let ox = 0, oz = 0, py = 0; for (let i = 0; i <= BS; i++) { const t = (i / BS) ** 1.7, h = tall * t, st = h - py; py = h; ox += (Math.random() - .5) * st * 1.5; oz += (Math.random() - .5) * st * 1.5; ox *= .93; oz *= .93; const zz = i ? Math.min(st, 2.4) * .75 : 0; main.push(new V3(x + sx * t + ox + (Math.random() - .5) * zz * 2, y + h, z + sz * t + oz + (Math.random() - .5) * zz * 2)); } run(main, .16 * wide, .55 * wide, 1);
-      for (let r = 0; r < BR; r++) { const s = main[12 + (Math.random() * (BS - 20) | 0)], p = [s.clone()], a = Math.random() * 6.28, L = tall * (.012 + Math.random() * .02); for (let i = 1; i <= BB; i++) p.push(new V3(p[i - 1].x + Math.cos(a) * L + (Math.random() - .5) * j * 1.6, Math.max(y + 1, p[i - 1].y - L * (.6 + Math.random())), p[i - 1].z + Math.sin(a) * L + (Math.random() - .5) * j * 1.6)); run(p, .22 * wide, .04 * wide, .6); }
+      for (let r = 0; r < BR; r++) { const s = main[12 + (Math.random() * (BS - 20) | 0)], p = [s.clone()], a = Math.random() * 6.28, L = tall * (.012 + Math.random() * .02); for (let i = 1; i <= BB; i++) p.push(new V3(p[i - 1].x + Math.cos(a) * L + (Math.random() - .5) * j * 1.6, Math.max(y + Math.min(1, tall * .02), p[i - 1].y - L * (.6 + Math.random())), p[i - 1].z + Math.sin(a) * L + (Math.random() - .5) * j * 1.6)); run(p, .22 * wide, .04 * wide, .6); }
       bg.attributes.position.needsUpdate = bg.attributes.aU.needsUpdate = true;
     }
 
@@ -252,9 +252,30 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
         } }
     }; PLAY.albatross = PLAY.eagle;
 
+    /* the sand goes up like a wall. First at the golfer, then, as the ball stops dead by the pin, sand rains over the green */
+    const SAND = [1.5, .98, .46], sandy = (n, x, y, z, f) => api.grit && api.grit(n, x, y, z, f), shade_ = (q, a = 1) => { const k = .72 + .5 * q; return [SAND[0] * k, SAND[1] * k, SAND[2] * k, a]; };
+    /* a crown of sand: grains thrown up in a ring, fingers of it reaching higher, and thick dust behind */
+    function erupt(x, y, z, k) {
+      const jet = a => 1 + .5 * Math.sin(a * 7 + .6) + .35 * Math.sin(a * 17 + 1);      // fingers: some directions throw higher than others
+      sandy(620 * k + 200, x, y, z, (r, a, q) => { const f = jet(a), out = (1.4 + 3.6 * q) * (.5 + .5 * f), up = (3 + 9.5 * r) * (.45 + .5 * f); return { x: Math.cos(a) * .5 * k, z: Math.sin(a) * .5 * k, vx: Math.cos(a) * out * k, vz: Math.sin(a) * out * k, vy: up * k ** .6, life: 1.7 + r, size: (.02 + .028 * q) * (.5 + .5 * k), kind: r > .35 ? 0 : 2, c: shade_(r), drag: .5, floor: y + .02 }; });
+      sandy(95 * k, x, y, z, (r, a, q) => { const n = Math.floor(a / 6.283 * 9) / 9 * 6.283 + .3, f = jet(n); return { x: Math.cos(n) * .6 * k, z: Math.sin(n) * .6 * k, y: .1, vx: Math.cos(n) * (2.2 + 1.6 * r) * f * k, vz: Math.sin(n) * (2.2 + 1.6 * r) * f * k, vy: (1.5 + 8 * r) * f * k ** .6, life: 1 + .7 * q, size: (.14 + .3 * r) * (.4 + .6 * k), kind: 1, c: shade_(q, .5), g: -8, drag: .9 }; });
+      sandy(26 * k, x, y, z, (r, a, q) => ({ vx: Math.cos(a) * (3 + 5 * q) * k, vz: Math.sin(a) * (3 + 5 * q) * k, y: .1, vy: .3 + r * .8, life: 1.5 + r, size: .3 + .4 * q, kind: 1, c: shade_(r, .2), g: .1, drag: 1.7 }));
+    }
+    PLAY.bunker = { at: [[0, r => { lay(r.g.x, r.g.z, 14, r.c.height); S.charge(.95, .46); S.rumble(1.1); S.drum(.6, .1, .9, 1); S.drum(.7, .55, 1, 1); }], [1.02, () => cut()],
+      [1.2, r => { S.blast(1.05); S.slash(.8); wave(12, 1.2); shake(.34); kick = 12; erupt(r.ball.x, r.ball.y, r.ball.z, 1.25); burst(r.ball.x, r.ball.y, r.ball.z, 9, 26); r.crk = r.t; }],
+      [2.75, r => { const p = r.p; r.scene = 2; waves.length = 0; lay(p.x, p.z, 22, r.c.height); }], [3.05, r => { const e = r.end; r.hit = r.t; S.blast(.75); S.choir([50, 57, 62, 65], 2, .24); S.beat(.6, .4, .19); wave(15, 1); erupt(e.x, e.y, e.z, .42); burst(e.x, e.y, e.z, 6, 24); shake(.2); kick = 9; title(); }]],
+      go(r, t, dt) {
+        const g = r.g, p = r.p; focusSky(p.x, p.z, .4); r.dark = .62 * env(t, 0, .8, 4.6, 5.2); r.sky = .9 * env(t, .1, .9, 4.6, 5.2);
+        if (r.scene !== 2) {
+          const sw = t < .4 ? 0 : t < 1.05 ? 200 * ss(.4, 1.02, t) : 200 - 340 * ss(1.08, 1.32, t), a = r.face + mix(.75, -.5, ss(0, 2.7, t)) * r.side, q = mix(4.2, 8.6, ss(1, 1.9, t)); r.golfer(sw); r.flow = 1; api.gritPace = mix(1, .34, env(t, 1.42, 1.6, 2.5, 2.75)); look(g.x + Math.sin(a) * q, g.y + mix(.5, 1.1, ss(0, 2.4, t)), g.z + Math.cos(a) * q, g.x + (r.ball.x - g.x) * .5, g.y + mix(1.1, 2.5, ss(1.1, 1.7, t)), g.z + (r.ball.z - g.z) * .5); const h = t - 1.2, k = env(h, 0, .04, .6, 1.5); crack(7 * out3(h / .4), .8 * env(h, 0, .04, 1.1, 1.55)); u(land).uBn.value = .5 * ss(.2, 1.1, t) + k; show(g, 2.3, 3.6, .5 * env(t, .2, 1, 1.15, 1.3)); light(r.ball.x, r.ball.y + 1.1, r.ball.z, 14 * ss(.2, 1.1, t) + 42 * k); r.lines = 0; if (t < 1.1 && r.every(.03, dt)) sandy(7, r.ball.x, r.ball.y, r.ball.z, (x, a_, y) => ({ x: Math.cos(a_) * 2.6 * x, z: Math.sin(a_) * 2.6 * x, y: .02, vy: .5 + 2 * y, life: .9 + x, size: .012 + .02 * y, kind: 2, c: shade_(y), g: .7, drag: .4 }));
+        } else {
+          const e = r.end, h = t - 3.05, a = Math.atan2(p.x - e.x, -(p.z - e.z)) - .45 + .35 * ss(-.3, 2, h), q = mix(3, 3.6, ss(0, 2, h)), k = env(h, 0, .05, .6, 1.6), mx = mix(p.x, e.x, .7), mz = mix(p.z, e.z, .7); if (r.c.mark) { r.c.mark.visible = true; r.c.mark.scale.setScalar(2.6); r.c.mark.position.set(e.x, e.y + .055 + .9 * Math.max(0, 1 - (h / .3) ** 2) * (h < .3 ? 1 : 0), e.z); } api.gritPace = mix(1, .4, env(h, .3, .45, 1, 1.4)); r.golfer(-140); look(mx - Math.sin(a) * q, e.y + .62, mz + Math.cos(a) * q, mx, e.y + 1, mz); light(e.x, e.y + 1.1, e.z, 34 * k + 9 * env(h, 0, .2, 1.6, 2.1)); crack(4.5 * out3(h / .3), .8 * env(h, 0, .04, 1, 1.9)); u(land).uBn.value = 0; r.lines = 0;
+        }
+      } };
+
     const reset = () => { all.forEach(m => m.visible = false); rocks.visible = false; waves.length = 0; W.forEach(w => w.set(0, 0)); crack(0, 0); seal(1, 0); u(land).uBn.value = 0; life.fill(0); last.fill(9); bk.fill(0); bg.attributes.aK.needsUpdate = true; glow.intensity = 0; shook = kick = 0; };
     function end(call) {
-      if (!run) return; const r = run; run = null; api.active = false; api.pace = 1; reset(); if (sun) sun.intensity = sunI; if (view) { cam.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height); view = null; } if (baseFov) cam.fov = wasFov = baseFov; cam.updateProjectionMatrix(); el.className = ''; tx.className = 't'; document.body.classList.remove('ulting'); hush(call ? .25 : .1); iT.array.fill(0); iT.needsUpdate = true; pts = []; heat = 0; if (call && r.done) r.done();
+      if (!run) return; const r = run; run = null; api.gritPace = 1; api.active = false; api.pace = 1; reset(); if (sun) sun.intensity = sunI; if (view) { cam.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height); view = null; } if (baseFov) cam.fov = wasFov = baseFov; cam.updateProjectionMatrix(); el.className = ''; tx.className = 't'; document.body.classList.remove('ulting'); hush(call ? .25 : .1); iT.array.fill(0); iT.needsUpdate = true; pts = []; heat = 0; if (call && r.done) r.done();
     }
 
     /* ---------- what the game calls ---------- */
@@ -262,9 +283,9 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     let quick = 0; api.drive = (k, b, name) => { if (api.level === 'off' || run) return; heat = clamp(.55 + .45 * k); pts = []; paint('drive'); if (name) { el.style.setProperty('--ut', '#ffb27a'); el.className = 'quick' + (calm() ? ' calm' : ''); title('drive'); quick = MOVE.drive[2]; } if (!calm()) stopFor = .05 + .09 * k; hush(.05); open(); S.blast(.5 + .25 * k); S.slash(.6); S.fire(3.2); if (name) S.choir([50, 57, 62], 1.5, .15, { atk: .15 }); const n = 40 + 70 * k; spray(n, b.x, b.y + .06, b.z, (r, a, s) => { const v = 3 + 13 * s; return { vx: Math.cos(a) * v * .55, vz: Math.sin(a) * v * .55, vy: v * (.25 + r * .6), life: .35 + r * .8, size: .02 + s * .022, g: -10, drag: 2 }; }); if (o.height) { const h = o.height(); lay(b.x, b.z, 9, h); wave(6.5, .55, .8); roll(b.x, h(b.x, b.z), b.z, 4, 14, .5); } kick = calm() ? 0 : 5 * k; glow.position.set(b.x, b.y + .5, b.z); };
     api.play = (kind, c, done) => {
       if (!PLAY[kind] || api.level === 'off' || document.hidden) return done && done(); end(); const G = c.golfer, g = G ? G.position.clone() : new V3(c.pin.x, 0, c.pin.z), p = new V3(c.pin.x, 0, c.pin.z); g.y = c.height(g.x, g.z); p.y = c.height(p.x, p.z); reset(); quick = 0; tx.className = 't'; heat = 0; pts = []; paint(kind); let dx = p.x - g.x, dz = p.z - g.z; if (Math.hypot(dx, dz) < .4) { dx = Math.sin(c.aim || 0); dz = -Math.cos(c.aim || 0); }
-      const ball = new V3(c.ball ? c.ball.x : g.x, 0, c.ball ? c.ball.z : g.z); ball.y = c.height(ball.x, ball.z) + .05; const L = Math.hypot(p.x - ball.x, p.z - ball.z), top = Math.min(42, L * .2 + 6);
-      run = { kind, c, done, g, p, ball, dir: Math.atan2(dx, -dz), face: G ? G.rotation.y : 0, side: c.left ? -1 : 1, t: 0, next: 0, dark: 0, sky: 0, fl: 0, flow: 1, lines: 0, li: 0, fade: 0, acc: 0, comet: null, len: calm() && kind !== 'par' ? null : MOVE[kind][2], every(s, dt) { this.acc += dt; if (this.acc < s) return false; this.acc %= s; return true; }, golfer(th) { if (!G) return; G.visible = true; if (c.shade) c.shade.visible = true; if (G.userData.set) G.userData.set(th, c.left); }, path(k, v) { return v.set(mix(ball.x, p.x, k), mix(ball.y, p.y, k) + 4 * top * k * (1 - k), mix(ball.z, p.z, k)); } };
-      if (calm()) run.t = { par: 0, birdie: .9, eagle: 3.2, albatross: 3.2, ace: 5.6 }[kind], run.len = MOVE[kind][2]; const P = PLAY[kind].at; if (calm()) { while (run.next < P.length && P[run.next][0] < run.t) run.next++; lay(p.x, p.z, 40, c.height); quarry(p.x, p.z, 2, 9, c.height); run.scene = 3; }
+      const ball = new V3(c.ball ? c.ball.x : g.x, 0, c.ball ? c.ball.z : g.z); ball.y = c.height(ball.x, ball.z) + .05; api.gritPace = 1; const stop_ = new V3(c.end ? c.end.x : p.x, 0, c.end ? c.end.z : p.z); stop_.y = c.height(stop_.x, stop_.z); const L = Math.hypot(p.x - ball.x, p.z - ball.z), top = Math.min(42, L * .2 + 6);
+      run = { kind, c, done, g, p, ball, end: stop_, dir: Math.atan2(dx, -dz), face: G ? G.rotation.y : 0, side: c.left ? -1 : 1, t: 0, next: 0, dark: 0, sky: 0, fl: 0, flow: 1, lines: 0, li: 0, fade: 0, acc: 0, comet: null, len: calm() && kind !== 'par' ? null : MOVE[kind][2], every(s, dt) { this.acc += dt; if (this.acc < s) return false; this.acc %= s; return true; }, golfer(th) { if (!G) return; G.visible = true; if (c.shade) c.shade.visible = true; if (G.userData.set) G.userData.set(th, c.left); }, path(k, v) { return v.set(mix(ball.x, p.x, k), mix(ball.y, p.y, k) + 4 * top * k * (1 - k), mix(ball.z, p.z, k)); } };
+      if (calm()) run.t = { par: 0, bunker: 2.7, birdie: .9, eagle: 3.2, albatross: 3.2, ace: 5.6 }[kind], run.len = MOVE[kind][2]; const P = PLAY[kind].at; if (calm()) { while (run.next < P.length && P[run.next][0] < run.t) run.next++; lay(p.x, p.z, 40, c.height); quarry(p.x, p.z, 2, 9, c.height); run.scene = 3; }
       sunI = sun ? sun.intensity : 0; api.active = true; document.body.classList.add('ulting'); el.style.setProperty('--ut', `#${glow.color.clone().lerp(new T.Color('#fff'), .35).getHexString()}`); el.className = 'on wide' + (calm() ? ' calm' : ''); open();
     };
     api.skip = () => end(true); api.stop = () => { end(false); if (quick > 0) { quick = 0; el.className = ''; tx.className = 't'; } heat = 0; pts = []; stopFor = 0; reset(); };
@@ -293,7 +314,12 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
       tg.attributes.position.needsUpdate = tg.attributes.aU.needsUpdate = true; u(trail).uK.value = heat; u(head).uK.value = heat; u(head).uP.value.copy(now); u(head).uZ.value = z * 1.35; if (L[2]) u(head).uV.value.copy(L[0]).sub(L[Math.min(3, L.length - 1)]).normalize();
       if (!r) { glow.position.copy(now); glow.position.y += .4; glow.intensity = 34 * heat; } if (Math.random() < dt * 40) spray(2, now.x, now.y, now.z, (q, a, s) => ({ vx: Math.cos(a) * 2, vz: Math.sin(a) * 2, vy: (s - .3) * 3, life: .4 + q * .7, size: .02 * Math.max(1, z * 1.6), g: -3, drag: 1 }));
     };
-    paint('drive'); return api;
+    paint('drive');
+    /* the same tools, lent to js/moments.js */
+    api.kit = { mat, add, val, u, U, LIB, root, dim, dome, lens, bolts, glow, strike, spray, paint, S, osc, air, shape, pluck, open, hush, cut, cam, scene, R, sun, small, HDR, calm, clamp, mix, ss, out3, env,
+      /* a short title over the game, without stopping it */
+      words(a, b, tint, secs = 2) { if (run) return; el.style.setProperty('--ut', tint); el.className = 'quick' + (calm() ? ' calm' : ''); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; quick = secs; } };
+    return api;
   }
   return { make, rank, MOVE };
 })();

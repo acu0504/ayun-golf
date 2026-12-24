@@ -23,7 +23,7 @@ float fk=max(dot(fv,(viewMatrix*vec4(uSun,0.)).xyz),0.);gl_FragColor.rgb=mix(gl_
 
   /* still water shows the far bank: the course is drawn once more from below the surface, small, for the nearest pool in view */
   const blank = new T.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
-  const mirror = { pools: [], mat: null, u: { uMir: { value: blank }, uMat: { value: new T.Matrix4() }, uMy: { value: new T.Vector2() } } };
+  const mirror = { skip: [], pools: [], mat: null, u: { uMir: { value: blank }, uMat: { value: new T.Matrix4() }, uMy: { value: new T.Vector2() } } };
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const mat = (u, f) => new T.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + f, depthTest: false, depthWrite: false, toneMapped: false });
@@ -66,7 +66,7 @@ gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(160
       const h = best.y; vc.position.set(vp.x, 2 * h - vp.y, vp.z); view.getWorldDirection(look); look.y *= -1; vc.up.set(0, 1, 0); vc.near = view.near; vc.far = view.far; vc.projectionMatrix.copy(view.projectionMatrix); vc.lookAt(vp.x + look.x, vc.position.y + look.y, vp.z + look.z); vc.updateMatrixWorld();
       U.uMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
       pl.set(look.set(0, 1, 0), -h + .05).applyMatrix4(vc.matrixWorldInverse); q4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = vc.projectionMatrix.elements; qq.set((Math.sign(q4.x) + e[8]) / e[0], (Math.sign(q4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); q4.multiplyScalar(2 / q4.dot(qq)); e[2] = q4.x; e[6] = q4.y; e[10] = q4.z + 1; e[14] = q4.w; vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
-      for (const p of M.pools) p.m.visible = false; const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(mir); R.render(scene, vc); R.shadowMap.autoUpdate = sh; for (const p of M.pools) p.m.visible = true; U.uMir.value = mir.texture; U.uMy.value.set(h, 1);
+      for (const p of M.pools) p.m.visible = false; const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; const off = M.skip.filter(m => m.visible); for (const m of off) m.visible = false; R.setRenderTarget(mir); R.render(scene, vc); for (const m of off) m.visible = true; R.shadowMap.autoUpdate = sh; for (const p of M.pools) p.m.visible = true; U.uMir.value = mir.texture; U.uMy.value.set(h, 1);
     }
     const black = new T.DataTexture(new Uint8Array(4), 1, 1); black.needsUpdate = true;
     function free() { mirror.u.uMy.value.y = 0; mirror.u.uMir.value = blank; if (main && main.depthTexture) main.depthTexture.dispose(); [main, rays, ao, mir, ...down, ...up].forEach(x => x && x.dispose()); main = rays = ao = mir = null; down = []; up = []; }
