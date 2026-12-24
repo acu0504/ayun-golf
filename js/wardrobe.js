@@ -37,7 +37,7 @@ const Wardrobe = (() => {
   /* only known things are ever worn, whatever was saved */
   function kit(fit, i = 0) {
     const o = base(i), f = fit && typeof fit === 'object' ? fit : {}; for (const k of ['shirt', 'trim', 'legs', 'legs2', 'scarf', 'scarf2', 'cap', 'shoes', 'glove']) if (HEX.test(f[k])) o[k] = f[k]; for (const k of ['trim3', 'legs3']) if (HEX.test(f[k])) o[k] = f[k]; if (f.sl === 'short' || f.sl === 'long') o.sl = f.sl; if (f.lg === 'shorts' || f.lg === 'skirt') o.lg = f.lg;
-    if (PAT[f.pt]) o.pt = +f.pt; if (LEGS[f.pl]) o.pl = +f.pl; if (SCARF[f.ps]) o.ps = +f.ps; if (HATS[f.hat]) o.hat = f.hat; o.glasses = f.glasses ? 1 : 0; return o;
+    const has = (l, k) => (typeof k === 'number' || typeof k === 'string') && Object.prototype.hasOwnProperty.call(l, k), num = (l, k) => has(l, k) && Number.isInteger(+k); if (num(PAT, f.pt)) o.pt = +f.pt; if (num(LEGS, f.pl)) o.pl = +f.pl; if (num(SCARF, f.ps)) o.ps = +f.ps; if (has(HATS, f.hat)) o.hat = f.hat; o.glasses = f.glasses ? 1 : 0; return o;
   }
 
   /* little drawings for the buttons, with the same patterns */
