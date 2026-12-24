@@ -23,8 +23,8 @@ const Course3D = (() => {
     if (raw.ready) return raw;
     raw.grid.z = raw.grid.z.map(v => Math.max(0, v / 10)); raw.far.z = raw.far.z.map(v => Math.max(-1, v));
     const m = a => a.map(v => v / 10);
-    // shores and bunkers are traced with straight pieces: their corners are cut twice, so they curve
-    const curve = p => { for (let r = 0; r < 2 && p.length < 400; r++) { const q = [], n = p.length; for (let i = 0; i < n; i += 2) { const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % n], by = p[(i + 3) % n]; if (Math.hypot(bx - ax, by - ay) < 1.2) { q.push((ax + bx) / 2, (ay + by) / 2); continue; } q.push(ax * .75 + bx * .25, ay * .75 + by * .25, ax * .25 + bx * .75, ay * .25 + by * .75); } p = q; } return p; };
+    // shores and bunkers are traced with straight pieces: their corners are cut again and again, so they curve
+    const curve = p => { for (let r = 0; r < 3 && p.length < 500; r++) { const q = [], n = p.length; for (let i = 0; i < n; i += 2) { const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % n], by = p[(i + 3) % n]; if (Math.hypot(bx - ax, by - ay) < 1.2) { q.push((ax + bx) / 2, (ay + by) / 2); continue; } q.push(ax * .75 + bx * .25, ay * .75 + by * .25, ax * .25 + bx * .75, ay * .25 + by * .75); } p = q; } return p; };
     raw.feats = raw.feats.map(([k, p]) => ({ k, p: k === 'w' || k === 'b' ? curve(m(p)) : m(p) })); raw.wood = raw.wood.map(m); if (raw.trees) raw.trees = m(raw.trees); raw.bld = raw.bld.map(b => ({ h: b[0], p: m(b.slice(1)) }));
     raw.holes.forEach(h => h.green = m(h.green)); raw.ready = true; return raw;
   }
