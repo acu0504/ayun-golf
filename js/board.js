@@ -10,8 +10,10 @@ window.Board = (() => {
   /* ---------- names ---------- */
   /* ROOT is refused anywhere in a name, even spaced out or written with numbers. WORD only as a whole word, because real names contain them (Nazim, Babita, Fukuda, Rishit) */
   const ROOT = /fuck|bitch|cunt|nigger|nigga|faggot|pukimak|kimak|kontol|memek|lancau|lanjiao|cibai|chibai|cheebye|pundek|butoh|asshole|arsehole|bastard|penis|vagina|pussy|whore|bullshit|shithead|motherf|jancok|ngentot/;
-  const WORD = /^(fuk|fck|fcuk|shit|shitty|shite|babi|puki|anjing|anjir|sial|sialan|kote|pantat|jubo|jubur|burit|keling|nazi|hitler|rape|rapist|cock|dick|slut|fag|tits|porn|porno|sex|penis|anus|bodoh|celaka|haram jadah|pepek|tetek|pelacur|paedo|pedo|kkk|isis)$/;
-  const plain = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[0134578@$!]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i' })[c]);
+  const WORD = /^(fuk|fck|fcuk|shit|shitty|shite|babi|puki|anjing|anjir|sial|sialan|kote|pantat|jubo|jubur|burit|keling|nazi|hitler|rape|rapist|cock|dick|slut|fag|tits|porn|porno|sex|penis|anus|anal|bodoh|celaka|haram jadah|pepek|tetek|pelacur|paedo|pedo|kkk|isis)$/;
+  /* letters that only look like plain ones */
+  const ALIKE = { ƒ: 'f', ı: 'i', ø: 'o', ł: 'l', đ: 'd', ħ: 'h', ß: 's', а: 'a', е: 'e', о: 'o', с: 'c', р: 'p', х: 'x', у: 'y', і: 'i', к: 'k', т: 't', м: 'm', н: 'h', в: 'b', ѕ: 's', α: 'a', ε: 'e', ι: 'i', κ: 'k', ν: 'v', ο: 'o', ρ: 'p', τ: 't', υ: 'u' };
+  const plain = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\x00-\x7f]/g, c => ALIKE[c] || c).replace(/[0134578@$!]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i' })[c]);
   const rude = s => { const p = plain(s), run = p.replace(/[^a-z]/g, ''); return [run, run.replace(/(.)\1{2,}/g, '$1$1'), run.replace(/(.)\1+/g, '$1')].some(x => ROOT.test(x) || WORD.test(x)) || p.split(/[^a-z]+/).some(w => WORD.test(w) || WORD.test(w.replace(/(.)\1+/g, '$1'))); };
   const tidy = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 12).trim(), same = s => tidy(s).toLowerCase();
   /* '' when the name is fine, otherwise what to tell the player */
@@ -32,15 +34,20 @@ window.Board = (() => {
     const name = `${BASE}/boards/${k}/scores/${await line(k, r.n)}`, int = v => ({ integerValue: String(v) });
     await ask(`${API}:commit`, { writes: [{ update: { name, fields: { n: { stringValue: r.n }, s: int(r.s), p: int(r.p), h: int(r.h), l: { stringValue: r.l } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }] });
   }
-  /* rounds that could not be sent wait here and go the next time the board is used */
-  let going = null; const flush = () => going || (going = (async () => { for (const [k, r] of get(WAIT, [])) { try { await send(k, r); } catch (e) { if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) return false; console.warn('board', e.status); } put(WAIT, get(WAIT, []).slice(1)); } return true; })().finally(() => { going = null; }));
+  /* rounds that could not be sent wait here and go the next time the board is used. One the board refuses gets three visits, and the player is told; it stays on this device either way */
+  const refused = new Set();
+  let going = null; const flush = () => going || (going = (async () => { for (const [k, r, n = 0] of get(WAIT, [])) { let again = []; try { await send(k, r); refused.delete(k + '|' + same(r.n)); } catch (e) { if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) return false; console.warn('board', e.status); refused.add(k + '|' + same(r.n)); if (n < 2) again = [[k, r, n + 1]]; } put(WAIT, [...get(WAIT, []).slice(1), ...again]); } return true; })().finally(() => { going = null; }));
   const seen = {};
   async function fetchTop(k, fresh) {
     if (!fresh && seen[k] && Date.now() - seen[k].at < 60000) return seen[k].rows;
-    const got = await ask(`${API}/boards/${k}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }], limit: TOP } });
-    const rows = got.filter(x => x.document).map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && LEVELS.includes(r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
-    seen[k] = { at: Date.now(), rows }; return rows;
+    /* twenty lines at a time is all the rules allow. When some are left out (a repeated player, a rude name), the next lines fill the board, up to four times */
+    let rows = [], from = null, docs = []; for (let i = 0; i < 4; i++) {
+      const got = (await ask(`${API}/boards/${k}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }, { field: { fieldPath: '__name__' } }], limit: TOP, ...(from ? { startAt: { values: from, before: false } } : {}) } })).filter(x => x.document);
+      docs = docs.concat(got); rows = clean(docs); if (got.length < TOP || rows.length >= TOP) break; const d = got[got.length - 1].document; from = [d.fields.s, { referenceValue: d.name }];
+    }
+    rows = rows.slice(0, TOP); seen[k] = { at: Date.now(), rows }; return rows;
   }
+  const clean = docs => docs.map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && LEVELS.includes(r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
 
   return {
     LEVELS, shared, wrong, tidy, same, possible,
@@ -49,6 +56,6 @@ window.Board = (() => {
     /* names this device has put on a board, so a player finds their own line */
     names: k => mine(k).map(r => same(r.n)),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
-    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: await fetchTop(k, had && sent), all: true, waiting: !sent }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
+    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: await fetchTop(k, had && sent), all: true, waiting: !sent, refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
 })();
