@@ -69,5 +69,5 @@ const Ambience = (() => {
     s.buffer = buffer('hit' + key, h.secs, (d, sr) => { h.make(d, sr); level01(d, .85); }); s.playbackRate.value = rand(.94, 1.06) * (1.08 - .1 * p); f.type = 'lowpass'; f.frequency.value = 2200 + 9000 * p; g.gain.value = h.vol * (.22 + .78 * p); s.connect(f).connect(g).connect(fx); s.start(); return true;
   }
   addEventListener('visibilitychange', wake);
-  return { start, stop, hit, LEVELS: { normal: 'On', low: 'Low', off: 'Off' }, BIRDS, HITS, duck(v) { if (ducked === !!v) return; ducked = !!v; apply(.3); }, get level() { return level; }, set level(v) { level = LEVEL[v] == null ? 'normal' : v; wake(); }, get wind() { return wind; }, set wind(v) { wind = Math.max(0, +v || 0); }, get evening() { return evening; }, set evening(v) { if (evening === !!v) return; evening = !!v; wake(); }, get playing() { return !!timer; } };
+  return { start, stop, hit, LEVELS: { normal: 'On', low: 'Low', off: 'Off' }, BIRDS, HITS, get ducked() { return ducked; }, duck(v) { if (ducked === !!v) return; ducked = !!v; apply(.3); }, get level() { return level; }, set level(v) { level = LEVEL[v] == null ? 'normal' : v; wake(); }, get wind() { return wind; }, set wind(v) { wind = Math.max(0, +v || 0); }, get evening() { return evening; }, set evening(v) { if (evening === !!v) return; evening = !!v; wake(); }, get playing() { return !!timer; } };
 })();
