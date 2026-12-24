@@ -207,6 +207,10 @@ const Course3D = (() => {
     }
     // pin
     const gb = box(h.green); let px_ = (gb[0] + gb[2]) / 2, pz = (gb[1] + gb[3]) / 2; if (!inside(h.green, px_, pz)) [px_, pz] = h.path[h.path.length - 1];
+    { // a hole is never cut right by the edge: walk it in until there is green all round, or as much as this green has
+      const room = (x, z) => { let m = 6; for (let a = 0; a < 24; a++) for (let r = 0; r < m; r += .5) if (surface(x + r * Math.cos(a * Math.PI / 12), z + r * Math.sin(a * Math.PI / 12)) !== 2) { m = r; break; } return m; };
+      let best = room(px_, pz); const cx = px_, cz = pz; if (best < 5) for (let r = 1; r <= 14 && best < 5; r++) for (let a = 0; a < 16; a++) { const x = cx + r * Math.cos(a * Math.PI / 8), z = cz + r * Math.sin(a * Math.PI / 8), m = room(x, z); if (m > best) { best = m; px_ = x; pz = z; } }
+    }
     const pin = { x: px_, z: pz, y: height(px_, pz) }, flag = new T.Group(); flag.position.set(pin.x, pin.y, pin.z);
     flag.add(new T.Mesh(new T.CylinderGeometry(.022, .022, 2.5, 6).translate(0, 1.25, 0), new T.MeshLambertMaterial({ color: '#ffffff' })));
     const cloth = new T.Mesh(new T.PlaneGeometry(.95, .6, 8, 1).translate(.48, 2.15, 0), new T.MeshLambertMaterial({ color: '#d8202c', side: T.DoubleSide, emissive: '#7a0f16' })); flag.add(cloth);

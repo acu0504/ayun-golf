@@ -32,7 +32,7 @@ h1,h2,p{margin:0}
 #courses .ph{display:block;position:relative;width:104px;height:66px;border-radius:7px;overflow:hidden;background:#0c2f25}#courses .ph img{width:100%;height:100%;object-fit:cover;display:block}
 #courses b,#courses small{display:block}#courses b{font-size:16px;font-weight:720;line-height:1.25}#courses small{font-size:13px;color:#b9d0c4}#courses [aria-checked=true] small{color:var(--mute)}
 #courses em{display:flex;align-items:center;gap:6px;font-style:normal;font-weight:620;font-size:13.5px;line-height:1.45;color:#f3cf72}#courses em svg{flex:none;width:13px;height:13px;fill:currentColor;stroke:none}#courses [aria-checked=true] em{color:#8a5a00}
-#courses .ln{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#courses .ln :last-child{flex:none;font-variant-numeric:tabular-nums}#courses .ln b:last-child{font-size:14px;font-weight:650}#courses em{white-space:nowrap}
+#courses .ln{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#courses .ln :last-child{flex:none;font-variant-numeric:tabular-nums}#courses .ln b:last-child{font-size:14px;font-weight:650}#courses .ln>:first-child{min-width:0;overflow-wrap:anywhere}#courses button>:last-child{min-width:0}
 .credit{flex:none;font-size:12.5px;line-height:1.4;color:#a9c4b7}.credit summary{cursor:pointer;list-style:none;min-height:24px}.credit summary::-webkit-details-marker{display:none}.credit a{color:inherit}
 
 #hud{--pw:0px;position:fixed;top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);bottom:0;pointer-events:none}#hud button,#panel canvas,#card{pointer-events:auto}
@@ -45,7 +45,7 @@ h1,h2,p{margin:0}
 #toast{position:absolute;left:calc(50% - 48px);top:86px;transform:translateX(-50%);background:var(--red);color:#fff;font-weight:780;font-size:22px;padding:8px 18px;border-radius:12px;opacity:0;transition:opacity .25s;max-width:60vw;text-align:center;line-height:1.2}#toast.on{opacity:1}
 #panel{position:absolute;left:0;right:0;bottom:0;background:var(--deep);color:var(--paper);border-radius:20px 20px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-height:62vh;max-height:62dvh;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto}#panel>*{flex:none}
 #tools{display:flex;gap:8px;justify-content:space-between}#tools .ic{background:#174d3d;border-radius:12px}
-.seg{flex:1;display:flex;align-items:center;background:#174d3d;border-radius:12px}.seg button{width:46px;height:46px;display:grid;place-items:center;font-size:24px;font-weight:600}.seg b{flex:1;text-align:center;text-wrap:balance;font-size:15px;line-height:1.1;font-weight:700}
+.seg{flex:1;display:flex;align-items:center;background:#174d3d;border-radius:12px}.seg button{width:46px;height:46px;display:grid;place-items:center;font-size:24px;font-weight:600}.seg button{flex:none}.seg b{min-width:0;flex:1;text-align:center;text-wrap:balance;font-size:15px;line-height:1.1;font-weight:700}
 #drills{display:none;gap:6px;margin-top:8px}.train #drills{display:flex}.train #tools .seg:nth-child(2){display:none}.train #panel{max-height:66vh;max-height:66dvh}#drills button{flex:1;min-height:44px;border-radius:10px;background:#174d3d;font-weight:680;font-size:15px}#drills .on{background:var(--lime);color:var(--ink)}
 #arcwrap{position:relative;display:flex;flex-direction:column;align-items:center}#arc{display:block;touch-action:none;border-radius:16px}
 #state{text-align:center;font-weight:700;font-size:16px;line-height:1.3;min-height:42px;margin-top:2px}
@@ -104,7 +104,7 @@ input{-webkit-user-select:text;user-select:text}.pl{display:flex;align-items:cen
 
 dialog h3{font-size:17px;font-weight:780;margin:14px 0 8px}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.lv button{padding:10px 12px;border-radius:12px;background:#eef2e4;text-align:left;font-size:14px;line-height:1.3;color:var(--mute)}.lv b{display:block;font-size:16px;color:var(--ink)}.lv .on{background:var(--deep);color:#d5e3cb}.lv .on b{color:#fff}.lv button:last-child.on{background:var(--red);color:#ffe3e0}
-.set.col{grid-column:1/-1;flex-direction:column;align-items:stretch;gap:6px}.set.col div{display:grid;grid-template-columns:repeat(4,auto)}@media(max-width:600px){.set.col div{grid-template-columns:1fr 1fr}}
+.set.col{grid-column:1/-1;flex-direction:column;align-items:stretch;gap:6px}.set.col div{display:grid;grid-template-columns:1fr 1fr}@media(min-width:900px){.set.col div{grid-template-columns:repeat(4,auto)}}
 
 #nineN{margin:0 0 6px;font-size:14px;color:var(--mute)}
 @media(max-width:600px){.set:has([data-a=nine]){flex-wrap:wrap}}
@@ -116,3 +116,10 @@ dialog h3{font-size:17px;font-weight:780;margin:14px 0 8px}
 
 #pair:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-bottom:12px}#pair video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--line);transform:scaleX(-1)}#qr{background:#fff;border-radius:12px;overflow:hidden;aspect-ratio:1}#qr[hidden]{display:none}#qr svg{display:block;width:100%;height:100%}dialog>#qr{max-width:min(100%,62vh);margin:0 auto 12px}
 @media(max-width:480px){.pl{flex-wrap:wrap;padding-bottom:4px}.pl input{flex:1 0 calc(100% - 28px)}.pl button{flex:1}.pl i{height:46px}}
+
+/* narrow panels: the club gets a row of its own beside settings, and the aim a row below, so names never sit on the buttons */
+@media(max-width:899px) and (max-height:560px) and (orientation:landscape),(max-width:350px){#tools{display:grid;grid-template-columns:1fr 46px;gap:6px}#tools .seg:nth-child(1){grid-area:1/1}#tools .ic{grid-area:1/2}#tools .seg:nth-child(2){grid-area:2/1/3/3}#tools .seg button,#tools .ic{height:40px;min-height:40px}}
+@media(max-width:700px){#courses button{grid-template-columns:88px minmax(0,1fr);gap:10px;padding-right:10px}#courses .ph{width:88px;height:58px}}
+@media(max-width:350px){#mini,#club{top:98px;height:118px}#dlg .set{flex-wrap:wrap}#dlg .set div button{padding:0 9px;font-size:14px}#dlg .set.col div button{white-space:normal;line-height:1.15}}
+@media(min-width:900px) and (max-height:700px){#club{top:74px;left:142px}}
+@media(max-width:899px) and (max-height:560px) and (orientation:landscape){.pick{width:50vw}}
