@@ -123,3 +123,8 @@ dialog h3{font-size:17px;font-weight:780;margin:14px 0 8px}
 @media(max-width:350px){#mini,#club{top:98px;height:118px}#dlg .set{flex-wrap:wrap}#dlg .set div button{padding:0 9px;font-size:14px}#dlg .set.col div button{white-space:normal;line-height:1.15}}
 @media(min-width:900px) and (max-height:700px){#club{top:74px;left:142px}}
 @media(max-width:899px) and (max-height:560px) and (orientation:landscape){.pick{width:50vw}}
+
+#lb{border-top:1px solid var(--line);margin-bottom:10px}#lbn{font-size:14px;line-height:1.35}
+.lbs{display:grid;gap:8px;margin:10px 0}.lbs select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-weight:650;font-size:16px;background:#fff;color:var(--ink)}.lbs select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#lbt{min-height:120px}#lbt p{font-size:14px;color:var(--mute)}#lbt .none{font-size:16px;color:var(--ink);padding:14px 0}.lbl td:nth-child(2),.lbl th:nth-child(2){text-align:left;width:60%;overflow-wrap:anywhere}.lbl td:last-child{white-space:nowrap}
+h2[tabindex]{outline:0}
