@@ -116,7 +116,7 @@ float z=max(aC.w*1.75,-m.z*.0024)*(1.-.75*q.y)*(1.-.35*l);k=(1.-smoothstep(.55,1
 
     /* a skip button of its own */
     const el = document.createElement('button'); el.type = 'button'; el.textContent = 'Skip'; el.hidden = true; el.style.cssText = 'position:fixed;z-index:8;right:max(14px,env(safe-area-inset-right));top:18px;min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif'; document.body.append(el);
-    const skip = e => { if (!run) return; if (e) { e.stopPropagation(); e.preventDefault(); } end(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
+    const skip = e => { if (!run) return; K.ult.quiet(); if (e) { e.stopPropagation(); e.preventDefault(); } end(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
 
     /* find a spot in front of the clubhouse with a clear view of it */
     function seat(s3) {

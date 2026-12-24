@@ -170,6 +170,8 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     /* a plucked string with a buzz, worked out once for each note */
     function pluck(m, vol, at, up) { if (!A_ || !bus) return; let b = B_.pluck[m]; if (!b) { const sr = A_.sampleRate, n = sr * .7 | 0, L = Math.round(sr / hz(m)), r = new Float32Array(L); b = B_.pluck[m] = A_.createBuffer(1, n, sr); const x = b.getChannelData(0); for (let i = 0; i < L; i++) r[i] = (Math.random() * 2 - 1) * (i % 9 < 5 ? 1 : .5); for (let i = 0, k = 0; i < n; i++, k = (k + 1) % L) { const v = r[k]; x[i] = Math.tanh(v * 2.2) * .8 * (1 - i / n); r[k] = (v * .56 + r[(k + 1) % L] * .44) * .9965; } } const s = A_.createBufferSource(); s.buffer = b; shape(s, .68, vol, { at, up }); }
     const S = {
+      /* the blast dips under the voice that calls the move, then comes back */
+      under(at, d) { if (!out) return; const t = A_.currentTime, g = out.gain; g.cancelScheduledValues(t); g.setValueAtTime(.8, t); g.setTargetAtTime(.36, t + at, .05); g.setTargetAtTime(.8, t + at + d, .35); },
       drum(vol = 1, at = 0, rate = 1, up) { if (!A_ || !bus) return; const s = A_.createBufferSource(); s.buffer = B_.drum; s.playbackRate.value = rate; shape(s, 1.4, vol, { at, up }); },
       /* two hardwood blocks struck together, quicker and quicker, as a stage goes quiet */
       wood(n, d, vol = .3) { for (let i = 0; i < n; i++) { const at = d * (1 - (1 - i / n) ** 1.9); osc('triangle', 2350, 2050, .07, vol * (.5 + .5 * i / n), { at, up: 1, atk: .001 }); osc('sine', 3720, 3500, .04, vol * .5, { at, up: 1, atk: .001 }); } },
@@ -201,7 +203,7 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     /* ---------- words on the screen ---------- */
     const css = document.createElement('style'); css.textContent = CSS; document.head.append(css); const el = document.createElement('div'); el.id = 'ult'; el.innerHTML = '<div class="bar a"></div><div class="bar b"></div><div class="t" role="status"><b></b><br><span></span></div><button type="button">Skip</button>'; document.body.append(el); const tx = el.querySelector('.t');
     el.onclick = e => { e.stopPropagation(); api.skip(); }; addEventListener('keydown', e => { if (api.active && /^(Escape| |Enter)$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); api.skip(); } }, true);
-    function title(k = run.kind) { const [a, b] = MOVE[k]; if (o.shout) o.shout(k); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; S.blade(k === 'ace' ? .34 : .26, .02); }
+    function title(k = run.kind) { const [a, b] = MOVE[k]; if (o.shout) { o.shout(k); S.under(.14, 1.5); } tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; S.blade(k === 'ace' ? .34 : .26, .02); }
 
     /* ---------- one performance ---------- */
     let run = null, heat = 0, pts = [], wasFov = 0, baseFov = 0, sunI = 0, view = null, stopFor = 0, fov = 0, shook = 0, kick = 0; const W = land.material.uniforms.uW.value, waves = [], cp = new V3(), cl = new V3(), foc = new V3(), pv = new V3();
@@ -288,7 +290,7 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
       if (calm()) run.t = { par: 0, bunker: 2.7, birdie: .9, eagle: 3.2, albatross: 3.2, ace: 5.6 }[kind], run.len = MOVE[kind][2]; const P = PLAY[kind].at; if (calm()) { while (run.next < P.length && P[run.next][0] < run.t) run.next++; lay(p.x, p.z, 40, c.height); quarry(p.x, p.z, 2, 9, c.height); run.scene = 3; }
       sunI = sun ? sun.intensity : 0; api.active = true; document.body.classList.add('ulting'); el.style.setProperty('--ut', `#${glow.color.clone().lerp(new T.Color('#fff'), .35).getHexString()}`); el.className = 'on wide' + (calm() ? ' calm' : ''); open();
     };
-    api.skip = () => end(true); api.stop = () => { end(false); if (quick > 0) { quick = 0; el.className = ''; tx.className = 't'; } heat = 0; pts = []; stopFor = 0; reset(); };
+    api.quiet = () => { if (o.shout) o.shout(null); }; api.skip = () => { if (run) api.quiet(); end(true); }; api.stop = () => { api.quiet(); end(false); if (quick > 0) { quick = 0; el.className = ''; tx.className = 't'; } heat = 0; pts = []; stopFor = 0; reset(); };
     /* the game's slow-device ladder: fewer sparks, then no storm sky and no lens lines */
     api.lean = () => { api.heavy = api.heavy > .6 ? .5 : .3; };
     /* once a frame, after the game has set its camera. ball: where it is while it flies, or null */
@@ -318,7 +320,7 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     /* the same tools, lent to js/moments.js */
     api.kit = { mat, add, val, u, U, LIB, root, dim, dome, lens, bolts, glow, strike, spray, paint, S, osc, air, shape, pluck, open, hush, cut, cam, scene, R, sun, small, HDR, calm, clamp, mix, ss, out3, env,
       /* a short title over the game, without stopping it */
-      words(a, b, tint, secs = 2) { if (run) return; el.style.setProperty('--ut', tint); el.className = 'quick' + (calm() ? ' calm' : ''); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; quick = secs; } };
+      words(a, b, tint, secs = 2) { if (run) return; const cry = { 'Final Putt Showdown': 'showdown', 'Merdeka!': 'merdeka' }[a]; if (cry && o.shout) { o.shout(cry); S.under(.14, 1.5); } el.style.setProperty('--ut', tint); el.className = 'quick' + (calm() ? ' calm' : ''); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; quick = secs; } };
     return api;
   }
   return { make, rank, MOVE };
