@@ -85,7 +85,7 @@ const Grip = (() => {
     const arms = [-1, 1].map(k => ({ k, m: put(S, new T.CylinderGeometry(.036, .06, 1, 16), ph('#d8202c', { shininess: 8 })) })), el = new T.Vector3(), hd = new T.Vector3();
     const m4 = new T.Matrix4(); let ct = TILT, cf = 0, W = 0, H = 0;
     return {
-      size(w, h) { if (w === W && h === H) return; W = w; H = h; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); },
+      size(w, h) { if (w === W && h === H) return; W = w; H = h; R.setPixelRatio(Math.min(Real.touch ? 1.5 : 2, devicePixelRatio || 1)); R.setSize(w, h, false); },
       /* tilt: degrees the club end points below level. face: degrees open */
       draw(tilt, face, dt, show, boxes) {
         const want = tilt > 22 && tilt < 72 ? TILT : tilt, e = 1 - Math.exp(-dt * 14); ct += (want - ct) * e; let d = face - cf; if (Math.abs(d) > 180) cf += Math.sign(d) * 360; cf += (face - cf) * e; pose(ct, cf); club.updateMatrixWorld();

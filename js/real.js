@@ -9,12 +9,13 @@ const Real = (() => {
   };
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
   function best() { if (window.AYUN_REAL) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
+  const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
   function guess() {
-    const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent), mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
+    const mem = navigator.deviceMemory || 0; if (touch || mem && mem <= 4) return 'light';
     let chip = ''; try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); chip = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''; const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) { }
     return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
   }
-  const auto = best(), level = LEVELS[pick.level] && !window.AYUN_REAL ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
+  const auto = best(), level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
   const VER = (document.querySelector('meta[name=version]') || {}).content, src = n => window.AYUN_REAL ? AYUN_REAL[n] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
   async function bytes(n) { const u = src(n); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('no file ' + n); return r.arrayBuffer(); }
   async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
@@ -24,6 +25,10 @@ const Real = (() => {
     const jobs = [['sky', `${time}_${s}`, { generateMipmaps: false, minFilter: T.LinearFilter, wrapT: T.ClampToEdgeWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 1 }]]; if (!tex.leaf) jobs.push(...['mown', 'rough', 'sand', 'wild'].map(n => [n, `${n}_${size.ground}`]), ['leaf', `leaf_${size.leaf}`, { colorSpace: T.SRGBColorSpace, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping }]);
     let n = 0; const got = await Promise.all(jobs.map(async ([k, f, o]) => { const t = await texture(f, o); tick(++n / jobs.length); return [k, t]; })); for (const [k, t] of got) { if (tex[k]) tex[k].dispose(); tex[k] = t; } on = true; held = time;
   }
+  /* If a phone's browser runs out of memory it closes the page without a word. A note is kept while a hole is on screen, so a page that finds one knows, and starts with less */
+  const RUN = 'truearc.run', note = v => { try { v ? localStorage.setItem(RUN, '1') : localStorage.removeItem(RUN); } catch (e) { } }; let fell = false, running = false; try { fell = touch && !!localStorage.getItem(RUN); } catch (e) { } note(false);
+  const run = v => { if (v === running) return; running = v; if (touch) note(v && !document.hidden); }; addEventListener('pagehide', () => note(false)); document.addEventListener('visibilitychange', () => { if (touch && running) note(!document.hidden); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
-  return { load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, lite: level === 'light', ultra: level === 'ultra' };
+  if (fell) { pick.safe = VER || ''; save(); }
+  return { load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
 })();

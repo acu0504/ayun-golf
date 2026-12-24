@@ -77,8 +77,8 @@ const Input = (() => {
   async function bytes(url, note) { const r = await fetch(url); if (!r.ok) throw new Error('missing ' + url); const rd = r.body.getReader(), out = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; note(n); } const b = new Uint8Array(n); n = 0; for (const c of out) { b.set(c, n); n += c.length; } return b; }
   async function camera(note) {
     const fail = m => Object.assign(new Error(m), { friendly: true });
-    try { await allow('camera'); } catch (e) { throw fail('The camera is blocked here. If you opened this inside another app, open it in Safari or Chrome instead.'); }
-    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } }); }
+    if (h.lighten) h.lighten(); try { await allow('camera'); } catch (e) { throw fail('The camera is blocked here. If you opened this inside another app, open it in Safari or Chrome instead.'); }
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: Real.touch ? 640 : 960 }, height: { ideal: Real.touch ? 480 : 720 }, frameRate: { ideal: 60 } } }); }
     catch (e) { throw fail(e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera was not allowed. If you just allowed it, tap Camera once more. If you opened this inside another app, use Safari or Chrome instead.'); }
     stopCam(); stream = s; video.srcObject = s; await video.play().catch(() => { });
     try {
@@ -87,7 +87,7 @@ const Input = (() => {
         const model = await bytes(VENDOR + 'pose_landmarker_lite.task', n => note(`Loading body tracking, ${(n / 1048576).toFixed(1)} of 5.5 MB`));
         note('Starting body tracking'); const files = { wasmLoaderPath: VENDOR + 'vision_wasm_internal.js', wasmBinaryPath: VENDOR + 'vision_wasm_internal.wasm' };
         const go = d => V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .5, minTrackingConfidence: .4 });
-        landmarker = await go('GPU').catch(() => go('CPU'));
+        landmarker = Real.touch ? await go('CPU').catch(() => go('GPU')) : await go('GPU').catch(() => go('CPU'));      // on a phone the graphics memory is already full of golf course
       }
     } catch (e) { stopCam(); console.error(e); throw fail('Body tracking could not start on this device. Try phone motion or your finger.'); }
     Pad.close(); make('camera'); ClubCam.clear(); const shot = document.createElement('canvas'), sg = shot.getContext('2d'); ArcView.v.cam = { frame: shot, pose: null, ref: null }; let vt = -1; lock();
