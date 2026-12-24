@@ -87,7 +87,7 @@ vec3 air(vec3 d){d=normalize(d);float u=(atan(d.x,-d.z)-atan(uSun.x,-uSun.z))/6.
     sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     sh.fragmentShader = 'varying vec3 vW;uniform sampler2D u_mown,u_rough,u_sand,u_wild,uS;\n' + NOISE + `vec3 ph(sampler2D s,vec2 p){vec3 t=texture2D(s,p).rgb;return t*t*4.;}
 vec3 lay(sampler2D s,vec2 p,float m){return ${LITE ? 'ph(s,p)' : 'mix(ph(s,p),ph(s,mat2(.78,-.62,.62,.78)*p*.61+.37),m)'};}\n` + sh.fragmentShader.replace('#include <map_fragment>', `
-        float dd=length(vW-cameraPosition);vec2 wob=(vec2(nn(vW.xz*2.3),nn(vW.zx*2.3+9.))-.5)*.0011*(1.-smoothstep(12.,90.,dd));
+        float dd=length(vW-cameraPosition);vec2 wob=(vec2(nn(vW.xz*1.3),nn(vW.zx*1.3+9.))-.5)*.00026*(1.-smoothstep(12.,90.,dd));
         vec4 mc=texture2D(map,vMapUv+wob);float sand=smoothstep(-.02,.05,mc.r-mc.g),rough=1.-smoothstep(.085,.125,mc.g+mc.r*.15),mud=step(mc.g*1.5,mc.b);
         if(mc.b>mc.r*1.6)mc.rgb=vec3(.03,.055,.045);
         float patchy=smoothstep(.3,.7,nn(vW.xz*.31)),big=nn(vW.xz*.045)*.6+nn(vW.xz*.17)*.4;

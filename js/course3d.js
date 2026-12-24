@@ -28,7 +28,9 @@ const Course3D = (() => {
   }
 
   function paint(ctx, feats, x0, y0, s, fine) {
-    const path = p => { ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo((p[i] - x0) * s, (p[i + 1] - y0) * s); ctx.closePath(); };
+    const path = p => {     // corners are rounded off, as mowers and rakes leave them
+      const n = p.length, X = i => (p[(i + n) % n] - x0) * s, Z = i => (p[(i + 1 + n) % n] - y0) * s; ctx.beginPath(); ctx.moveTo((X(n - 2) + X(0)) / 2, (Z(n - 2) + Z(0)) / 2); for (let i = 0; i < n; i += 2) ctx.quadraticCurveTo(X(i), Z(i), (X(i) + X(i + 2)) / 2, (Z(i) + Z(i + 2)) / 2); ctx.closePath();
+    };
     const by = k => feats.filter(f => f.k === k);
     if (fine) { ctx.lineJoin = 'round'; for (const f of by('f').concat(by('g'), by('t'))) { path(f.p); ctx.strokeStyle = '#56673a'; ctx.lineWidth = 6 * s; ctx.stroke(); } }
     for (const f of by('f')) {
