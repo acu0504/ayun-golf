@@ -31,6 +31,8 @@ const People = (() => {
     { th: 270, pt: 18, py: -50, pr: 0, ct: 32, cy: -100, cr: -5, hx: -.03, hy: -.05, hz: -.05, G: [-.2, 1.57, -.12], d: [.98, .02, .14], f: [-.05, .82, .5], head: [44, 8, 0], back: 0, front: 20, roll: 0, lead: .95 }
   ];
   /* length of the shaft below the hands, how far in front of the feet the ball sits, and where the hands hang, by kind of club */
+  /* standing easy with the club in front: how the golfer waits in the dressing room */
+  const STAND = { pt: 0, py: 0, pr: 0, ct: -1, cy: 0, cr: 0, hx: 0, hy: -.008, hz: 0, G: [0, .885, .345], d: [0, -1, .06], f: [1, 0, 0], head: [1, 0, 0], back: 0, front: 0, roll: 0, lead: .5 }; Object.assign(STAND, { a: STAND, b: STAND, p: STAND, n: STAND, t: 0, mix: a => a });
   const CLUB = { wood: [.99, .93, .8, .34], hybrid: [.86, .82, .78, .33], iron: [.79, .72, .765, .32], wedge: [.735, .64, .75, .31], putter: [.72, .5, .77, .27] };
   const kind = (id, putt) => putt ? 'putter' : /^(d|\dw)/i.test(id) ? 'wood' : /^\dh/i.test(id) ? 'hybrid' : /^(pw|gw|sw|lw|aw|w)/i.test(id) ? 'wedge' : 'iron';
 
@@ -41,12 +43,65 @@ float bk=clamp(dot(-normalize(vViewPosition),directionalLights[0].direction)*.5+
 #endif
 outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
 `;
+  /* patterns are drawn on the cloth by the shader, from where each point sits on the standing body, so they cost no pictures and no memory.
+     cl.x goes round the body, arm or leg (0 to 1), cl.y along it in metres, S is the way round in metres */
+  const CLOTH = `uniform sampler2D dyeMap;uniform vec3 k0,k1,k2,k3,k4,k5,kShoe,kSkin,armO,armD;uniform float neckY;uniform int slv;uniform vec2 legHem;float bare=0.,third=0.;uniform int pt,pl;uniform float isHead;varying vec3 vB;
+float sq(float x,float a,float w){float d=abs(fract(x)-.5);return 1.-smoothstep(a*.5-w,a*.5+w,d);}
+float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
+float weave(int k,vec3 b,int zone){
+ third=0.;if(k==0)return 0.;
+ vec3 p=vec3(abs(b.x),b.yz);float px0=length(fwidth(b))*.6;vec2 cl;float S,sg=sign(b.x);bool arm=false;float slv4=0.;
+ if(zone==1){vec2 e=vec2(p.x-.105,p.z+.015);cl=vec2(atan(e.y,e.x)/6.28318,p.y);S=.5;}
+ else if(zone==2){cl=vec2(atan(b.x,b.z+.02)/6.28318,p.y);S=.62;}
+ else{vec3 q=p-armO;float al=dot(q,armD);vec3 e=q-al*armD;slv4=smoothstep(-px0,px0,p.x-armO.x+.035)*step(length(e),.15);arm=al>-.005&&length(e)<.112+.16*max(0.,al-.14);if(arm){cl=vec2(atan(e.z,dot(e,vec3(-armD.y,armD.x,0.)))/6.28318,-al);S=.38;}else{cl=vec2(atan(b.x,b.z+.02)/6.28318,p.y);S=1.02;}}
+ float px=length(fwidth(b))*.6;
+ if(k==1||k==2){float c=k==1?.076:.03;return sq(cl.y/c,k==1?.5:.32,px/c);}
+ if(k==3){float n=floor(S/.03+.5),c=S/n;return sq(cl.x*n,.13,px/c);}
+ if(k==4)return zone==0?slv4:smoothstep(.03+px/S,.03-px/S,abs(cl.x));
+ if(k==5){float y=arm?abs(cl.y+.15):abs(cl.y-1.255);return 1.-smoothstep(.052-px,.052+px,y)+(1.-smoothstep(.006-px,.006+px,abs(y-.07)));}
+ if(k==6)return smoothstep(-px,px,b.x);
+ if(k==12)return zone==1?1.-smoothstep(.12,.75,p.y):zone==2?1.-smoothstep(1.3,1.62,p.y):arm?smoothstep(.02,.42,-cl.y):1.-smoothstep(.9,1.36,p.y);
+ if(k==14||k==15){float y=b.y-neckY,n=1.-smoothstep(.105,.112,length(vec2(b.x,b.z*.8)));
+  float col=max(smoothstep(-.047-px,-.047+px,y+abs(b.x)*.12),step(0.,b.z)*smoothstep(-.105-px,-.105+px,y-abs(b.x)*.95))*n;
+  if(k==15)return arm?0.:col;float v=step(0.,b.z)*smoothstep(-px,px,y+.2-abs(b.x)*2.1)*n;return max(slv4,max(v,col));}
+ if(k==16){vec2 g=vec2(cl.x*floor(S/.0085+.5),cl.y/.0085);float v=vn(g)*.62+vn(g*1.9+7.)*.38,w=max(.05,px/.0085*.3);return mix(smoothstep(.5-w,.5+w,v),.45,smoothstep(.5,1.3,px/.0085))*.85;}
+ float c0=k==17?.052:k==18?.0145:k==7?.026:k==8?.085:k==9?.036:k==10?.125:k==11?.09:.1,n=max(2.,floor(S/c0+.5)),c=S/n,w=px/c;vec2 g=vec2(cl.x*n,cl.y/c);
+ if(k==17)return .75*max(sq(g.x,.05,w),sq(g.y,.05,w));
+ if(k==7||k==18)return .5*(sq(g.x,.5,w)+sq(g.y,.5,w));
+ if(k==8){float l=.8*max(sq(g.x+.5,.09,w),sq(g.y+.5,.09,w));third=l;return min(1.,.42*sq(g.x,.42,w)+.42*sq(g.y,.42,w)+l*.7);}
+ if(k==9){g.x+=.5*mod(floor(g.y),2.);vec2 f=fract(g)-.5;return 1.-smoothstep(.2-w,.2+w,length(f));}
+ if(k==10){if(arm)return 0.;vec2 f=vec2(g.x,g.y*.68);float a=abs(fract(f.x)-.5)+abs(fract(f.y)-.5),d=smoothstep(.5-w,.5+w,a),l=min(abs(fract(f.x+f.y)-.5),abs(fract(f.x-f.y)-.5));third=d*mod(floor(f.x+f.y)+floor(f.x-f.y),2.);return clamp(d*.82+.35*(1.-smoothstep(.02,.02+w*1.5,l)),0.,1.);}
+ if(k==11){float m=0.;vec2 i=floor(g);for(int a=0;a<2;a++){vec2 o=float(a)*vec2(.5),t=g+o,id=floor(t);id.x=mod(id.x,n);float r=h1(id+o*7.),z=a==0?.46:.27;vec2 f=(fract(t)-.5)/z;float d=length(f),A=atan(f.y,f.x)+r*6.28;float pe=a==0?.62+.34*cos(A*5.):.6+.36*abs(cos(A*1.5)),q=w/z;float fl=1.-smoothstep(pe-q,pe+q,d);fl*=smoothstep(.17-q,.17+q,d);fl*=1.-.55*smoothstep(.93,.99,cos(A*(a==0?5.:3.)))*step(d,.75);fl=max(fl,1.-smoothstep(.1-q,.1+q,d));m=max(m,fl*(a==0?1.:.7));}return m;}
+ float z=abs(fract(g.x)-.5);return sq(g.y+z*.9,.36,w);
+}
+`;
+  const DYE = `#include <map_fragment>
+{vec3 q=texture2D(dyeMap,vMapUv).rgb;float w=min(1.,q.r+q.g+q.b);
+int zn=isHead>.5?2:0;if(zn==0){vec3 a=vec3(abs(vB.x),vB.yz)-armO;float al=dot(a,armD);bool arm=al>.0&&length(a-al*armD)<.112+.16*max(0.,al-.14);
+if(slv==1&&arm&&al>.52&&w>.3)discard;
+if(slv==1&&arm&&(w>.02||al<.5)){if(al>.215)bare=1.;else q=al>.2?vec3(0.,0.,1.):vec3(1.,0.,0.);}
+if(slv==2&&arm&&al>.03&&al<.462){float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));if(w<.5)diffuseColor.rgb=vec3(.42*pow(clamp(l/dot(kSkin,vec3(.3,.59,.11)),.5,1.5),.5));w=1.;q=al>.435?vec3(0.,0.,1.):vec3(1.,0.,0.);}
+if(legHem.x>.7&&q.g>.5&&vB.y>.67&&vB.y<.95)discard;
+if(legHem.x>0.&&(q.g>.5||vB.y>.14)&&vB.y<legHem.x)bare=vB.y<legHem.y?2.:1.;else if(legHem.x>0.&&q.b>.5&&vB.y<.5)bare=1.;}
+if(bare>.5){diffuseColor.rgb=bare>1.5?vec3(.78):kSkin*mix(1.,pow(diffuseColor.g/.42,.6),.18);}
+else if(w>.02){vec3 top=k0,leg=k1;if(q.r>.02){float m=weave(pt,vB,zn);top=mix(k0,mix(k2,k4,zn==0?third:0.),m);}if(q.g>.02){float m=weave(pl,vB,1);leg=mix(k1,mix(k3,k5,third),m);}vec3 k=(top*q.r+leg*q.g+k2*q.b)/max(.02,q.r+q.g+q.b);diffuseColor.rgb=mix(diffuseColor.rgb,k*pow(diffuseColor.g/.42,1.35),w);}
+if(isHead<.5&&vB.y<.14){float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)),z=(1.-w)*(1.-smoothstep(.09,.17,l));diffuseColor.rgb=mix(diffuseColor.rgb,kShoe*clamp(.62+l*9.,.5,1.25),z);}}`;
+  const TRIM = `varying vec3 vB;uniform vec3 armO,armD,armE,armH,legK,legF;uniform int slv;uniform vec2 legHem;
+vec3 near3(vec3 p,vec3 a,vec3 b){vec3 d=b-a;return a+d*clamp(dot(p-a,d)/dot(d,d),0.,1.);}
+`, CUT = `#include <begin_vertex>
+vB=position;{float sg=position.x<0.?-1.:1.;vec3 p=vec3(position.x*sg,position.yz),a=p-armO;float al=dot(a,armD);bool arm=al>0.&&length(a-al*armD)<.112+.16*max(0.,al-.14);
+if(slv==1&&arm&&al>.2){vec3 c=near3(p,armO,armE),d=near3(p,armE,armH);if(distance(p,d)<distance(p,c))c=d;vec3 e=p-c;float l=length(e),r=mix(.05,.031,clamp((al-.2)/.3,0.,1.))+.2*smoothstep(.505,.545,al);p=c+e*min(1.,r/max(l,.001));}
+if(slv==2&&arm&&al>.1&&al<.47)p+=normal*vec3(sg,1.,1.)*.011*smoothstep(.1,.2,al);
+if(legHem.x>0.&&p.y<legHem.x-.005&&p.y>.075&&p.x<.3&&!(arm&&al>.0)){vec3 k=vec3(legK),c=p.y>k.y?mix(k,vec3(.09,.9,0.),clamp((p.y-k.y)/(.9-k.y),0.,1.)):mix(k,legF,clamp((k.y-p.y)/(k.y-legF.y),0.,1.));c.y=p.y;float r=p.y>k.y?mix(.056,.078,clamp((p.y-k.y)/.22,0.,1.)):p.y>.34?mix(.056,.055,(k.y-p.y)/(k.y-.34)):mix(.036,.055,smoothstep(.1,.34,p.y));vec3 e=p-c;p=c+e*min(1.,r/max(length(e),.001));}
+transformed=vec3(p.x*sg,p.yz);}`;
+  const SKIN = { man: '#ae7e66', woman: '#b68b6c', hijab: '#b68b6c' };
   function make(data, clubs) {
-    const { h, g, maps, scarf } = data, man = new T.Group(), body = new T.Group(); man.add(body);
+    const { h, g, maps, scarf, who } = data, man = new T.Group(), body = new T.Group(); man.add(body);
     /* cloth is stored grey; the kit dyes it. The mask says where: red is the shirt (or the scarf), green the trousers, blue the trim */
-    const kit = { shirt: { value: new T.Color('#1a1b1e') }, legs: { value: new T.Color('#26272b') }, trim: { value: new T.Color('#c9a04a') }, scarf: { value: new T.Color('#c4a25a') } };
+    const kit = { shirt: { value: new T.Color('#1a1b1e') }, legs: { value: new T.Color('#26272b') }, trim: { value: new T.Color('#c9a04a') }, scarf: { value: new T.Color('#c4a25a') }, legs2: { value: new T.Color('#c9a04a') }, scarf2: { value: new T.Color('#ffffff') }, shoes: { value: new T.Color('#1b1b1c') }, pt: { value: 0 }, pl: { value: 0 }, ps: { value: 0 }, armO: { value: V(0, 0, 0) }, armD: { value: V(1, 0, 0) }, body: { value: 0 }, head: { value: 1 }, trim3: { value: new T.Color() }, legs3: { value: new T.Color() }, skin: { value: new T.Color(SKIN[who] || SKIN.man) }, neck: { value: 1.5 }, slv: { value: 0 }, legHem: { value: new T.Vector2() }, none: { value: 0 }, noHem: { value: new T.Vector2() }, armE: { value: V(0, 0, 0) }, armH: { value: V(0, 0, 0) }, legK: { value: V(0, 0, 0) }, legF: { value: V(0, 0, 0) } };
     const M = (n, o = {}) => { const m = new T.MeshStandardMaterial(Object.assign({ map: maps[n + '_color'], normalMap: maps[n + '_normal'] || null, roughnessMap: maps[n + '_roughness'] || null, roughness: maps[n + '_roughness'] ? 1 : n === 'head' ? .68 : .84, metalness: 0, envMapIntensity: .4 }, o)), dye = maps[n + '_mask'];
-      if (dye) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { dyeMap: { value: dye }, k0: n === 'head' ? kit.scarf : kit.shirt, k1: kit.legs, k2: kit.trim }); sh.fragmentShader = 'uniform sampler2D dyeMap;uniform vec3 k0,k1,k2;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 q=texture2D(dyeMap,vMapUv).rgb;float w=min(1.,q.r+q.g+q.b);if(w>.02){vec3 k=(k0*q.r+k1*q.g+k2*q.b)/max(.02,q.r+q.g+q.b);diffuseColor.rgb=mix(diffuseColor.rgb,k*pow(diffuseColor.g/.42,1.35),w);}}').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{vec3 q=texture2D(dyeMap,vMapUv).rgb;float w=1.-.72*min(1.,q.r+q.g+q.b);material.specularColor*=w;material.specularF90*=w;}').replace('#include <opaque_fragment>', RIM(.9) + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'dye'; } else { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', RIM(.45) + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'rim'; } return m; };
+      if (dye) { const hd = n === 'head'; m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { dyeMap: { value: dye }, k0: hd ? kit.scarf : kit.shirt, k1: kit.legs, k2: hd ? kit.scarf2 : kit.trim, k3: kit.legs2, kShoe: kit.shoes, pt: hd ? kit.ps : kit.pt, pl: kit.pl, armO: kit.armO, armD: kit.armD, isHead: hd ? kit.head : kit.body, k4: kit.trim3, k5: kit.legs3, kSkin: kit.skin, neckY: kit.neck, slv: hd ? kit.none : kit.slv, legHem: hd ? kit.noHem : kit.legHem, armE: kit.armE, armH: kit.armH, legK: kit.legK, legF: kit.legF }); sh.vertexShader = TRIM + sh.vertexShader.replace('#include <begin_vertex>', CUT); sh.fragmentShader = CLOTH + sh.fragmentShader.replace('#include <map_fragment>', DYE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bare>.5)normal=normalize(mix(normalize(vNormal),normal,.25));').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{vec3 q=texture2D(dyeMap,vMapUv).rgb;float w=1.-.72*min(1.,q.r+q.g+q.b);material.specularColor*=w;material.specularF90*=w;}').replace('#include <opaque_fragment>', RIM(.9) + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'dye'; } else { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', RIM(.45) + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'rim'; } return m; };
     const mats = h.g.map(([n]) => n === 'opacity' ? M(n, { alphaTest: .38, side: T.DoubleSide, roughness: .72, alphaToCoverage: true }) : M(n)), fringe = scarf && mats[h.g.findIndex(q => q[0] === 'opacity')];
     if (!g.groups.length) {                       // the front hand wears a white glove: its triangles get their own material
       const j = g.attributes.skinIndex, w = g.attributes.skinWeight, isL = h.bones.map(b => /^L (Hand|Finger)/.test(b.n)), on = i => { let q = 0; for (let k = 0; k < 4; k++) if (isL[j.array[i * 4 + k]]) q += w.array[i * 4 + k]; return q > 32000; }, ix = g.index.array;
@@ -58,6 +113,7 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
     skin.bind(new T.Skeleton(bones), new T.Matrix4());
     const B = n => bones[h.bones.findIndex(b => b.n === n)], at = n => B(n).getWorldPosition(new T.Vector3()), rest = new Map(bones.map(b => [b, b.getWorldQuaternion(new T.Quaternion())]));
     const R = {}, need = 'Pelvis,Spine,Spine1,Spine2,Neck,Head'.split(','); for (const s of ['L', 'R']) for (const n of ['Thigh', 'Calf', 'Foot', 'Toe0', 'Clavicle', 'UpperArm', 'Forearm', 'Hand']) need.push(s + ' ' + n); for (const n of need) R[n] = at(n);
+    kit.neck.value = R.Neck.y; kit.armE.value.copy(R['L Forearm']); kit.armH.value.copy(R['L Hand']); kit.legK.value.copy(R['L Calf']); kit.legF.value.copy(R['L Foot']); kit.armO.value.copy(R['L UpperArm']); kit.armD.value.copy(R['L Hand']).sub(R['L UpperArm']).setZ(0).normalize();
     const len = (a, b) => R[a].distanceTo(R[b]), pel0 = R.Pelvis.clone();
     // turn a bone so that, from standing upright, it has rotated by q in the golfer's own space
     const wq = new Map(), wp = new Map(), tq = new T.Quaternion(), tv = new T.Vector3();
@@ -70,26 +126,50 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
     const curl = (s, k) => { const sg = 1; for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B(`${s} Finger${f}${j || ''}`); if (!b) continue; const r = b.userData.r || (b.userData.r = b.quaternion.clone()); const a = f ? [58, 78, 48][j] : [16, 28, 26][j]; b.quaternion.copy(r).multiply(axis(Z, sg * a * k)); if (!f && !j) b.quaternion.multiply(axis(X, s === 'L' ? 18 : -18)).multiply(axis(UP, s === 'L' ? 14 : -14)); } };
     curl('L', 1); curl('R', 1);
 
-    if (!scarf) {                                 // a cap that fits the head it goes on, with the TrueArc ring on the front
+    const hats = {}, glass = new T.Group(); {       // hats that fit the head they go on, with the TrueArc ring on the front, and sunglasses
       const p = g.attributes.position, hp = R.Head, seen = new Set(); let top = -9, w = 0, zf = -9, zb = 9; const hi = h.g.find(q => q[0] === 'head'), ix = g.index.array; for (let i = hi[1]; i < hi[1] + hi[2]; i++) seen.add(ix[i]);
-      for (const i of seen) top = Math.max(top, p.getY(i)); for (const i of seen) { const y = p.getY(i), z = p.getZ(i); if (y > top - .1 && y < top - .045) { w = Math.max(w, Math.abs(p.getX(i))); zf = Math.max(zf, z); zb = Math.min(zb, z); } } zb = Math.max(zb, zf - .215);
-      const cap = new T.Group(), rx = w + .008, rz = (zf - zb) / 2 + .007, cy = top - .07, ry = .086, cz = (zf + zb) / 2, dome = new T.SphereGeometry(1, 48, 20, 0, 6.2832, 0, 1.62), q = dome.attributes.position, twill = new T.MeshStandardMaterial({ roughness: .86, side: T.DoubleSide, envMapIntensity: .4 }), gold = new T.MeshStandardMaterial({ roughness: .5, metalness: .15 }); twill.color = kit.cap = new T.Color('#17181b'); gold.color = kit.trim.value;
-      for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(z, x), sq = 1 + .045 * (1 - y) * Math.max(0, y); q.setXYZ(i, x * rx * sq * (1 - .006 * Math.pow(Math.abs(Math.cos(a * 3)), 24)), y * ry + (y > .3 && z > 0 ? .006 * z : 0), z * rz * sq); } dome.computeVertexNormals();
-      const brim = new T.PlaneGeometry(1, 1, 28, 8), b = brim.attributes.position; for (let i = 0; i < b.count; i++) { const a = b.getX(i) * 2.35, f = b.getY(i) + .5, sx = Math.sin(a), cs = Math.cos(a), out = .064 * Math.pow(Math.max(0, cs), .6) * f; b.setXYZ(i, sx * (rx + out * .32), -.002 - f * .016 - .02 * sx * sx * (.35 + f), cs * rz + out); } brim.computeVertexNormals();
-      const add = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = true; cap.add(o); return o; }; add(dome, twill); add(brim, twill); add(new T.SphereGeometry(.006, 10, 6).scale(1, .5, 1), twill).position.y = ry;
-      const mark = new T.Group(); cap.add(mark); mark.position.set(0, ry * .5, rz * .885 + .002); mark.rotation.x = -.5; const ring = new T.Mesh(new T.TorusGeometry(.0135, .0021, 6, 36, 4.9).rotateZ(-.35).scale(1, 1, .5), gold), dot = new T.Mesh(new T.SphereGeometry(.0034, 10, 8), gold); dot.position.set(.008, -.0145, 0); mark.add(ring, dot); const lip = add(new T.TorusGeometry(1, .012, 5, 60).rotateX(Math.PI / 2).scale(rx * 1.002, .12, rz * 1.002), gold); lip.position.y = .001; lip.castShadow = false;
-      const hb = B('Head'); cap.position.set(0, cy, cz); cap.rotation.x = .06; cap.updateMatrix(); const mm = hb.matrixWorld.clone().invert().multiply(cap.matrix); mm.decompose(cap.position, cap.quaternion, cap.scale); hb.add(cap);
+      for (const i of seen) top = Math.max(top, p.getY(i)); for (const i of seen) { const y = p.getY(i), z = p.getZ(i); if (y > top - .1 && y < top - .045) { w = Math.max(w, Math.abs(p.getX(i))); zf = Math.max(zf, z); zb = Math.min(zb, z); } } if (!scarf) zb = Math.max(zb, zf - .215);
+      const cap = new T.Group(), rx = w + .008, rz = (zf - zb) / 2 + .007, cy = top - .07, ry = .086, cz = (zf + zb) / 2, twill = new T.MeshStandardMaterial({ roughness: .86, side: T.DoubleSide, envMapIntensity: .4 }), gold = new T.MeshStandardMaterial({ roughness: .5, metalness: .15 }); twill.color = kit.cap = new T.Color('#17181b'); gold.color = kit.badge = new T.Color('#c9a04a');
+      const add = (geo, m, to) => { const o = new T.Mesh(geo, m); o.castShadow = true; to.add(o); return o; }, style = k => { const o = hats[k] = new T.Group(); o.visible = false; cap.add(o); return o; };
+      const dome = (from, to) => { const d = new T.SphereGeometry(1, 48, 20, 0, 6.2832, from, to - from), q = d.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(z, x), sq = 1 + .045 * (1 - y) * Math.max(0, y); q.setXYZ(i, x * rx * sq * (1 - .006 * Math.pow(Math.abs(Math.cos(a * 3)), 24)), y * ry + (y > .3 && z > 0 ? .006 * z : 0), z * rz * sq); } d.computeVertexNormals(); return d; };
+      const peak = () => { const brim = new T.PlaneGeometry(1, 1, 28, 8), b = brim.attributes.position; for (let i = 0; i < b.count; i++) { const a = b.getX(i) * 2.35, f = b.getY(i) + .5, sx = Math.sin(a), cs = Math.cos(a), out = .064 * Math.pow(Math.max(0, cs), .6) * f; b.setXYZ(i, sx * (rx + out * .32), -.002 - f * .016 - .02 * sx * sx * (.35 + f), cs * rz + out); } brim.computeVertexNormals(); return brim; };
+      const badge = (to, y, z, tilt) => { const mark = new T.Group(); to.add(mark); mark.position.set(0, y, z); mark.rotation.x = tilt; const ring = new T.Mesh(new T.TorusGeometry(.0135, .0021, 6, 36, 4.9).rotateZ(-.35).scale(1, 1, .5), gold), dot = new T.Mesh(new T.SphereGeometry(.0034, 10, 8), gold); dot.position.set(.008, -.0145, 0); mark.add(ring, dot); };
+      const band = (to, y, k) => { const lip = add(new T.TorusGeometry(1, .012, 5, 60).rotateX(Math.PI / 2).scale(rx * k, .12, rz * k), gold, to); lip.position.y = y; lip.castShadow = false; };
+      const c = style('cap'); add(dome(0, 1.62), twill, c); add(peak(), twill, c); add(new T.SphereGeometry(.006, 10, 6).scale(1, .5, 1), twill, c).position.y = ry; badge(c, ry * .5, rz * .885 + .002, -.5); band(c, .001, 1.002);
+      const v = style('visor'); add(dome(1.12, 1.62), twill, v); add(peak(), twill, v); badge(v, ry * .26, rz * .98 + .003, -.2); band(v, .001, 1.002);
+      /* a soft round hat with a brim that falls all the way round */
+      const lathe = pts => { const l = new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 56), q = l.attributes.position; for (let i = 0; i < q.count; i++) q.setXYZ(i, q.getX(i) * rx, q.getY(i), q.getZ(i) * rz); l.computeVertexNormals(); return l; };
+      const b = style('bucket'); add(lathe([[0, .083], [.5, .084], [.8, .078], [.9, .068], [.96, .04], [1.03, .012], [1.045, .004]]), twill, b); add(lathe([[1.045, .004], [1.16, -.008], [1.34, -.03], [1.44, -.044]]), twill, b); badge(b, .035, rz * .985 + .004, -.12); band(b, .009, 1.043);
+      const k = style('back'); add(dome(0, 1.62), twill, k); { const o = add(peak(), twill, k); o.rotation.y = Math.PI; o.position.y = -.006; } add(new T.SphereGeometry(.006, 10, 6).scale(1, .5, 1), twill, k).position.y = ry; band(k, .001, 1.002);
+      /* a soft flat cap worn the wrong way round */
+      const f = style('flat'); { const d = new T.SphereGeometry(1, 48, 22, 0, 6.2832, 0, 1.72), q = d.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), puff = 1.02 + .13 * Math.max(0, 1 - Math.abs(y - .28) * 2.2) * (z < 0 ? 1.15 : .55); q.setXYZ(i, x * rx * puff, (y > 0 ? Math.pow(y, .75) : y) * .076 - Math.max(0, -z) * .024 + (z > 0 ? .004 * z : 0), z * rz * puff - .004); } d.computeVertexNormals(); add(d, twill, f); const o = add(peak(), twill, f); o.scale.set(.96, 1, .92); o.rotation.y = Math.PI; o.position.y = -.026; add(new T.SphereGeometry(.007, 10, 6).scale(1, .5, 1), twill, f).position.y = .077; }
+      /* a wide straw-style sun hat */
+      const s = style('sun'); add(lathe([[0, .092], [.55, .09], [.84, .08], [.97, .055], [1.03, .012], [1.045, .002]]), twill, s); add(lathe([[1.045, .002], [1.3, -.002], [1.62, -.006], [1.92, -.018], [1.97, -.024]]), twill, s); const rib = add(lathe([[1.0, .036], [1.055, .02], [1.06, .004]]), gold, s); rib.castShadow = false;
+      const hb = B('Head'), hang = (o, y, z, tilt) => { o.position.set(0, y, z); o.rotation.x = tilt; o.updateMatrix(); const mm = hb.matrixWorld.clone().invert().multiply(o.matrix); mm.decompose(o.position, o.quaternion, o.scale); hb.add(o); };
+      hang(cap, cy, cz, .06);
+      const eye = h.bones.findIndex(b => /L ?Eye$/i.test(b.n)), E = eye >= 0 ? bones[eye].getWorldPosition(new T.Vector3()) : V(.032, hp.y + .075, zf - .03); let nose = -9; for (const i of seen) if (Math.abs(p.getX(i)) < .012 && Math.abs(p.getY(i) - E.y) < .012) nose = Math.max(nose, p.getZ(i));
+      const dark = new T.MeshStandardMaterial({ color: '#0c0d10', roughness: .12, metalness: .35, envMapIntensity: 1.2 }), rim = new T.MeshStandardMaterial({ roughness: .35 }); rim.color = kit.rim = new T.Color('#17181b'); const half = .067;
+      for (const m of [-1, 1]) { const sh = new T.Shape(); sh.moveTo(-.025, .013); sh.quadraticCurveTo(0, .019, .027, .014); sh.quadraticCurveTo(.029, -.012, .008, -.019); sh.quadraticCurveTo(-.018, -.02, -.025, .013); const lens = new T.ExtrudeGeometry(sh, { depth: .002, bevelEnabled: true, bevelSize: .0012, bevelThickness: .001, bevelSegments: 1, curveSegments: 10 }), o = add(lens, dark, glass); o.scale.x = m; o.position.set(m * .034, 0, 0); o.rotation.y = m * .2; const arm = add(new T.BoxGeometry(.0028, .005, .1), rim, glass); arm.position.set(m * half, .008, -.058); arm.rotation.y = m * -.07; }
+      const bar = add(new T.BoxGeometry(.124, .0032, .0036), rim, glass); bar.position.set(0, .0135, .0005); hang(glass, E.y + .001, Math.max(nose + .004, E.z + .018), -.04); glass.visible = false;
+    }
+
+    /* a short pleated skirt that follows the hips and both thighs */
+    let skirt = null; if (who === 'woman') {
+      const N = 112, M = 12, pos = [], si = [], sw = [], ix = [], id = n => h.bones.findIndex(b => b.n === n), P0 = id('Pelvis'), LT = id('L Thigh'), RT = id('R Thigh'), top = .985, low = .6;
+      for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, t = j / M, f = Math.pow(t, 1.05), pl = (i % 4 < 2 ? 1 : -1) * .0085 * Math.min(1, Math.max(0, t - .24) * 2.6), rx = .146 + f * .098 + pl, rz = .11 + f * .1 + pl, x = Math.sin(a) * rx, z = Math.cos(a) * rz - .022, k = .92 * T.MathUtils.smoothstep(t, .05, .75), l = T.MathUtils.smoothstep(x, -.12, .12); pos.push(x, top + (low - top) * t, z); si.push(P0, LT, RT, 0); sw.push(1 - k, k * l, k * (1 - l), 0); if (j < M && i < N) { const q = j * (N + 1) + i; ix.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } }
+      const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); sg.setAttribute('skinIndex', new T.Uint8BufferAttribute(si, 4)); sg.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); sg.setIndex(ix); sg.computeVertexNormals();
+      const m = new T.MeshStandardMaterial({ roughness: .85, side: T.DoubleSide, envMapIntensity: .4 }); m.color = kit.legs.value; skirt = new T.SkinnedMesh(sg, m); skirt.frustumCulled = false; skirt.castShadow = skirt.receiveShadow = true; skirt.visible = false; body.add(skirt); skirt.bind(skin.skeleton, new T.Matrix4());
     }
 
     /* clubs, hung from the hands. Local: the grip's end is up, the shaft runs down -y, the face looks along +x */
     const club = new T.Group(); body.add(club); const heads = Clubs(club);
-    let kd = 'wood', shaft = CLUB.wood[0], state = { th: 0, left: false }, breath = 0;
+    let kd = 'wood', shaft = CLUB.wood[0], state = { th: 0, left: false }, breath = 0, easy = false;
     const lerpKey = th => { let i = 0; while (i < KEYS.length - 2 && th > KEYS[i + 1].th) i++; const a = KEYS[i], b = KEYS[i + 1], p = KEYS[Math.max(0, i - 1)], n = KEYS[Math.min(KEYS.length - 1, i + 2)], t = clamp((th - a.th) / (b.th - a.th), 0, 1); 
       const cr = (p0, p1, p2, p3) => { const m1 = (p2 - p0) / (b.th - p.th || 1) * (b.th - a.th), m2 = (p3 - p1) / (n.th - a.th || 1) * (b.th - a.th), t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p1 + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2 + (t3 - t2) * m2; };
       const o = {}; for (const k of ['pt', 'py', 'pr', 'ct', 'cy', 'cr', 'hx', 'hy', 'hz', 'back', 'front', 'roll', 'lead']) o[k] = cr(p[k], a[k], b[k], n[k]); o.head = a.head.map((_, j) => cr(p.head[j], a.head[j], b.head[j], n.head[j])); return Object.assign(o, { a, b, t, p, n, mix: cr }); };
     function pose(th, left) {
-      const C = CLUB[kd], putt = kd === 'putter', K = lerpKey(putt ? 0 : clamp(th, -150, 270)), rock = putt ? clamp(th, -70, 90) * .34 : 0, H = 1.8;
-      const bend = kd === 'wood' ? 0 : kd === 'putter' ? 7 : kd === 'wedge' ? 5 : 3;        // shorter clubs need a deeper bow
+      const C = CLUB[kd], putt = !easy && kd === 'putter', K = easy ? STAND : lerpKey(putt ? 0 : clamp(th, -150, 270)), rock = putt ? clamp(th, -70, 90) * .34 : 0, H = 1.8;
+      const bend = easy || kd === 'wood' ? 0 : kd === 'putter' ? 7 : kd === 'wedge' ? 5 : 3;        // shorter clubs need a deeper bow
       const br = Math.sin(breath * 1.5) * .5;
       const pt = K.pt + bend * .5, ct = K.ct + bend + br * .5;
       const qp = axis(X, pt).multiply(axis(UP, K.py)).multiply(axis(Z, K.pr)), qc = axis(X, ct).multiply(axis(Z, putt ? 3 - rock * .8 : 0)).multiply(axis(UP, K.cy)); qc.premultiply(axis(Z, putt ? 0 : K.cr));
@@ -99,7 +179,7 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
       const qh = axis(UP, K.head[1]).multiply(axis(X, K.head[0] + bend)).multiply(axis(Z, K.head[2])); spot('Neck'); put('Neck', qc.clone().slerp(qh, .22)); spot('Head'); put('Head', qh);
       // legs
       for (const s of ['L', 'R']) {
-        const m = s === 'L' ? 1 : -1, lift = s === 'L' ? K.front : K.back, wide = putt ? .145 : kd === 'wood' ? .24 : kd === 'wedge' ? .17 : .2, hip = spot(s + ' Thigh'), yaw = m * (s === 'L' ? 22 : 12) + (s === 'R' ? Math.max(0, lift - 10) * .62 : 0);
+        const m = s === 'L' ? 1 : -1, lift = s === 'L' ? K.front : K.back, wide = easy ? .125 : putt ? .145 : kd === 'wood' ? .24 : kd === 'wedge' ? .17 : .2, hip = spot(s + ' Thigh'), yaw = m * (s === 'L' ? 22 : 12) + (s === 'R' ? Math.max(0, lift - 10) * .62 : 0);
         const toe0 = R[s + ' Toe0'], foot0 = R[s + ' Foot'], ball0 = V(m * wide + (toe0.x - foot0.x), toe0.y, .0 + (toe0.z - foot0.z) - .02), qf = axis(UP, yaw).multiply(axis(X, lift)).multiply(axis(Z, s === 'L' ? -K.roll : 0)), ank = ball0.clone().add(foot0.clone().sub(toe0).applyQuaternion(qf));
         const l1 = len(s + ' Thigh', s + ' Calf'), l2 = len(s + ' Calf', s + ' Foot'), kn = V(Math.sin(yaw * D) + m * .12, 0, 1.0).add(V(Math.sin(K.py * D) * .6, 0, 0)), J = limb2(hip, ank, l1, l2, kn), k0 = R[s + ' Calf'], h0 = R[s + ' Thigh'], f0 = foot0;
         put(s + ' Thigh', turn(k0.clone().sub(h0), Z, J.mid.clone().sub(hip), J.p)); spot(s + ' Calf'); put(s + ' Calf', turn(f0.clone().sub(k0), Z, J.end.clone().sub(J.mid), J.p)); spot(s + ' Foot'); put(s + ' Foot', qf); spot(s + ' Toe0'); put(s + ' Toe0', axis(UP, yaw).multiply(axis(Z, s === 'L' ? -K.roll : 0)));
@@ -110,7 +190,7 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
       if (putt) { const piv = V(0, 1.36, .2), q = axis(d0.clone().cross(X).normalize(), 0).multiply(axis(V(0, piv.y - .02, piv.z - head0.z).normalize(), 0)); const n = V(0, head0.z - piv.z, piv.y).normalize(), q2 = axis(n, -rock); G = G0.clone().sub(piv).applyQuaternion(q2).add(piv); dir = d0.clone().applyQuaternion(q2); face = X.clone().applyQuaternion(q2); }
       else {
         const kq = k => { const d = k.d ? V(...k.d).normalize() : d0.clone(); return turn(V(0, -1, 0), X, d, V(...k.f)); }, sft = V(0, C[2] - KEYS[4].G[1], C[3] - KEYS[4].G[2]), q = kq(K.a).slerp(kq(K.b), K.t);
-        G = V(...[0, 1, 2].map(j => K.mix(K.p.G[j], K.a.G[j], K.b.G[j], K.n.G[j]))).addScaledVector(sft, clamp(1 - Math.abs(th) / 100, 0, 1)); dir = V(0, -1, 0).applyQuaternion(q); face = X.clone().applyQuaternion(q);
+        G = V(...[0, 1, 2].map(j => K.mix(K.p.G[j], K.a.G[j], K.b.G[j], K.n.G[j]))).addScaledVector(sft, easy ? 0 : clamp(1 - Math.abs(th) / 100, 0, 1)); dir = V(0, -1, 0).applyQuaternion(q); face = X.clone().applyQuaternion(q);
       }
       // hands on the grip. The front hand sits nearer the end
       const hand = (s, along) => { const lead = s === 'L', shaftL = V(.62, -.05, lead ? -1 : 1).normalize(), palm = V(0, 1, 0), want = face.clone().multiplyScalar(lead ? -1 : 1), roll = axis(dir, lead ? 24 : 14); want.applyQuaternion(roll);
@@ -134,8 +214,11 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
       body.scale.x = left ? -1 : 1; state = { th, left };
     }
     man.userData = {
-      set(th, left) { pose(th, left); }, club(id, putt) { const k = kind(id || 'd', putt); if (k !== kd) { kd = k; shaft = CLUB[k][0]; } heads(kd, id); pose(state.th, state.left); }, reach: () => CLUB[kd][1] + (kd === 'putter' ? .035 : .05), idle(t) { breath = t; if (Math.abs(state.th) < .5) pose(state.th, state.left); },
-      kit(o) { kit.shirt.value.set(o.shirt); kit.legs.value.set(o.legs); kit.trim.value.set(o.trim); kit.scarf.value.set(o.scarf); if (kit.cap) kit.cap.set(o.cap); if (fringe) fringe.color.set(o.scarf); }, bones, skin, club3: club
+      set(th, left) { pose(th, left); }, club(id, putt) { const k = kind(id || 'd', putt); if (k !== kd) { kd = k; shaft = CLUB[k][0]; } heads(kd, id); pose(state.th, state.left); }, reach: () => CLUB[kd][1] + (kd === 'putter' ? .035 : .05), stand(v) { easy = !!v; pose(0, state.left); }, idle(t) { breath = t; if (Math.abs(state.th) < .5) pose(state.th, state.left); },
+      kit(o) {
+        const c = (k, v) => k.set(v); c(kit.shirt.value, o.shirt); c(kit.legs.value, o.legs); c(kit.trim.value, o.trim); c(kit.scarf.value, o.scarf); c(kit.scarf2.value, o.scarf2 || o.trim); c(kit.legs2.value, o.legs2 || o.trim); c(kit.shoes.value, o.shoes || '#1b1b1c'); c(kit.cap, o.cap); c(kit.badge, o.badge || o.trim); c(kit.rim, o.rim || '#17181b'); c(mats[mats.length - 1].color, o.glove || '#f1f0ec'); if (fringe) fringe.color.set(o.scarf);
+        kit.pt.value = o.pt | 0; kit.pl.value = o.pl | 0; kit.ps.value = o.ps | 0; c(kit.trim3.value, o.trim3 || o.trim); c(kit.legs3.value, o.legs3 || o.legs2 || o.trim); const lg = scarf ? 'long' : o.lg === 'skirt' && !skirt ? 'shorts' : o.lg; kit.slv.value = who === 'man' ? o.sl === 'short' ? 1 : 0 : who === 'woman' && o.sl === 'long' ? 2 : 0; kit.legHem.value.set(lg === 'shorts' ? .56 : lg === 'skirt' ? .76 : 0, .2); if (skirt) skirt.visible = lg === 'skirt'; const hat = o.hat || (scarf ? 'none' : 'cap'); for (const k in hats) hats[k].visible = k === hat; glass.visible = !!o.glasses;
+      }, bones, skin, club3: club
     };
     man.userData.club('d'); man.userData.set(0, false); return man;
   }
@@ -160,7 +243,7 @@ outgoingLight+=rl*rf*${k.toFixed(2)}*(.22+diffuseColor.rgb);}
     if (ready[who]) return ready[who]; const [c, n, r, a] = SIZE[Real.level], P = 'people/' + who + '_', maps = {}, col = { flipY: false, colorSpace: T.SRGBColorSpace }, raw = { flipY: false }, get = async (k, f, o) => { maps[k] = await Real.texture(P + f, o); };
     const jobs = [Real.bytes(P.slice(0, -1) + '.bin')]; for (const q of ['body', 'head']) { jobs.push(get(q + '_color', `${q}_c${c}`, col), get(q + '_normal', `${q}_n${n}`, raw)); if (r) jobs.push(get(q + '_roughness', q + '_r', raw)); }
     jobs.push(get('body_mask', 'body_m', raw)); if (who === 'hijab') jobs.push(get('head_mask', 'head_m', raw)); if (who !== 'man') jobs.push(get('opacity_color', 'opacity_c' + a, col));
-    const [buf] = await Promise.all(jobs), man = make({ ...read(buf), maps, scarf: who === 'hijab' }); man.userData.free = () => { delete ready[who]; for (const k in maps) maps[k].dispose(); man.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }; return ready[who] = man;
+    const [buf] = await Promise.all(jobs), man = make({ ...read(buf), maps, who, scarf: who === 'hijab' }); man.userData.free = () => { delete ready[who]; for (const k in maps) maps[k].dispose(); man.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }; return ready[who] = man;
   }
   return { read, make, load, WHO, CLUB, KEYS };
 })();
