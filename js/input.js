@@ -1,7 +1,7 @@
 /* Turns the phone's motion sensor, a controller, the camera, or a finger into swings. */
 const Input = (() => {
   const VENDOR = new URL('vendor/', document.baseURI).href, wait = ms => new Promise(r => setTimeout(r, ms));
-  let perm = null, mode = null, det = null, trk = null, h = {}, armed = false, landmarker = null, stream = null, seen = 0, raf = 0, left = false, putt = false, omega = 0, wake = null;
+  let perm = null, mode = null, det = null, trk = null, h = {}, armed = false, landmarker = null, stream = null, seen = 0, raf = 0, left = false, putt = false, chip = false, part = false, omega = 0, wake = null;
   if (window.claude && claude.use) claude.use('permissions').then(p => perm = p, () => { });
   const video = document.getElementById('cam');
 
@@ -9,8 +9,8 @@ const Input = (() => {
   async function allow(what) { if (!perm || !perm.request) return; try { if (perm.state && await perm.state(what) === 'unavailable') throw Object.assign(new Error('unavailable'), { blocked: true }); await perm.request([what]); } catch (e) { if (e.blocked) throw e; } }
   function make(src) {
     level = face = null; tape = [];
-    det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
-    det.putt = putt; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; clock = new Swing.Clock(); if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
+    det = new Swing.Detector(src, { ready: () => h.ready(), back: () => h.back && h.back(), top: () => h.top && h.top(), small: () => h.small && h.small(), impact: r => h.impact(r), finish: s => h.finish(s), cancel: w => h.cancel(w) });
+    det.putt = putt; det.chip = chip; det.part = part; det.left = left; trk = src === 'motion' || src === 'pad' ? new Swing.MotionTracker(det) : src === 'camera' ? new Swing.BodyTracker(det) : src === 'stick' ? new Swing.StickTracker(det) : null; if (trk) trk.left = left; if (src === 'pad') trk.anyAxis = true; clock = new Swing.Clock(); if (src === 'motion') trk.gravity = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? -1 : 1;   /* Apple reports gravity the other way up */ mode = src;
   }
   /* before a swing the game can hold the sensor back until the club is held right: gate(face, turning speed) says true to let it through, 'again' to start over */
   let clock = null, gate = null; const pass = t => { if (!gate || trk.n || det.state !== 'idle' && det.state !== 'address') return true; const g = gate(face, omega, t); if (g === true) return true; if (g === 'again' || trk.set) { trk.clear(); det.reset(); } trk.lt = t; return false; };
@@ -97,7 +97,7 @@ const Input = (() => {
     on: x => h = x, start: (m, note = () => { }) => m === 'motion' ? motion() : m === 'pad' ? pad() : m === 'stick' ? stick(note) : m === 'camera' ? camera(note) : Promise.resolve(touch()),
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
-    set(o) { if (o.putt != null) putt = o.putt; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.left = left; } if (trk) trk.left = left; },
+    set(o) { if (o.putt != null) putt = o.putt; if (o.chip != null) chip = o.chip; if (o.part != null) part = o.part; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.chip = chip; det.part = part; det.left = left; } if (trk) trk.left = left; },
     set gate(f) { gate = f; }, get samples() { return det ? det.s : null; },
     recording() { if (tape.length < 30) return null; const t0 = tape[0][0], big = mode === 'pad' ? 1 : 100; return { game: 'TrueArc', kind: 'swing', v: 1, src: mode, link: mode === 'pad' ? Pad.link : '', left, putt, gravity: trk ? trk.gravity : 1, scale: [1e4, 1e3, big], rows: tape.map(r => [Math.round((r[0] - t0) * 1e4), ...r.slice(1, 4).map(v => Math.round(v * 1e3)), ...r.slice(4).map(v => Math.round(v * big))]) }; },
     buzz, rumble, hits, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }

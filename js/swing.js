@@ -30,7 +30,7 @@ const Swing = (() => {
     lost() { const q = this.s.filter(x => x.t >= this.start); let far = 0; for (let i = 1; i < q.length; i++) { if (q[i].t - q[i - 1].t > .12 && q[i].t > this.top.t) return true; if (Math.abs(q[i].dev) > 72) far++; } return far > q.length * .12; }
     feed(x) {
       if (this.state === 'idle') return;
-      const own = this.putt && gyro(this.src), go = own ? 3 : this.putt ? 3 : 10, drop = own ? Math.max(1, (this.max ? this.max.th : 0) * .2) : this.putt ? 1.5 : 7, min = own ? 4 : this.putt ? 6 : this.p.minBack;
+      const own = this.putt && gyro(this.src), wee = this.chip && !this.putt && gyro(this.src), go = own ? 3 : this.putt ? 3 : wee ? 6 : 10, drop = own ? Math.max(1, (this.max ? this.max.th : 0) * .2) : this.putt ? 1.5 : wee ? clamp(this.max ? this.max.th * .3 : 0, 3, 7) : 7, min = own ? 4 : this.putt ? 6 : wee ? 12 : this.p.minBack;      // a short chip is a small swing, so a small one counts there
       const prev = this.s[this.s.length - 1];
       this.s.push(x);
       if (this.state === 'address') {
@@ -41,7 +41,7 @@ const Swing = (() => {
         if (x.th > this.max.th) this.max = x;
         if (x.t - this.start > 7) return this.cancel('slow');
         if (gyro(this.src) && !own && this.max.th < min && x.th < this.max.th - 1) {      // a waggle over the ball, not a swing: follow it back and keep waiting
-          this.max = x; this.start = x.t; if (x.th < 3) { this.state = 'address'; this.s = []; this.stir = true; } return;
+          this.max = x; this.start = x.t; this.peak = Math.max(this.peak || 0, this.s.reduce((a, y) => Math.max(a, y.th), 0)); if (x.th < 3) { const far = this.peak; this.peak = 0; this.state = 'address'; this.s = []; this.stir = true; if (far > (wee ? 7 : this.part ? 10 : 1e9) && this.on.small) this.on.small(); } return;
         }
         if (x.th < this.max.th - drop) {
           if (this.max.th < min || (own && x.t - this.start < .3)) { if (!own) return this.cancel('short'); this.state = 'address'; this.s = []; this.start = x.t; this.stir = true; return; }      // trembling hands over a putt, not a stroke
@@ -52,6 +52,7 @@ const Swing = (() => {
         if (x.t - this.top.t > (this.putt ? 2.5 : 1.8)) return this.cancel('slow');
         if (x.th <= 0) {
           if (own) { const q = this.s.filter(y => y.t > x.t - .08), v = q.reduce((a, y) => a + Math.abs(y.pl || 0), 0) / q.length; if (v < 14 || v < this.top.th * 1.7) { this.state = 'address'; this.s = []; this.start = x.t; this.stir = true; return; } }      // drifted back to the ball: no stroke was made
+          if (wee && this.top.th < 30) { const q = this.s.filter(y => y.t > x.t - .08), v = q.reduce((a, y) => a + Math.abs(y.pl || 0), 0) / q.length; if (v < Math.max(35, this.top.th * 2.2)) { this.state = 'address'; this.s = []; this.start = x.t; this.stir = true; this.on.small && this.on.small(); return; } }      // a slow waggle, not a chip
           const k = prev && prev.th > x.th ? prev.th / (prev.th - x.th) : 1;
           const mix = n => prev && prev[n] != null && x[n] != null ? prev[n] + (x[n] - prev[n]) * k : x[n];
           if (gyro(this.src) && this.lost()) return this.cancel('unread');
@@ -310,7 +311,7 @@ const Swing = (() => {
     measure(x) {
       this.place(x, this.th); this.th = x.th; const was = this.d.state; this.d.feed(x); const now = this.d.state;
       if (!this.d.putt && this.club && this.fits === 0 && now === 'back' && x.th > [30, 45, 60, 1e9][this.looks]) { this.looks++; this.refit(0); }
-      if (!this.d.putt && ((this.fits === 0 && now === 'back' && x.th > 75) || (this.fits < 2 && now === 'down' && was === 'back'))) this.refit(now === 'down' ? 2 : 1);
+      if (!this.d.putt && ((this.fits === 0 && now === 'back' && x.th > 75) || (this.fits < 2 && now === 'down' && was === 'back'))) { if (now === 'down' && this.club && this.d.top.th < 30) this.line(); else this.refit(now === 'down' ? 2 : 1); }
       if (this.d.putt && was === 'back' && now === 'down') this.line();
     }
     plane(n) {                                          // n points out and up from the player
