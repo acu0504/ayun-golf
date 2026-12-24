@@ -386,6 +386,8 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     let h = b ? mid(a, b) : a; if (bad != null) { const g = p[31 - bad], q = p[bad], w = clamp((.6 - d) / .25, 0, 1); h = { x: (g.x + q.x * w) / (1 + w), y: (g.y + q.y * w) / (1 + w) }; }
     m.bad = bad; m.at = h; return { x: h.x, y: h.y, T, low: low(h), together: !b || bad != null || d < .6, bad };
   }
+  /* seen from the front, good swings look narrower as the shoulders turn away: about a fifth by the time the hands are at the top. That isn't pulling in */
+  const reach = th => { const s = clamp(Math.abs(th) / 100, 0, 1); return 1 - .2 * s * s * (3 - 2 * s); };
   class BodyTracker {
     constructor(det) { this.d = det; this.left = false; this.clear(); }
     clear() { this.ref = null; this.grip = {}; this.high = 0; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; }
@@ -413,7 +415,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
       const th = raw + 360 * Math.round((this.last.th - raw) / 360), dt = Math.max(.008, t - this.last.t);
       const sp = Math.abs(th - this.last.th) / dt; this.last = { th, t };
       this.sway = Math.max(this.sway, Math.hypot(P(0).x - this.ref.nose.x, 0) / torso);
-      const s = { t, th, dev: clamp((Math.hypot(h.x - c.x, h.y - c.y) / this.ref.r - 1) * 60, -60, 60), sp };
+      const s = { t, th, dev: clamp((Math.hypot(h.x - c.x, h.y - c.y) / (this.ref.r * reach(th)) - 1) * 60, -60, 60), sp };
       this.d.feed(s);
       return s;
     }
@@ -442,6 +444,6 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     }
   }
 
-  return { hands, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
+  return { hands, reach, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

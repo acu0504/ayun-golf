@@ -49,10 +49,11 @@ const ClubCam = (() => {
   function push(pic, p, left, state, t, th = 0) {
     const sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), still = state === 'idle' || state === 'address', fall = state === 'down' || state === 'through', side = left ? 1 : -1;
     const dt = S.was == null ? .03 : clamp(t - S.was, .005, .2), H = Swing.hands(p, S.grip, state === 'idle'); S.was = t;
-    if (!H || (state === 'idle' && !H.low)) { S.on = false; S.sure = 0; S.head = S.ang = S.h0 = S.last = S.ball = null; return S; }
+    // hands lost for a moment: the club waits where it is, then goes
+    if (!H || (state === 'idle' && !H.low)) { if (S.on && t - S.good < .4) return S; S.on = false; S.sure = 0; S.head = S.ang = S.h0 = S.last = S.ball = null; return S; }
     // can these hands be right? Not on top of the chest, and not further from the last picture than hands can go
-    const far = Math.hypot(H.x - sh.x, H.y - sh.y - T * .12) / T, pace = S.h0 ? Math.hypot(H.x - S.h0.x, H.y - S.h0.y) / T / Math.max(dt, t - S.good) : 0, bad = far < .4 || pace > (still ? 5 : state === 'back' ? 10 : 26); if (!bad) S.good = t;
-    S.sure = clamp(S.sure + (bad ? -4 : 5) * dt, 0, 1);
+    const far = Math.hypot(H.x - sh.x, H.y - sh.y - T * .12) / T, pace = S.h0 ? Math.hypot(H.x - S.h0.x, H.y - S.h0.y) / T / Math.max(dt, t - S.good) : 0, bad = far < .4 || (state === 'through' && th > 20) || pace > (still ? 5 : state === 'back' ? 10 : 26); if (!bad) S.good = t;
+    S.sure = clamp(S.sure + (bad ? -1.6 : 5) * dt, 0, 1);
     if (!bad || !S.h0) { const k = S.h0 ? 1 - Math.exp(-dt * (still ? 9 : 60)) : 1, o = S.h0 || H; S.h0 = { x: o.x + (H.x - o.x) * k, y: o.y + (H.y - o.y) * k }; }
     const h = S.h0;
     if (still && Math.abs(th) < 3) {
@@ -70,7 +71,7 @@ const ClubCam = (() => {
     if (!bad) {
       // hands pulled in close to the body aren't a backswing, even when they move across: the club stays down until the arms swing out on the arc
       const out = clamp((far / (S.r0 || far) - .6) / .25, 0, 1), w = out + (1 - out) * clamp((th - 70) / 25, 0, 1), up = back(th * w); if (state === 'back') S.top = Math.max(S.top, S.u);
-      const lean = side * S.rest * (1 - clamp(Math.abs(th) / 40, 0, 1)), to = side * S.off + lean + (still && Math.abs(th) < 3 ? 0 : fall ? down(th * w, S.top || 200) : up), most = (still ? 200 : state === 'back' ? 700 : 2000) * dt, from = S.u;
+      const lean = side * S.rest * (1 - clamp(Math.abs(th) / 40, 0, 1)), to = side * S.off + lean + (still && Math.abs(th) < 3 ? 0 : fall ? down(th * w, S.top || 200) : up), most = (still ? 200 : state === 'back' || to > S.u ? 1000 : 2000) * dt, from = S.u;
       S.u = S.ang == null ? to : S.u + clamp((to - S.u) * (1 - Math.exp(-dt * (still ? 12 : state === 'back' ? 25 : 70))), -most, most); S.ang = wrap(side * S.u);
       const tip = (c, u) => ({ x: c.x + Math.sin(side * u * RAD) * S.reach, y: c.y + Math.cos(side * u * RAD) * S.reach, t, back: !fall }); S.head = tip(h, S.u);
       if (!still) {

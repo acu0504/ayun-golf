@@ -43,7 +43,7 @@ const ArcView = (() => {
     const text = (t, x, y, c, px) => { g.save(); g.translate(x, y); g.scale(-1, 1); g.font = `800 ${Math.round(px)}px Archivo,sans-serif`; g.textAlign = 'center'; g.lineWidth = px * .22; g.strokeStyle = 'rgba(7,37,28,.85)'; g.strokeText(t, 0, 0); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
     const lost = pose && ClubCam.S.grip.bad; if (pose) for (const [a, b] of BONES) if (a !== lost && b !== lost && (pose[a].visibility ?? 1) >= .3 && (pose[b].visibility ?? 1) >= .3) line(X(pose[a]), X(pose[b]), 'rgba(255,253,246,.75)', 2.5 * z);
     if (ref && !o.plain) {
-      const pt = (th, dev) => { const a = ref.a + side * th * Math.PI / 180, r = ref.r * (1 + dev / 60); return X({ x: ref.c.x + Math.sin(a) * r, y: ref.c.y + Math.cos(a) * r }); };
+      const pt = (th, dev) => { const a = ref.a + side * th * Math.PI / 180, r = ref.r * Swing.reach(th) * (1 + dev / 60); return X({ x: ref.c.x + Math.sin(a) * r, y: ref.c.y + Math.cos(a) * r }); };
       g.beginPath(); for (let t = -100; t <= (v.target || 150); t += 5) g.lineTo(...pt(t, 0)); g.strokeStyle = 'rgba(200,240,122,.3)'; g.lineWidth = ref.r * u * .24; g.stroke(); g.strokeStyle = '#fffdf6'; g.lineWidth = 2 * z; g.setLineDash([2 * z, 7 * z]); g.stroke(); g.setLineDash([]);
       const L = v.trail.length > 1 ? v.trail : v.last && v.last.src === 'camera' ? v.last.trace : [];
       for (let i = 1; i < L.length; i++) line(pt(...L[i - 1]), pt(...L[i]), good(L[i][1]), 5 * z);
