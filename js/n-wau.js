@@ -104,7 +104,7 @@ else{a=smoothstep(1.,.55,x)*smoothstep(1.,.72,s);k=c*(.45+.55*(1.-x));k+=vec3(1.
     scene.onAfterRender = function (...a) { if (was) { const h = hemi(); sun.intensity = was.s; if (h) h.intensity = was.h; if (was.f) scene.fog.color.copy(was.f); was = null; } a0.apply(this, a); };
 
     const el = document.createElement('button'); el.type = 'button'; el.textContent = 'Skip'; el.hidden = true; el.style.cssText = 'position:fixed;z-index:8;right:max(14px,env(safe-area-inset-right));top:18px;min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif'; document.body.append(el);
-    const skip = e => { if (!run) return; if (e) { e.stopPropagation(); e.preventDefault(); } end(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
+    const skip = e => { if (!run) return; K.ult.quiet(); if (e) { e.stopPropagation(); e.preventDefault(); } end(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
     function paint() { tex = {}; for (const n in KITE) { const P = painter(small ? 512 : 1024); KITE[n](P); const t = tex[n] = new T.CanvasTexture(P.e); t.anisotropy = 4; t.premultiplyAlpha = true; t.needsUpdate = true; } for (const m of [...far, ...big]) G_(m).uM.value = tex[m.userData.k]; }
 
     /* look the way that has trees at a distance, open ground close by and room for the camera */

@@ -320,7 +320,7 @@ else{float r=length(q);float a=smoothstep(1.,.15,r+(fbm(q*1.8+sd*40.)-.45)*1.1)*
     /* the same tools, lent to js/moments.js */
     api.kit = { mat, add, val, u, U, LIB, root, dim, dome, lens, bolts, glow, strike, spray, paint, S, osc, air, shape, pluck, open, hush, cut, cam, scene, R, sun, small, HDR, calm, clamp, mix, ss, out3, env,
       /* a short title over the game, without stopping it */
-      words(a, b, tint, secs = 2) { if (run) return; const cry = { 'Final Putt Showdown': 'showdown', 'Merdeka!': 'merdeka' }[a]; if (cry && o.shout) { o.shout(cry); S.under(.14, 1.5); } el.style.setProperty('--ut', tint); el.className = 'quick' + (calm() ? ' calm' : ''); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; quick = secs; } };
+      words(a, b, tint, secs = 2) { if (run) return; const cry = { 'Final Putt Showdown': 'showdown', 'Merdeka!': 'merdeka', 'Apex Predator': 'tiger', 'Dragon Drain': 'dragon', 'Category Five': 'cyclone', 'The Great Ball Heist': 'heist', 'Stink Bomb': 'stink', Skybreaker: 'skybreaker', Ghostlight: 'ghost', 'Wind Whisper': 'whisper' }[a]; if (cry && o.shout) { o.shout(cry); S.under(.14, 1.5); } el.style.setProperty('--ut', tint); el.className = 'quick' + (calm() ? ' calm' : ''); tx.querySelector('b').textContent = a; tx.querySelector('span').textContent = b; tx.className = 't on'; quick = secs; } };
     return api;
   }
   return { make, rank, MOVE };

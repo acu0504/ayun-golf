@@ -187,7 +187,7 @@ vec4 M=modelMatrix*vec4(p,1.);n=normalize(mat3(modelMatrix)*m);w=M.xyz;vd=camera
     const LEN = 3.75, me = { pace: 1, on: false };
     const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Skip'; btn.hidden = true; btn.style.cssText = 'position:fixed;z-index:8;right:max(14px,env(safe-area-inset-right));top:18px;min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif'; document.body.append(btn);
     const finish = call => { if (!run) return; const r = run; run = null; me.on = false; K.dim.visible = false; body.visible = head.visible = shaft.visible = false; legs.forEach(l => l.visible = false); btn.hidden = true; glow.intensity = 0; document.body.classList.remove('ulting'); K.hush(call ? .4 : .1); if (call && r.done) r.done(); };
-    const skip = e => { if (!run) return; if (e) { e.stopPropagation(); e.preventDefault(); } finish(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
+    const skip = e => { if (!run) return; K.ult.quiet(); if (e) { e.stopPropagation(); e.preventDefault(); } finish(true); }; addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) skip(e); }, true);
     me.stop = () => finish(false); me.skip = () => skip(); me.LEN = LEN;
     /* c: { from, pin, scene3, left }. True if it will play; done is called when it is over */
     me.play = (c, done) => {

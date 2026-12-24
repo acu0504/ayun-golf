@@ -9,7 +9,7 @@
       if (!run) return; const r = run; run = null; P.on = false; for (const m of show) m.visible = false; K.glow.intensity = 0; el.hidden = true; document.body.classList.remove('ulting'); document.querySelector('#toast').style.visibility = '';
       const f = r.s3.flag; if (f) { f.rotation.copy(r.flag); f.visible = true; } r.man.position.copy(r.mp); r.man.rotation.copy(r.mr); r.man.visible = r.shade.visible = false; r.ballM.visible = true; if (r.view) { cam_.setViewOffset(r.view.fullWidth, r.view.fullHeight, r.view.offsetX, r.view.offsetY, r.view.width, r.view.height); } K.hush(.6); if (tidy) tidy(r); if (call && r.done) r.done();
     }, cam_ = K.cam;
-    const skip = e => { if (!run) return; if (e) { e.stopPropagation(); e.preventDefault(); } const q = document.querySelector('#ult .t'); if (q && !run.over) q.className = 't'; end(true); };
+    const skip = e => { if (!run) return; K.ult.quiet(); if (e) { e.stopPropagation(); e.preventDefault(); } const q = document.querySelector('#ult .t'); if (q && !run.over) q.className = 't'; end(true); };
     addEventListener('click', skip, true); addEventListener('keydown', e => { if (run && /^(Escape| |Enter)$/.test(e.key)) { e.stopImmediatePropagation(); skip(e); } }, true);
     P.start = (c, done, more) => {
       if (!api.on() || document.hidden || K.ult.active || run || P.broken) return false; const v = cam_.view && cam_.view.enabled ? { ...cam_.view } : null;

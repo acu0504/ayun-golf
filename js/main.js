@@ -223,7 +223,18 @@
     sheet('<h2>Play in full screen</h2><p>On an iPhone, Safari only gives a game the whole screen when it is on your Home Screen. It takes a few seconds:</p><ol><li>Tap the <b>Share</b> button in Safari, the square with an arrow pointing up.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>TrueArc</b> from your Home Screen.</li></ol><p>Your scores and swing settings start fresh there, because an iPhone keeps them separate from Safari.</p><button class="btn hot wide" data-a="x">Got it</button>', { x: () => dlg.close() });
   }
   document.querySelectorAll('.bFull').forEach(b => { b.hidden = !canFull; b.onclick = full; }); for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { document.querySelectorAll('.btn.bFull').forEach(b => b.textContent = isFull() ? 'Leave full screen' : 'Full screen'); setTimeout(() => { sizeArc(); layout(); }, 60); });
-  function startHole() { mount(set.course, G.route ? G.route[G.hole] : G.hole); G.strokes = G.putts = G.pens = G.wet = 0; G.plug = false; G.ball = { x: scene3.tee.x, z: scene3.tee.z }; G.ball.y = scene3.height(G.ball.x, G.ball.z); G.tee = true; if (me()) { const last = p => p.scores.length ? p.scores[p.scores.length - 1].n : 0; for (const p of G.ps) Object.assign(p, { ball: { ...G.ball }, tee: true, strokes: 0, putts: 0, pens: 0, plug: false, done: false }); G.order = G.ps.slice().sort((a, b) => last(a) - last(b)); toast(`${holeName()}, par ${scene3.hole.par}`); return handOver(G.order[0]); } stance(true); if (G.mode === 'train') { G.club = P.CLUBS.find(c => c.id === '7i'); stance(); } const h = scene3.hole; if (G.mode === 'play') { toast(`${holeName()}, par ${h.par}`); say([`Par ${h.par}.`, Coach.line('tee')]); } }
+  /* Ghostlight and Wind Whisper are weather, not a blow: each says its name once a round, on a tee, and never both on one tee.
+     Fireflies when an evening round begins, the wind on the first tee where it blows near the top of what this level gets. lines = what the coach says after it */
+  function herald(lines) {
+    const h = G.hole, here = () => G.mode === 'play' && G.hole === h && G.phase === 'address', then = (ms, f) => setTimeout(() => here() && f(), ms);
+    then(400, () => {                              // by now the round knows if a storm is on
+      const p = mo.part, w = LV().wind; if (!G.told || G.told.of !== G.route) G.told = { of: G.route }; const ok = k => p[k] && !p[k].broken && !G.told[k]; let n = '';
+      if (G.tee && mo.on() && !p.storm.live && !dlg.open) n = Real.time.high < 25 && ok('ghostlight') ? 'ghostlight' : G.wind.s > w[0] + .7 * w[1] && ok('whisper') ? 'whisper' : '';
+      if (!n) return lines && say(lines); G.told[n] = true; mo.kit.words(...n === 'whisper' ? ['Wind Whisper', `${(G.wind.s * 3.6).toFixed(0)} km/h. Watch the petals`, '#ffb3c4', 2.2] : ['Ghostlight', 'The fireflies are out', '#cfe86a', 2.2]);
+      if (lines) then(500, () => say(lines));      // the shout is loading: speak() then waits for it to end
+    });
+  }
+  function startHole() { mount(set.course, G.route ? G.route[G.hole] : G.hole); G.strokes = G.putts = G.pens = G.wet = 0; G.plug = false; G.ball = { x: scene3.tee.x, z: scene3.tee.z }; G.ball.y = scene3.height(G.ball.x, G.ball.z); G.tee = true; if (me()) { const last = p => p.scores.length ? p.scores[p.scores.length - 1].n : 0; for (const p of G.ps) Object.assign(p, { ball: { ...G.ball }, tee: true, strokes: 0, putts: 0, pens: 0, plug: false, done: false }); G.order = G.ps.slice().sort((a, b) => last(a) - last(b)); toast(`${holeName()}, par ${scene3.hole.par}`); return handOver(G.order[0]); } stance(true); if (G.mode === 'train') { G.club = P.CLUBS.find(c => c.id === '7i'); stance(); } const h = scene3.hole; if (G.mode === 'play') { toast(`${holeName()}, par ${h.par}`); herald([`Par ${h.par}.`, Coach.line('tee')]); } }
 
   /* ---------- setting up a shot ---------- */
   function along(d) {        // the point d metres further up the hole from the ball
@@ -488,7 +499,7 @@
   /* hand over: nothing listens for a swing until the next player says they are ready */
   function handOver(p) {
     take(p); hand(); man.userData.player(p.i); ballM.material.color.set(LOOK[p.i][0]); V.last = null; stance(true); mates(); Input.arm(false); G.phase = 'wait'; G.live = null; say(`Player ${NUM[p.i]}. You're up.`);
-    const go = () => { dlg.close(); const m = Input.mode; (m === 'motion' || m === 'pad') && !tuned(m) ? practise(() => stance(true)) : stance(true); };
+    const go = () => { dlg.close(); const m = Input.mode; (m === 'motion' || m === 'pad') && !tuned(m) ? practise(() => stance(true)) : stance(true); herald(); };
     sheet(`<h2><i class="chip" style="background:${LOOK[p.i][2]}"></i>${tag(p)}, you're up</h2><p>${holeName()}, par ${scene3.hole.par}. Stroke ${p.strokes + 1}, ${Math.round(dist(p.ball, scene3.pin))} m to go.</p><table class="sc">${G.ps.map(q => `<tr${q === p ? ' class="on"' : ''}><td><i class="chip" style="background:${LOOK[q.i][2]}"></i>${tag(q)}</td><td>${q.done ? `in for ${q.scores[q.scores.length - 1].n}` : q.strokes ? `${q.strokes} played` : 'on the tee'}</td><td><b>${vsPar(total(q))}</b></td></tr>`).join('')}</table><div class="row"><button class="btn hot wide" data-a="next">Take my shot</button></div>`, { next: go }, true);
   }
   function board() {

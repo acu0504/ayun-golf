@@ -79,7 +79,7 @@ const Coach = (() => {
     acu: { down: 'Point it down lah, at the ball!', steep: 'Too steep lah! Point it out at the ball.', screen_left: 'Screen to your left lah, at the target.', screen_right: 'Screen to your right lah, at the target.', buttons_left: 'Buttons to your left lah, at the target.', buttons_right: 'Buttons to your right lah, at the target.', left: 'Twist left a bit.', right: 'Twist right a bit.', still: 'Okay, good. Don\'t move ah.' }
   }; for (const [w, L] of [['coach', LINES], ['acu', ACU]]) for (const k in AIM[w]) L['aim_' + k] = [AIM[w][k]];
   /* move names: Trainer Acu shouts them on every level, so they carry no swearing and sit in both packs. The hall and the echo are in the recording */
-  const MOVES = { bunker: 'Bunker Breakout!', showdown: 'Final Putt Showdown!', merdeka: 'Merdeka!', drive: 'Curve of Fury!', par: 'Par Punisher!', birdie: 'Birdie Barrage!', eagle: 'Eagle Annihilation!', albatross: 'Albatross Armageddon!', ace: 'One Shot Apocalypse!' };
+  const MOVES = { tiger: 'Apex Predator!', dragon: 'Dragon Drain!', cyclone: 'Category Five!', heist: 'The Great Ball Heist!', stink: 'Stink Bomb!', skybreaker: 'Skybreaker!', ghost: 'Ghostlight!', whisper: 'Wind Whisper!', bunker: 'Bunker Breakout!', showdown: 'Final Putt Showdown!', merdeka: 'Merdeka!', drive: 'Curve of Fury!', par: 'Par Punisher!', birdie: 'Birdie Barrage!', eagle: 'Eagle Annihilation!', albatross: 'Albatross Armageddon!', ace: 'One Shot Apocalypse!' };
   for (const L of [LINES, ACU]) for (const k in MOVES) L['ult_' + k] = [MOVES[k]];
   const VOICES = { coach: { name: 'Coach', lines: LINES }, acu: { name: 'Trainer Acu', lines: ACU } }; let who = 'coach';
   const used = {};
