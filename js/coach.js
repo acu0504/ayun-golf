@@ -78,7 +78,7 @@ const Coach = (() => {
     coach: { down: 'Point it down at the ball for me.', steep: 'That\'s a bit steep. Point it out towards the ball.', screen_left: 'Turn the screen to your left, so it faces the target.', screen_right: 'Turn the screen to your right, so it faces the target.', buttons_left: 'Turn the buttons to your left, so they face the target.', buttons_right: 'Turn the buttons to your right, so they face the target.', left: 'Twist it a little to the left.', right: 'Twist it a little to the right.', still: 'Good, that\'s it. Now keep still.' },
     acu: { down: 'Point it down lah, at the ball!', steep: 'Too steep lah! Point it out at the ball.', screen_left: 'Screen to your left lah, at the target.', screen_right: 'Screen to your right lah, at the target.', buttons_left: 'Buttons to your left lah, at the target.', buttons_right: 'Buttons to your right lah, at the target.', left: 'Twist left a bit.', right: 'Twist right a bit.', still: 'Okay, good. Don\'t move ah.' }
   }; for (const [w, L] of [['coach', LINES], ['acu', ACU]]) for (const k in AIM[w]) L['aim_' + k] = [AIM[w][k]];
-  /* move names: Trainer Acu shouts them on every level, so they carry no swearing and sit in both packs. The hall and the echo are in the recording */
+  /* move names: a warrior voice of their own shouts them on every level, so they carry no swearing and sit in both packs. The long echo is in the recording (its last 2.6 s, which the coach may talk over) */
   const MOVES = { tiger: 'Apex Predator!', dragon: 'Dragon Drain!', cyclone: 'Category Five!', heist: 'The Great Ball Heist!', stink: 'Stink Bomb!', skybreaker: 'Skybreaker!', ghost: 'Ghostlight!', whisper: 'Wind Whisper!', bunker: 'Bunker Breakout!', showdown: 'Final Putt Showdown!', merdeka: 'Merdeka!', drive: 'Curve of Fury!', par: 'Par Punisher!', birdie: 'Birdie Barrage!', eagle: 'Eagle Annihilation!', albatross: 'Albatross Armageddon!', ace: 'One Shot Apocalypse!' };
   for (const L of [LINES, ACU]) for (const k in MOVES) L['ult_' + k] = [MOVES[k]];
   const VOICES = { coach: { name: 'Coach', lines: LINES }, acu: { name: 'Trainer Acu', lines: ACU } }; let who = 'coach';
@@ -105,7 +105,7 @@ const Coach = (() => {
   async function shout(k, wait = .16) {
     if (cry) { const c = cry; cry = null; try { c.g.gain.setTargetAtTime(0, ac.currentTime, .05); c.s.stop(ac.currentTime + .3); } catch (e) { } if (!playing.length) Ambience.duck(false); } const t = MOVES[k]; if (!t || !ac || !packs[who]) return; const from = ac.currentTime, w = who, p = await packs[w], at = p && p.ix[t]; if (!at) return; turn++; hush();
     const b = await new Promise(ok => { const q = ac.decodeAudioData(p.b.slice(at[0], at[0] + at[1]), ok, () => ok(null)); q && q.catch && q.catch(() => { }); }); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(), go = Math.max(ac.currentTime + .01, from + wait); s.buffer = b; s.connect(g).connect(ac.destination); s.start(go);
-    const me = cry = { s, g, end: go + b.duration - 1.3 }; Ambience.duck(true); s.onended = () => { if (cry === me) { cry = null; if (!playing.length) Ambience.duck(false); } };
+    const me = cry = { s, g, end: go + b.duration - 2.6 }; Ambience.duck(true); s.onended = () => { if (cry === me) { cry = null; if (!playing.length) Ambience.duck(false); } };
   }
   function hush() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; Ambience.duck(false); }
   let last = 0;
