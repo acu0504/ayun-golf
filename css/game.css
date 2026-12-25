@@ -345,3 +345,9 @@ button.fit{display:inline-flex!important;align-items:center;justify-content:cent
 @media(orientation:landscape) and (max-height:560px){dialog[open]:has(.bdl){display:block;height:auto}.bdh{margin-right:-16px;padding-top:14px;border-radius:0}.bdl~.lbf{margin-right:-16px;padding:8px 16px 10px}}
 @media(max-width:350px){.bdl ul{grid-template-columns:1fr 1fr}}
 @media(orientation:landscape) and (max-height:560px){.bdl~.lbf .btn{flex:1}}@media(orientation:landscape) and (max-height:560px) and (max-width:700px){#home .more{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* fast forward and skip: they take the place of club and aim while the ball is moving */
+#ff{display:none;gap:6px;position:sticky;top:0;z-index:2}.fly #hud #ff{display:flex}.fly #hud #tools{display:none}
+#hud #ff button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;height:48px;border-radius:14px;background:#174d3d;color:var(--paper);font-size:17px;font-weight:780;font-stretch:88%;white-space:nowrap;transition:opacity .2s}#hud #ff svg{flex:none;width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#hud #ff #bSkip{background:var(--paper);color:var(--ink)}#hud #ff #bFast.on{background:var(--lime);color:var(--ink)}#hud #ff button:disabled{opacity:.4;cursor:default}
+@media(orientation:landscape) and (max-height:560px){#hud #ff button{height:44px;font-size:15px;gap:6px}}
