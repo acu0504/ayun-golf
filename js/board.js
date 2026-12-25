@@ -2,7 +2,7 @@
    A shared score holds the nickname, strokes, par, holes, level and the time. Nothing else is sent. */
 window.Board = (() => {
   const SHARED = 'truearc-1c883';      // the Firebase project's id. Not a secret: what anyone may do is decided by the rules kept there. Empty = this device only
-  const LEVELS = ['easy', 'real', 'tour', 'acu'], TOP = 20, KEY = 'ayun.board18', WAIT = 'ayun.board18.wait', SELF = 'ayun.board.me';
+  const LEVELS = ['easy', 'real', 'tour', 'acu', 'cup'], TOP = 20, KEY = 'ayun.board18', WAIT = 'ayun.board18.wait', SELF = 'ayun.board.me';
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const shared = !!SHARED && location.protocol !== 'file:' && !window.claude && !!(window.crypto && crypto.subtle);
   const BASE = `projects/${SHARED}/databases/(default)/documents`, API = `https://firestore.googleapis.com/v1/${BASE}`;
@@ -22,9 +22,11 @@ window.Board = (() => {
   /* ---------- scores ---------- */
   /* a board is a course, or a week of the tournament */
   const at = k => `${Week.is(k) ? 'weeks' : 'boards'}/${k}/scores`;
+  /* the tournament is played on its own fixed level only */
+  const fits = (k, l) => Week.is(k) ? l === 'cup' : LEVELS.includes(l);
   const order = (a, b) => a.s - b.s || a.t - b.t;
   const possible = r => Number.isInteger(r.s) && Number.isInteger(r.p) && r.h === 18 && r.s >= r.h * 2 && r.s <= r.h * 25;
-  const mine = k => (get(KEY, {})[k] || []).filter(r => r && typeof r.n === 'string' && Number.isFinite(r.s) && Number.isFinite(r.p) && LEVELS.includes(r.l)).sort(order);
+  const mine = k => (get(KEY, {})[k] || []).filter(r => r && typeof r.n === 'string' && Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l)).sort(order);
   /* one line for each name: a better round replaces the old one, a worse one changes nothing */
   function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); for (const w in all) if (Week.is(w) && +w < Week.n() - 1) delete all[w]; all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
 
@@ -45,11 +47,11 @@ window.Board = (() => {
     /* twenty lines at a time is all the rules allow. When some are left out (a repeated player, a rude name), the next lines fill the board, up to four times */
     let rows = [], from = null, docs = []; for (let i = 0; i < 4; i++) {
       const got = (await ask(`${API}/${at(k).slice(0, -7)}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }, { field: { fieldPath: '__name__' } }], limit: TOP, ...(from ? { startAt: { values: from, before: false } } : {}) } })).filter(x => x.document);
-      docs = docs.concat(got); rows = clean(docs); if (got.length < TOP || rows.length >= TOP) break; const d = got[got.length - 1].document; from = [d.fields.s, { referenceValue: d.name }];
+      docs = docs.concat(got); rows = clean(docs, k); if (got.length < TOP || rows.length >= TOP) break; const d = got[got.length - 1].document; from = [d.fields.s, { referenceValue: d.name }];
     }
     rows = rows.slice(0, TOP); seen[k] = { at: Date.now(), rows }; return rows;
   }
-  const clean = docs => docs.map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && LEVELS.includes(r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
+  const clean = (docs, k) => docs.map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
 
   return {
     LEVELS, shared, wrong, tidy, same, possible,
