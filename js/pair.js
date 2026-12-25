@@ -46,7 +46,7 @@ const Pair = (() => {
     /* one write at a time, and only the newest state */
     async function flush() {
       dirty = true; if (busy || over) return; busy = true;
-      while (dirty && !over) { dirty = false; try { await put(note()); fails = 0; net(true); } catch (e) { dirty = true; fails++; if (!live() && fails > 1) net(false); await new Promise(ok => { wake = ok; setTimeout(ok, Math.min(8000, 500 * 2 ** fails)); }); } }
+      while (dirty && !over) { dirty = false; try { await put(note()); fails = 0; if (navigator.onLine !== false) net(true); } catch (e) { dirty = true; fails++; if (!live() && fails > 1) net(false); await new Promise(ok => { wake = ok; setTimeout(ok, Math.min(8000, 500 * 2 ** fails)); }); } }
       busy = false;
     }
     const send = () => { if (live()) { try { ch.send(note()); return; } catch (e) { } } flush(); };
