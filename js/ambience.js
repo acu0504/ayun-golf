@@ -7,7 +7,7 @@
    Ambience.level = 'normal' | 'low' | 'off'    the player's setting
    Ambience.wind = metres per second            Ambience.evening = true or false            Ambience.duck(true) softens it while the coach talks */
 const Ambience = (() => {
-  const LEVEL = { normal: 1, low: .4, off: 0 }, made = {}; let ac = null, out = null, bed = null, fx = null, breeze = null, birds = null, night = null, on = false, level = 'normal', wind = 2, evening = false, ducked = false, timer = 0, due = 0, gust = 0, kept = null;
+  const LEVEL = { normal: 1, low: .4, off: 0 }, made = {}; let ac = null, out = null, bed = null, fx = null, breeze = null, birds = null, night = null, on = false, level = 'normal', wind = 2, evening = false, ducked = false, timer = 0, due = 0, gust = 0, kept = null, alps = false;
   const rand = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
   const buffer = (key, secs, fill) => { const id = key; if (made[id] && made[id].sampleRate === ac.sampleRate) return made[id]; const n = Math.ceil(secs * ac.sampleRate), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); fill(d, ac.sampleRate, n); return made[id] = b; };
   const level01 = (d, peak) => { let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= peak / m; };
@@ -27,11 +27,11 @@ const Ambience = (() => {
     else { const n = 1 + Math.floor(Math.random() * 5); call('robin' + n, near, pan, 0, rand(.97, 1.03)); if (Math.random() < .3) call('robin' + (n % 5 + 1), near * .3, -pan, rand(2.8, 4.5)); }      // now and then another one answers
   }
   function tick() {                              // the wind swells and drops, leaves stir in a gust, and the next bird
-    if (!on || !ac || ac.state !== 'running') return; const t = ac.currentTime; beds(); if (breeze && t >= gust) { const k = Math.min(1, .12 + wind / 9) * rand(.4, 1.25); gust = t + rand(2.5, 6); breeze.g.gain.setTargetAtTime(.42 * k, t, 1.5); breeze.f.frequency.setTargetAtTime(500 + 2600 * k, t, 1.7); if (k > .5 && Math.random() < .5) Sounds.any('leaves', 3, { gain: .1 * k, pan: rand(-.8, .8), when: rand(.5, 1.5), rate: rand(.7, .9), dest: bed }); }
-    if (t >= due && !ducked) { bird(); due = t + rand(5, evening ? 18 : 13); }
+    if (!on || !ac || ac.state !== 'running') return; const t = ac.currentTime; beds(); if (breeze && t >= gust) { const k = Math.min(1, (alps ? .3 : .12) + wind / 9) * rand(.4, 1.25); gust = t + rand(2.5, 6); breeze.g.gain.setTargetAtTime(.42 * k, t, 1.5); breeze.f.frequency.setTargetAtTime(500 + 2600 * k, t, 1.7); if (k > .5 && Math.random() < .5) Sounds.any('leaves', 3, { gain: .1 * k, pan: rand(-.8, .8), when: rand(.5, 1.5), rate: rand(.7, .9), dest: bed }); }
+    if (t >= due && !ducked && !alps) { bird(); due = t + rand(5, evening ? 18 : 13); }
   }
   /* starts whatever should be playing and has arrived */
-  function beds() { if (!breeze) breeze = loop('breeze', .06, 700); if (!evening && !birds) birds = loop('birds', .2); if (evening && !night) night = loop('night', .22); if (evening && birds) { end(birds); birds = null; } if (!evening && night) { end(night); night = null; } }
+  function beds() { if (!breeze) breeze = loop('breeze', .06, 700); if (!evening && !alps && !birds) birds = loop('birds', .2); if (evening && !alps && !night) night = loop('night', .22); if ((evening || alps) && birds) { end(birds); birds = null; } if ((!evening || alps) && night) { end(night); night = null; } }
   const want = () => LEVEL[level] * (ducked ? .3 : 1);
   function apply(slow = .25) { if (!ac) return; bed.gain.setTargetAtTime(on && !document.hidden ? want() * .75 : 0, ac.currentTime, slow); fx.gain.setTargetAtTime(LEVEL[level], ac.currentTime, .05); }
   function quiet() { clearInterval(timer); timer = 0; clearTimeout(kept); kept = setTimeout(() => { if (on && level !== 'off' && !document.hidden) return; [breeze, birds, night].forEach(end); breeze = birds = night = null; }, 1500); }
@@ -69,5 +69,6 @@ const Ambience = (() => {
   const CROWD = { claps: ['claps', 'claps2'], sigh: ['aww'], ooh: ['ooh', 'ooh2'] };
   function crowd(kind, loud = .3) { if (!ac || level === 'off') return; const l = CROWD[kind], n = l[Math.floor(Math.random() * l.length)]; Sounds.need(n).then(ok => ok && Sounds.play(n, { gain: loud, rate: rand(.96, 1.04), pan: rand(-.4, .4), dest: fx })); }
   addEventListener('visibilitychange', wake);
-  return { start, stop, hit, crowd, LEVELS: { normal: 'On', low: 'Low', off: 'Off' }, HITS, get ducked() { return ducked; }, duck(v) { if (ducked === !!v) return; ducked = !!v; apply(.3); }, get level() { return level; }, set level(v) { level = LEVEL[v] == null ? 'normal' : v; wake(); }, get wind() { return wind; }, set wind(v) { wind = Math.max(0, +v || 0); }, get evening() { return evening; }, set evening(v) { if (evening === !!v) return; evening = !!v; wake(); }, get playing() { return !!timer; } };
+  return { start, stop, hit, crowd, LEVELS: { normal: 'On', low: 'Low', off: 'Off' }, HITS, get ducked() { return ducked; }, duck(v) { if (ducked === !!v) return; ducked = !!v; apply(.3); }, get level() { return level; }, set level(v) { level = LEVEL[v] == null ? 'normal' : v; wake(); }, get wind() { return wind; }, set wind(v) { wind = Math.max(0, +v || 0); }, get evening() { return evening; }, get alps() { return alps; }, set alps(v) { if (alps === !!v) return; alps = !!v; wake(); },      // in the mountains: only the wind, no tropical birds or insects
+    set evening(v) { if (evening === !!v) return; evening = !!v; wake(); }, get playing() { return !!timer; } };
 })();

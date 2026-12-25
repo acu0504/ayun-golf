@@ -34,5 +34,5 @@ const Real = (() => {
   const run = v => { if (v === running) return; running = v; if (touch) note(v && !document.hidden); }; addEventListener('pagehide', () => note(false)); document.addEventListener('visibilitychange', () => { if (touch && running) note(!document.hidden); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
   if (fell) { pick.safe = VER || ''; save(); }
-  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { return TIMES[held || pick.time]; }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
+  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { const k = held || pick.time; return Worlds.light(k, TIMES[k]); }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
 })();

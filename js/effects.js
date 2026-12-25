@@ -14,12 +14,13 @@ float wideShade(){return mix(1.,getShadow(directionalShadowMap[1],directionalLig
 		#endif`);
   /* haze: thicker with distance, warmer towards the sun */
   C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogV=mvPosition.xyz;\n#endif';
-  C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform vec3 uSun;varying vec3 vFogV;\n#endif';
+  C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform vec3 uSun;uniform float uHz;varying vec3 vFogV;\n#endif';
   C.fog_fragment = `#ifdef USE_FOG
-{float fd=length(vFogV);vec3 fv=vFogV/max(fd,.001);float up=(vec4(fv,0.)*viewMatrix).y;float ff=1.-exp(-pow(fd*.00062,1.25));ff*=1.-.35*smoothstep(0.,.25,up);
+{float fd=length(vFogV);vec3 fv=vFogV/max(fd,.001);float up=(vec4(fv,0.)*viewMatrix).y;float ff=1.-exp(-pow(fd*(.00062+uHz),1.25));ff*=1.-.35*smoothstep(0.,.25,up);
 float fk=max(dot(fv,(viewMatrix*vec4(uSun,0.)).xyz),0.);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(vec3(1.),vec3(1.75,1.3,.86),pow(fk,5.)*.75),min(ff,.97));}
 #endif`;
   for (const k in T.ShaderLib) if (T.ShaderLib[k].uniforms.fogColor) T.ShaderLib[k].uniforms.uSun = { value: SUN }; T.UniformsLib.fog.uSun = { value: SUN };
+  for (const k in T.ShaderLib) if (T.ShaderLib[k].uniforms.fogColor) T.ShaderLib[k].uniforms.uHz = { value: 0 }; T.UniformsLib.fog.uHz = { value: 0 };      // Worlds.use() thins the haze where the air is clear
 
   /* still water shows the far bank: the course is drawn once more from below the surface, small, for the nearest pool in view */
   const blank = new T.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
