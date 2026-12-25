@@ -36,9 +36,10 @@ window.Live = (() => {
   const seats = d => list4(d && d.seats).map((s, i) => [s, i]).filter(([s, i]) => s && i < MAX && typeof s.u === 'string');
   function view(d, mine, ping = 0) {
     const f = d.info, n = holes(f.l), l = seats(d), first = [...l].sort((a, b) => a[0].j - b[0].j), host = first.find(([s]) => here(s)) || first.find(([s]) => !s.z) || first[0];
+    const names = {}, name = (s, i) => { const a = called(s.m, i), k = Board.same ? Board.same(a) : a; names[k] = (names[k] || 0) + 1; return names[k] > 1 ? `${a.slice(0, 10)} ${names[k]}` : a; };      // two players with one nickname
     return {
       s: f.st, course: f.c, nine: f.k, long: !!f.l, level: f.v, open: !!f.o, seed: f.seed, startedAt: f.go || 0, hostId: host ? host[0].u : '',
-      players: l.filter(([s]) => f.st === 'play' || !s.z).map(([s, i]) => { const scores = nums(s.s).slice(0, n); return { id: s.u, i, name: called(s.m, i), me: s.u === mine, host: !!host && s === host[0], ready: s.r === f.e, here: here(s), left: !!s.z, ping: s.u === mine ? ping : s.g > 0 ? s.g : 0, scores, shot: s.h ? { h: s.h.h, k: s.h.k, x: s.h.x, z: s.h.z } : null, done: scores.length === n }; })
+      players: l.filter(([s]) => f.st === 'play' || !s.z).map(([s, i]) => { const scores = nums(s.s).slice(0, n); return { id: s.u, i, name: name(s, i), me: s.u === mine, host: !!host && s === host[0], ready: s.r === f.e, here: here(s), left: !!s.z, ping: s.u === mine ? ping : s.g > 0 ? s.g : 0, scores, shot: s.h ? { h: s.h.h, k: s.h.k, x: s.h.x, z: s.h.z } : null, done: scores.length === n }; })
     };
   }
 
@@ -105,7 +106,7 @@ window.Live = (() => {
     const full = () => data.v && data.v.info && my.s.length >= holes(data.v.info.l);
     function end() { if (over) return; close(); if ((get() || {}).u === me.u) put(null); fire('end'); }
     function close() { over = true; if (src) src.close(); src = null; clearTimeout(again); clearInterval(beat); clearInterval(tick); clearInterval(pinger); for (const [t, e, f] of ears) t.removeEventListener(e, f); }
-    function show() { if (over) return; if (!data.v || !data.v.info) return end(); const s = list4(data.v.seats)[i]; if (!s || s.u !== me.u) return end(); const v = view(data.v, me.u, ping), t = JSON.stringify(v); if (t === last) return; last = t; r.state = v; fire('change', v); }
+    function show() { if (over) return; if (!data.v || !data.v.info) return end(); const s = list4(data.v.seats)[i]; if (!s || s.u !== me.u) return end(); const v = view(data.v, me.u, ping), own_ = v.players.find(p => p.me); if (own_ && v.s === 'play' && my.s.length > own_.scores.length) { own_.scores = [...my.s]; own_.done = my.s.length === holes(v.long); } const t = JSON.stringify(v); if (t === last) return; last = t; r.state = v; fire('change', v); }
 
     /* ---------- writing: one at a time, always the whole seat, so a repeat does no harm ---------- */
     let dirty = false, pump = null, jobs = [], woke = null; const nap = ms => new Promise(ok => { woke = ok; setTimeout(ok, ms); });
@@ -117,17 +118,17 @@ window.Live = (() => {
         const moved = next && next.e !== info.e; if (moved && my.r === info.e) my.r = next.e; const { go, ...rest } = next || {}, body = { [`keys/${code}/${i}`]: await own(me.secret, i, n + 1, true), [`rooms/${code}/seats/${i}`]: { n: n + 1, u: me.u, m: my.m, j: mine.j, b: TS, r: my.r, z: my.z, g: ping, s: play ? line(my.s) : '', h: play ? my.h : null } };
         if (next) body[`rooms/${code}/info`] = { ...rest, ...(go ? { go } : {}), q: next.st === 'wait' && next.o ? next.t : 0, by: String(i) };
         const sent = body[`rooms/${code}/seats/${i}`], done = () => { bad = slow = 0; if (job) { data.v.info = { ...next, ...(next.go ? { go: now() } : {}) }; jobs.shift(); job.ok(); show(); } if (play && full() && sent.s === line(my.s) && (get() || {}).u === me.u) put(null); };
-        try { await patch(body); n++; done(); } catch (e) {
+        try { await patch(body); n++; done(); const k = n, line_ = src; setTimeout(() => { const s = data.v && list4(data.v.seats)[i]; if (!over && line_ && src === line_ && s && s.u === me.u && s.n < k) drop(); }, 7000); } catch (e) {
           let d; try { d = await read(code); } catch (x) { dirty = true; await nap(Math.min(8000, 700 << slow++)); if (my.z && slow > 2) return; continue; }
           const s = d && d.info && list4(d.seats)[i]; if (!s || s.u !== me.u) { jobs.splice(0).forEach(j => j.no(fail('none'))); if (d) data.v = d; else data.v = null; end(); return; }
           data.v = d; if (s.n > n) { const landed = s.n === n + 1 && s.s === sent.s && s.z === sent.z && s.r === sent.r && (!next || d.info.st === next.st && ['c', 'k', 'l', 'v', 'o', 'e'].every(k => d.info[k] === next[k])); n = s.n; if (landed) done(); else dirty = true; show(); continue; }
-          if (refused(e)) { if (job && d.info.st !== 'wait') { jobs.shift(); job.no(fail('started')); } if (nums(s.s).length > my.s.length) my.s = nums(s.s); if (++bad > 3) { if (job) { jobs.shift(); job.no(e); } console.warn('match', e.message); if (!jobs.length) { dirty = false; return; } bad = 0; } }
+          if (refused(e)) { if (job && d.info.st !== 'wait') { jobs.shift(); job.no(fail('started')); } const told = nums(s.s); if (!line(my.s).startsWith(s.s)) { my.s = told.concat(my.s.slice(told.length)); save(); } if (++bad > 3) { if (job) { jobs.shift(); job.no(e); } console.warn('match', e.message); if (!jobs.length) { dirty = false; return; } bad = 0; } }
           dirty = true; await nap(Math.min(8000, 400 << slow++)); show();
         }
       }
     }
     /* holes already told stay as they were told */
-    function score(l) { if (!Array.isArray(l) || l.length <= my.s.length) return pump || Promise.resolve(); my.s = my.s.concat(l.slice(my.s.length)).slice(0, holes(data.v.info.l)); save(); return push(); }
+    function score(l) { if (!Array.isArray(l) || l.length <= my.s.length) return pump || Promise.resolve(); my.s = my.s.concat(l.slice(my.s.length)).slice(0, holes(data.v.info.l)); save(); show(); return push(); }
     let shotT = 0, shotAt = 0; const near = v => Math.max(-20000, Math.min(20000, Math.round((+v || 0) * 100) / 100));
     function shot(q) { my.h = { h: Math.max(0, Math.min(17, q.h | 0)), k: Math.max(0, Math.min(99, q.k | 0)), x: near(q.x), z: near(q.z) }; clearTimeout(shotT); const w = shotAt + 1000 - Date.now(), go = () => { shotAt = Date.now(); if (!over) push(); }; w > 0 ? shotT = setTimeout(go, w) : go(); }
     async function leave() { if (over) return; my.z = true; put(null); clearTimeout(shotT); woke && woke(); const p = push(); await Promise.race([p.then(() => dirty && pump), wait(2500)]); if (!over) close(); }
@@ -155,7 +156,7 @@ window.Live = (() => {
     const pinger = setInterval(gauge, 6000); ask(`rooms/${code}/info/st`).catch(() => { }).then(gauge);      // the first question only opens the line
     const wake = () => { if (over || document.hidden) return; if (woke) woke(); push(); if (!src || Date.now() - heard > 35000) { tries = 0; drop(); } }, gone = () => { if (!over && src) drop(); };
     const ears = [[document, 'visibilitychange', wake], [window, 'online', wake], [window, 'pageshow', wake], [window, 'offline', gone]]; for (const [t, e, f] of ears) t.addEventListener(e, f);
-    const beat = setInterval(() => document.hidden || push(), BEAT), tick = setInterval(() => { if (Date.now() - heard > 75000) { heard = Date.now(); drop(); } show(); }, 3000);
+    const beat = setInterval(() => document.hidden || push(), BEAT), tick = setInterval(() => { if (Date.now() - heard > 42000) { heard = Date.now(); drop(); } show(); }, 3000);
     last = JSON.stringify(r.state); if (data.v.info.st !== 'play' || !full()) save(); listen(); if (mine.z || old.length > was.length || now() - mine.b > 10000) push(); return r;
   }
 

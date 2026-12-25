@@ -1,0 +1,12 @@
+/* challenge a friend by link (js/duel.js) */
+#duel label{display:block;margin:0 0 4px;font-weight:700}#duel label small{font-weight:500;color:var(--mute);font-size:14px}
+#duel input{width:100%;min-height:48px;margin:0 0 12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+#duel #dul{background:#eef2e4;color:var(--mute);text-overflow:ellipsis}#duel #dum{min-height:2.8em;margin:0 0 10px;font-size:14px;line-height:1.4;color:var(--mute)}#duel #dum.warn{color:#a3141d;font-weight:650}
+.dub{display:flex;gap:8px;margin-bottom:8px}.dub .btn{flex:1;padding:0 12px}
+.du-t{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 10px;padding:8px 14px;border-radius:14px;background:var(--deep);color:#e6efdc;font-size:18px;font-weight:650}.du-t b{font-size:58px;line-height:1;font-weight:880;font-stretch:84%;color:var(--lime);font-variant-numeric:tabular-nums}
+dialog .du-r{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px;padding:0}.du-r li{margin:0;padding:12px;border-radius:14px;background:#eef2e4;text-align:center}.du-r .w{background:var(--lime)}.du-r span{display:block;font-weight:700;overflow-wrap:anywhere}.du-r b{display:block;font-size:56px;line-height:1;font-weight:880;font-stretch:84%;font-variant-numeric:tabular-nums}
+.du-n{text-align:center;font-weight:650}
+@media(orientation:landscape) and (max-height:560px){.du-t b,.du-r b{font-size:40px}.du-r li{padding:8px}#duel #dum{min-height:1.4em}#duel input{min-height:42px;margin-bottom:8px}}
+@media(orientation:landscape) and (max-height:560px){.du-r~.row{flex-wrap:nowrap}.du-r~.row .btn{width:auto;flex:1 1 auto;padding:0 10px}#duel{width:min(600px,calc(100vw - 24px));padding:14px 18px}#duel[open]{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#duel>h2,#duel>p{grid-column:1/-1}#duel>label:nth-of-type(1){grid-area:3/1}#duel>#dun{grid-area:4/1}#duel>label:nth-of-type(2){grid-area:3/2}#duel>#dul{grid-area:4/2}#duel .dub,#duel>.wide{margin:0}}
+@media(orientation:landscape) and (max-height:560px) and (max-width:640px){dialog:has(.du-t) .su-f .btn{padding:0 10px;min-width:0}}
+@media(orientation:landscape) and (max-height:560px){.du-r~.row{position:sticky;bottom:-20px;margin:0 -20px -20px;padding:8px 20px 14px;background:var(--paper)}}
