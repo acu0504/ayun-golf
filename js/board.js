@@ -53,6 +53,9 @@ window.Board = (() => {
   }
   const clean = (docs, k) => docs.map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
 
+  /* a round that is still waiting to be sent shows on this device's view of the board already */
+  const withMine = (k, rows) => { const w = get(WAIT, []).filter(x => x[0] === k && !refused.has(k + '|' + same(x[1].n))).map(x => x[1]); return w.length ? [...rows, ...w].sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i).slice(0, TOP) : rows; };
+
   return {
     LEVELS, shared, wrong, tidy, same, possible,
     /* a finished round. rows: [{ n, s, p, h }] */
@@ -60,6 +63,6 @@ window.Board = (() => {
     /* names this device has put on a board, so a player finds their own line */
     names: k => mine(k).map(r => same(r.n)),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
-    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: await fetchTop(k, had && sent), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
+    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: withMine(k, await fetchTop(k, had && sent)), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
 })();

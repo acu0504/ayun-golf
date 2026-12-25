@@ -18,9 +18,11 @@
     tour: { name: 'Expert', off: 40, text: 'Forgives 40% of a mistake.', tight: .75, hand: 1.3, show: .6, pull: .4, strike: 1.3, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 },
     acu: { name: 'Trainer Acu', off: 25, text: 'Forgives only 25%. Swears at every mistake.', tight: .65, hand: 1.6, show: .75, pull: .25, strike: 1.35, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 }
   };
-  /* the weekly tournament: one level for everyone. It stays out of the lists, so nobody can pick it or change it. set.was keeps the player's own level until the round is left */
+  /* the weekly tournament: one level for everyone. It stays out of the lists, so nobody can pick it or change it. set.was keeps the player's own level, course and holes until the tournament is left */
   Object.defineProperty(LEVEL, 'cup', { value: { name: 'Tournament', off: 20, tight: .65, hand: 1.6, show: .8, pull: .2, strike: 1.4, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 } });
-  let cup = false; const uncup = () => { cup = false; if (set.was) { set.level = set.was; delete set.was; save(); } }; if (set.was) { set.level = set.was; delete set.was; }
+  let cup = false, going = false; const mineBack = () => { const w = typeof set.was === 'string' ? { level: set.was } : set.was; delete set.was; if (w) { const { course, ...q } = w; Object.assign(set, q); return course; } };
+  const cupUp = () => { cup = true; set.was = set.was || { level: set.level, course: set.course, long: !!set.long, nine: { ...set.nine } }; set.long = true; set.nine = { ...set.nine, [Week.course()]: 0 }; save(); };
+  const uncup = () => { cup = false; if (!set.was) return; const c = mineBack(); save(); level(); if (c) choice(c); }; { const c = mineBack(); if (c) set.course = c; }
   if (!LEVEL[set.level]) set.level = 'real'; const LV = () => LEVEL[set.level], pro = () => set.level === 'tour' || set.level === 'acu' || set.level === 'cup', level = () => { Swing.strict(LV().tight); Coach.be(set.level === 'acu' ? 'acu' : 'coach'); }; level(); const bestKey = () => set.level === 'easy' ? 'best' : 'best.' + set.level;
   const PUTT = P.CLUBS.find(c => c.putt), small = Math.min(innerWidth, innerHeight) < 700, quality = !Real.lite;
   let list = [], raw = {}, scene3 = null, room = null, link = null;
@@ -162,7 +164,7 @@
     const c = info(set.course); if (!c) return; const l = nines(), k = nine(), q = long() ? [l[k], l[(k + 1) % l.length]] : [l[k]], add = f => q.reduce((a, n) => a + (n[f] || c[f]), 0), best = store.get(bestKey(), {})[roundKey()], cell = (t, v) => `<span>${t}<b>${v}</b></span>`;
     $('#nowc').innerHTML = `<h2>${esc(c.title)}</h2><p><span>${esc(c.place)}</span>${l.length > 1 ? `<b>${esc(q.map(n => n.name).join(' and '))}</b>` : ''}</p><div class="cells">${cell('Holes', route().length)}${cell('Par', add('par'))}${cell('Metres', add('len').toLocaleString('en'))}${cell('Your best', best || 'None yet')}</div>`; weekCard();
   }
-  $('#dlg').addEventListener('close', () => { if (G.mode === 'home') now(); });
+  $('#dlg').addEventListener('close', () => { if (G.mode !== 'home') return; if (cup && !going && !dlg.open) uncup(); now(); });      // backed out of the tournament: the player's own choices return
   /* the weekly tournament (js/week.js): its card on the first screen. Everyone plays the same 18, from the first nine on, at 20% forgiveness */
   function weekCard() { const c = info(Week.course()), b = $('#wk'); if (!c) return; b.innerHTML = `<img src="${pic(c.id, 'a_s')}" alt=""><span><small><span style="padding:0">Weekly tournament</span><span style="padding:0">${Week.left()}</span></small><b>${esc(c.title)}</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`; b.hidden = false; }
   $('#wk').onclick = () => { audio(); leaders({ wk: Week.n() }); };
@@ -265,8 +267,9 @@
   const hand = () => { V.left = (me() ? me().hand : set.hand) === 'left'; Input.set({ left: V.left }); man.userData.who(me() ? me().who : set.who); }; hand();
 
   /* ---------- starting ---------- */
-  async function enter(mode) { if (mode === 'play') dispatchEvent(new Event('truearc:round')); try { await course(set.course); } catch (e) { return toast('The course did not load. Check your connection.'); } await veil(set.course, 'b', info(set.course).title); G.mode = mode; Ambience.level = set.sound; Ambience.evening = Real.time.high < 25; Ambience.start(ac); $('#home').hidden = true; $('#hud').hidden = false; $('#hud').className = mode; document.body.className = mode; $('#card').hidden = true; G.swings = []; G.scores = []; for (const p of G.ps) { p.scores = []; p.swings = []; } G.route = mode === 'train' ? null : route(); G.easiest = 9; if (cup && mode === 'play') { G.week = Week.n(); set.was = set.was || set.level; set.level = 'cup'; save(); } else { uncup(); G.week = 0; } level(); G.hole = mode === 'train' ? showcase() : 0; V.last = null; man.visible = manShade.visible = ballM.visible = shade.visible = true; if (mode === 'train') drill(G.drill); sizeArc(); pct(80); try { startHole(); } finally { pct(100); setTimeout(() => $('#load').classList.add('off'), 250); } }
-  $('#bPlay').onclick = () => { audio(); cup = false; who(() => choose(() => enter('play'))); }; $('#bTrain').onclick = () => { audio(); cup = false; G.ps = []; choose(() => enter('train')); };
+  async function enter(mode) { going = true; try { return await enter2(mode); } finally { going = false; if (cup && G.mode === 'home') uncup(); } }
+  async function enter2(mode) { if (mode === 'play') dispatchEvent(new Event('truearc:round')); try { await course(set.course); } catch (e) { return toast('The course did not load. Check your connection.'); } await veil(set.course, 'b', info(set.course).title); G.mode = mode; Ambience.level = set.sound; Ambience.evening = Real.time.high < 25; Ambience.start(ac); $('#home').hidden = true; $('#hud').hidden = false; $('#hud').className = mode; document.body.className = mode; $('#card').hidden = true; G.swings = []; G.scores = []; for (const p of G.ps) { p.scores = []; p.swings = []; } G.route = mode === 'train' ? null : route(); G.easiest = 9; if (cup && mode === 'play') { G.week = Week.n(); set.level = 'cup'; save(); } else { cup = false; G.week = 0; } level(); G.hole = mode === 'train' ? showcase() : 0; V.last = null; man.visible = manShade.visible = ballM.visible = shade.visible = true; if (mode === 'train') drill(G.drill); sizeArc(); pct(80); try { startHole(); } finally { pct(100); setTimeout(() => $('#load').classList.add('off'), 250); } }
+  $('#bPlay').onclick = () => { audio(); uncup(); who(() => choose(() => enter('play'))); }; $('#bTrain').onclick = () => { audio(); uncup(); G.ps = []; choose(() => enter('train')); };
   $('#bQuit').onclick = () => { if (G.mode === 'play' && G.scores.length + G.strokes > 0) sheet('<h2>Leave this round?</h2><p>Your score for this round will not be kept. Your swing history stays.</p><div class="row"><button class="btn hot" data-a="y">Leave</button><button class="btn" data-a="n">Keep playing</button></div>', { y() { dlg.close(); home(); }, n() { dlg.close(); } }); else home(); };
   $('#bInput').onclick = () => { audio(); choose(); };
   /* full screen where the browser allows it. iPhones only do it for games added to the Home Screen, so there it shows how */
@@ -631,7 +634,7 @@
       <div id="lbt" aria-live="polite" aria-busy="true"><p class="wait">Loading scores...</p></div><div class="lbf">${q.done ? '<button class="btn" data-a="share">Share my score</button>' : past ? '' : `<button class="btn hot" data-a="play">Play ${q.wk ? 'the tournament' : 'this course'}</button>`}<button class="btn${q.done ? ' hot' : ''}" data-a="x">${q.done ? 'Finish' : 'Close'}</button></div>`, { share: shareRound,
       x() { dlg.close(); if (q.done) home(); }, 
       /* the same course, set to 18 holes, ready to start */
-      async play() { set.long = true; if (q.wk) set.nine = { ...set.nine, [q.id]: 0 }; save(); dlg.close(); await choice(q.id); drawPick(); if (!q.wk) return $('#bPlay').click(); audio(); cup = true; who(() => choose(() => enter('play'))); }
+      async play() { if (q.wk) { const up = async () => { going = true; cupUp(); try { await choice(Week.course()); } finally { going = false; } }; audio(); going = true; dlg.close(); await up(); drawPick(); return who(() => choose(async () => { if (!cup) await up(); enter('play'); })); } set.long = true; save(); dlg.close(); await choice(q.id); drawPick(); $('#bPlay').click(); }
     }, q.done);
     dlg.querySelectorAll('.lbh select').forEach(e => { e.onchange = () => { q[e.dataset.s] = e.value; leaders(q); const n = dlg.querySelector(`[data-s=${e.dataset.s}]`); n && n.focus({ preventScroll: true }); }; });
     const box = $('#lbt'), here = Board.names(key); Board.top(key).then(({ rows, all, failed, waiting, late, refused = [] }) => {
@@ -665,7 +668,7 @@
   function screenLink() {
     link.on('live', m => { if (G.phase === 'address' && m.data) { const s = { th: num(m.data.th, -200, 400), dev: num(m.data.dev, -60, 60) }; V.live = s; V.trail.push([s.th, s.dev]); man.userData.set(s.th, V.left); } });
     link.on('swing', m => { const r = clean(m.data && m.data.r); V.live = null; V.trail = []; if (r && !!r.putt === !!G.club.putt && G.phase === 'address') shot(r); else if (G.phase === 'address') sendCtx(); else if (link) link.emit('ctx', { busy: true }).catch(() => { }); });
-    link.on('hello', () => { V.mode = 'motion'; Input.stop(); dlg.open && dlg.close(); if (G.mode === 'home') sheet('<h2>Phone connected</h2><div class="row"><button class="btn hot" data-a="t">Train my arc</button><button class="btn" data-a="p">Play a round</button></div>', { t() { dlg.close(); cup = false; enter('train'); }, p() { dlg.close(); cup = false; enter('play'); } }); else stance(); });
+    link.on('hello', () => { V.mode = 'motion'; Input.stop(); dlg.open && dlg.close(); if (G.mode === 'home') sheet('<h2>Phone connected</h2><div class="row"><button class="btn hot" data-a="t">Train my arc</button><button class="btn" data-a="p">Play a round</button></div>', { t() { dlg.close(); uncup(); enter('train'); }, p() { dlg.close(); uncup(); enter('play'); } }); else stance(); });
     link.on('gone', () => { link = null; Input.mode || (V.mode = 'touch'); V.live = null; V.trail = []; if (G.mode !== 'home' && !dlg.open) choose(); toast('The phone disconnected'); });
   }
   function phoneSide() {
