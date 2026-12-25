@@ -12,7 +12,7 @@ TrueArc is not open source. See [LICENSE.txt](LICENSE.txt).
 
 ## Privacy
 
-The game has no accounts, cookies or ads. Settings and swing scores are saved only in the player's own browser. If a player adds a nickname to the shared leaderboard, the nickname, strokes, par, number of holes and time are kept in Google Firebase, where everyone can see them. [GoatCounter](https://www.goatcounter.com) counts visits and rounds started, and nothing about the player or their swings. A content security policy in `index.html` stops the page from contacting any site that isn't listed there, and camera video and swing data stay on the device.
+The game has no accounts, cookies or ads. Settings and swing scores are saved only in the player's own browser. If a player adds a nickname to the shared leaderboard, the nickname, strokes, par, number of holes and time are kept in Google Firebase, where everyone can see them. An online match also uses Firebase to share the players' nicknames and scores while it is played. [GoatCounter](https://www.goatcounter.com) counts visits and rounds started, and nothing about the player or their swings. A content security policy in `index.html` stops the page from contacting any site that isn't listed there, and camera video never leaves the device. Swing data stays on it too, except when a phone is used as the club for a laptop: then each swing's readings go to the laptop, directly on a shared network and otherwise through Google Firebase, under a random name and without the player's name.
 
 ## Credits
 

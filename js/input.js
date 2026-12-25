@@ -103,6 +103,7 @@ const Input = (() => {
   function stopCam() { cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ArcView.v.cam = null; }
   function touch() { stopCam(); Pad.close(); make('touch'); ArcView.touch({ get det() { return det; }, armed: () => armed, hint: m => h.hint(m), begin: () => { }, sample: s => { det.feed(s); if (det.state !== 'idle') h.live(s); }, end: () => { if (det.state === 'through') { const s = det.s; det.reset(); h.finish(s); } else if (det.state !== 'idle') det.cancel('lift'); } }); }
   async function lock() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
+  document.addEventListener('visibilitychange', () => { if (mode && !document.hidden) lock(); });      // a browser drops the lock whenever the page is hidden
   return {
     on: x => h = x, start: (m, note = () => { }) => m === 'motion' ? motion() : m === 'pad' ? pad() : m === 'stick' ? stick(note) : m === 'camera' ? camera(note) : Promise.resolve(touch()),
     stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
