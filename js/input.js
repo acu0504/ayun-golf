@@ -82,25 +82,45 @@ const Input = (() => {
     catch (e) { throw fail(e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera was not allowed. If you just allowed it, tap Camera once more. If you opened this inside another app, use Safari or Chrome instead.'); }
     stopCam(); stream = s; video.srcObject = s; await video.play().catch(() => { });
     try {
-      if (!landmarker) {
-        note('Loading body tracking'); const V = await import(VENDOR + 'vision_bundle.mjs');
-        const model = await bytes(VENDOR + 'pose_landmarker_lite.task', n => note(`Loading body tracking, ${(n / 1048576).toFixed(1)} of 5.5 MB`));
-        note('Starting body tracking'); const files = { wasmLoaderPath: VENDOR + 'vision_wasm_internal.js', wasmBinaryPath: VENDOR + 'vision_wasm_internal.wasm' };
-        const go = d => V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model.slice(), delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .5, minTrackingConfidence: .4 });
-        landmarker = Real.touch ? await go('CPU').catch(() => go('GPU')) : await go('GPU').catch(() => go('CPU'));      // on a phone the graphics memory is already full of golf course
+      if (!landmarker && !body) {
+        const load = tell => bytes(VENDOR + 'pose_landmarker_lite.task', n => tell(`Loading body tracking, ${(n / 1048576).toFixed(1)} of 5.5 MB`)); spare = async () => onPage(await load(() => { }));
+        note('Loading body tracking'); const model = await load(note); note('Starting body tracking'); body = await helper(model).catch(e => { console.warn('body tracking stays on the page', e); return null; }); if (!body) await onPage(model);
       }
     } catch (e) { stopCam(); console.error(e); throw fail('Body tracking could not start on this device. Try phone motion or your finger.'); }
-    Pad.close(); make('camera'); ClubCam.clear(); const shot = document.createElement('canvas'), sg = shot.getContext('2d'); ArcView.v.cam = { frame: shot, pose: null, ref: null }; let vt = -1; lock();
-    const loop = () => {
-      raf = requestAnimationFrame(loop); if (video.currentTime === vt || !video.videoWidth) return; vt = video.currentTime;
-      if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; } sg.drawImage(video, 0, 0);      // the drawing goes over the very picture it was worked out from
-      const now = performance.now(), res = landmarker.detectForVideo(video, now), p = res.landmarks && res.landmarks[0], cam = ArcView.v.cam; if (!cam) return;
-      if (!p) { cam.pose = null; ClubCam.clear(); if (armed && det.state === 'idle') h.hint('Step back until your whole body is in view'); return; }
-      const asp = video.videoWidth / video.videoHeight, q = p.map(o => ({ x: o.x * asp, y: o.y, z: (o.z || 0) * asp, visibility: o.visibility })); cam.pose = q; if (!armed) { ClubCam.push(shot, q, left, 'idle', now / 1000); return; }
-      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; ClubCam.push(shot, q, left, det.state, now / 1000, smp ? smp.th : 0); h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
+    Pad.close(); make('camera'); ClubCam.clear(); const shot = document.createElement('canvas'), sg = shot.getContext('2d'); ArcView.v.cam = { frame: shot, pose: null, ref: null }; let vt = -1, sent = 0; lock(); const mine = ++turn;
+    const fit = (w, h) => { if (shot.width !== w || shot.height !== h) { shot.width = w; shot.height = h; } };
+    const loop = () => { if (mine === turn) { raf = requestAnimationFrame(loop); take(); } };
+    const take = () => {
+      if (video.currentTime === vt || !video.videoWidth) return; const now = performance.now();
+      if (body) {
+        if (sent) { if (now - sent > 4000) lose('no answer'); return; }      // still busy with the last picture: the next one it gets is the newest
+        vt = video.currentTime; sent = now; createImageBitmap(video).then(pic => { if (mine !== turn || !body) return pic.close(); body.onmessage = got; body.postMessage({ pic, t: now }, [pic]); }, e => lose(e)); return;
+      }
+      if (!landmarker) return; vt = video.currentTime; fit(video.videoWidth, video.videoHeight); sg.drawImage(video, 0, 0); const res = landmarker.detectForVideo(video, now); seen(res.landmarks && res.landmarks[0], now);
+    };
+    const lose = why => { if (!body) return; console.warn('body tracking moves to the page', why); body.terminate(); body = null; sent = 0; if (spare) spare().catch(e => console.error(e)); };
+    const got = e => { const d = e.data; if (d.failed) return lose(d.failed); if (mine !== turn) return d.pic && d.pic.close(); sent = 0; fit(d.pic.width, d.pic.height); sg.drawImage(d.pic, 0, 0); d.pic.close(); take(); seen(d.p, d.t); };      // the drawing goes over the very picture it was worked out from
+    const seen = (p, now) => {
+      const cam = ArcView.v.cam; if (!cam) return;
+      if (!p) { const t = now / 1000, S = ClubCam.miss(t), s = armed ? trk.miss(t) : null; if (!S.on) cam.pose = null; if (s && det.state !== 'idle') h.live(s); if (armed && det.state === 'idle') h.hint('Step back until your whole body is in view'); return; }
+      const asp = shot.width / shot.height, q = p.map(o => ({ x: o.x * asp, y: o.y, z: (o.z || 0) * asp, visibility: o.visibility })); cam.pose = q; if (!armed) { ClubCam.push(q, left, 'idle', now / 1000); return; }
+      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; ClubCam.push(q, left, det.state, now / 1000, smp ? smp.th : 0); h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
     }; cancelAnimationFrame(raf); loop();
   }
-  function stopCam() { cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ArcView.v.cam = null; }
+  /* body tracking runs beside the page where the browser can do that, and on the page itself where it can't */
+  const FIND = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .3, minTrackingConfidence: .3 }; let body = null, spare = null, turn = 0;
+  function helper(model) {
+    return new Promise((ok, no) => {
+      if (!window.Worker || !window.createImageBitmap || window.AYUN_DATA) return no('not here'); const w = new Worker(VENDOR + 'body_worker.js?v=1'), end = why => { clearTimeout(late); w.terminate(); no(why); }, late = setTimeout(() => end('too slow'), 20000);
+      w.onerror = e => end(e.message || 'error'); w.onmessage = e => { if (e.data.ready) { clearTimeout(late); w.onerror = null; ok(w); } else end(e.data.failed); }; const m = model.slice().buffer; w.postMessage({ base: VENDOR, model: m, options: FIND }, [m]);
+    });
+  }
+  async function onPage(model) {
+    const V = await import(VENDOR + 'vision_bundle.mjs');
+    const go = d => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: VENDOR + 'vision_wasm_internal.js', wasmBinaryPath: VENDOR + 'vision_wasm_internal.wasm' }, { ...FIND, baseOptions: { modelAssetBuffer: model.slice(), delegate: d } });
+    landmarker = Real.touch ? await go('CPU').catch(() => go('GPU')) : await go('GPU').catch(() => go('CPU'));      // on a phone the graphics memory is already full of golf course
+  }
+  function stopCam() { turn++; cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ArcView.v.cam = null; }
   function touch() { stopCam(); Pad.close(); make('touch'); ArcView.touch({ get det() { return det; }, armed: () => armed, hint: m => h.hint(m), begin: () => { }, sample: s => { det.feed(s); if (det.state !== 'idle') h.live(s); }, end: () => { if (det.state === 'through') { const s = det.s; det.reset(); h.finish(s); } else if (det.state !== 'idle') det.cancel('lift'); } }); }
   async function lock() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
   document.addEventListener('visibilitychange', () => { if (mode && !document.hidden) lock(); });      // a browser drops the lock whenever the page is hidden

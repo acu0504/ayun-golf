@@ -29,6 +29,8 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     cancel(why) { this.reset(); this.on.cancel && this.on.cancel(why); }
     /* a gap in the readings, or a club that left the arc altogether, means there is nothing honest to score */
     lost() { const q = this.s.filter(x => x.t >= this.start); let far = 0; for (let i = 1; i < q.length; i++) { if (q[i].t - q[i - 1].t > .12 && q[i].t > this.top.t) return true; if (Math.abs(q[i].dev) > 72) far++; } return far > q.length * .12; }
+    /* arms take a third of a second or more to go back. Hands that were at the ball and then suddenly at the top were misread, so no swing was made */
+    leapt() { const q = this.s, m = q.findIndex(y => y.t >= this.top.t); let hi = m, lo; while (hi > 0 && q[hi - 1].th > this.top.th * .85) hi--; lo = hi; while (lo > 0 && q[lo].th > this.top.th * .25) lo--; return m < 0 || q[hi].t - q[lo].t < .14; }
     feed(x) {
       if (this.state === 'idle') return;
       const own = this.putt && gyro(this.src), wee = this.chip && !this.putt && gyro(this.src), go = own ? 3 : this.putt ? 3 : wee ? 6 : 10, drop = own ? Math.max(1, (this.max ? this.max.th : 0) * .2) : this.putt ? 1.5 : wee ? clamp(this.max ? this.max.th * .3 : 0, 3, 7) : 7, min = own ? 4 : this.putt ? 6 : wee ? 12 : this.p.minBack;      // a short chip is a small swing, so a small one counts there
@@ -41,7 +43,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
       } else if (this.state === 'back') {
         if (x.th > this.max.th) this.max = x;
         if (x.t - this.start > 7) return this.cancel('slow');
-        if (gyro(this.src) && !own && this.max.th < min && x.th < this.max.th - 1) {      // a waggle over the ball, not a swing: follow it back and keep waiting
+        if ((gyro(this.src) || this.src === 'camera') && !own && this.max.th < min && x.th < this.max.th - 1) {      // a waggle over the ball, not a swing: follow it back and keep waiting
           this.max = x; this.start = x.t; this.peak = Math.max(this.peak || 0, this.s.reduce((a, y) => Math.max(a, y.th), 0)); if (x.th < 3) { const far = this.peak; this.peak = 0; this.state = 'address'; this.s = []; this.stir = true; if (far > (wee ? 7 : this.part ? 10 : 1e9) && this.on.small) this.on.small(); } return;
         }
         if (x.th < this.max.th - drop) {
@@ -57,6 +59,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
           const k = prev && prev.th > x.th ? prev.th / (prev.th - x.th) : 1;
           const mix = n => prev && prev[n] != null && x[n] != null ? prev[n] + (x[n] - prev[n]) * k : x[n];
           if (gyro(this.src) && this.lost()) return this.cancel('unread');
+          if (this.src === 'camera' && !this.putt && this.leapt()) { this.state = 'address'; this.s = []; this.start = x.t; return; }
           this.hit = { t: mix('t'), th: 0, dev: mix('dev'), sp: Math.max(prev ? prev.sp : 0, x.sp), face: mix('face'), pl: mix('pl') };
           this.state = 'through';
           this.on.impact && this.on.impact(analyse(this));
@@ -100,6 +103,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
   function analyse(d) {
     const { s, top, hit, p, putt, src } = d;
     const back = s.filter(x => x.t >= d.start && x.t <= top.t), down = s.filter(x => x.t >= top.t && x.t <= hit.t).concat(hit);
+    if (src === 'camera') { const sp = down.map((x, i) => { const a = down[Math.max(0, i - 1)], b = down[Math.min(down.length - 1, i + 1)]; return b.t > a.t ? Math.abs(b.th - a.th) / (b.t - a.t) : x.sp; }); down.forEach((x, i) => { x.sp = sp[i]; }); }      // a camera sees a fast swing in five to ten pictures, so the speed at one of them alone says little
     const real = gyro(src) && !putt, beat = real ? turns(s, top, hit) : { from: d.start, down: top.t }, bt = Math.max(.05, beat.down - beat.from), dt = Math.max(.04, hit.t - beat.down);
     const ratio = bt / dt, want = putt ? 2 : real ? 3.3 : 3, ease = real ? .25 : .1;
     // plane: how far the downswing strays from the ideal arc. The half nearest the ball counts double.
@@ -115,7 +119,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     for (const x of down) { const v = src === 'pad' ? even(x) : x.sp; if (v > top_) { top_ = v; pk = x; } }      // a controller sends 250 readings a second and buzzes in the hand: one shaky reading is not the fastest point
     const release = top.th > 0 ? pk.th / top.th : 0;
     /* speed through the ball: evened out over about 20 ms and taken from the last 60 ms, so one shaky or late reading can't decide the shot */
-    const last = down.filter(x => x.t > hit.t - .06), near = gyro(src) ? Math.max(...last.map(x => even(x))) : down.slice(-4).reduce((a, x) => Math.max(a, x.sp), 0);
+    const last = down.filter(x => x.t > hit.t - .06), near = gyro(src) ? Math.max(...last.map(x => even(x))) : src === 'camera' && !putt ? (a => Math.min(1500, a.th / Math.max(.04, hit.t - a.t) * 1.15))(down.filter(x => x.t <= hit.t - .1).pop() || down[0]) : down.slice(-4).reduce((a, x) => Math.max(a, x.sp), 0);
     /* a putt goes as far as the putter was moving: the average over the last stretch of the stroke */
     const roll = putt && gyro(src) ? (q => q.reduce((a, x) => a + Math.abs(x.pl || 0), 0) / q.length)(down.filter(x => x.t > hit.t - Math.min(.09, dt * .35))) : null;
     const parts = {
@@ -371,54 +375,65 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
   }
 
   /* ---- camera: hands travelling round the chest, seen face-on ---- */
-  /* where your hands are. Both hold one club, so when the two wrists are seen far apart one of them is a mistake: body tracking often folds
-     a dark or hidden arm up to the chest. While you stand still the wrist hanging low in front of you is right, later the one that carries
-     on from the last picture. m keeps { at, bad } from picture to picture; bad is the landmark not to trust */
-  function hands(p, m, still) {
-    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), I = [15, 16].filter(i => (p[i].visibility ?? 1) > .3);
-    if (!I.length || T < .05) { m.at = m.bad = null; return null; }
-    const [a, b] = I.map(i => p[i]), d = b ? Math.hypot(a.x - b.x, a.y - b.y) / T : 0, low = q => q.y > sh.y + T * .62, half = Math.abs(p[11].x - p[12].x) / 2 + T * .1; let bad = null;
-    if (d > .35) {
-      if (m.bad != null && !still && m.at) bad = Math.hypot(a.x - m.at.x, a.y - m.at.y) > Math.hypot(b.x - m.at.x, b.y - m.at.y) ? 15 : 16;
-      else if (low(a) !== low(b)) { const good = low(a) ? a : b; if (Math.abs(good.x - (sh.x + hip.x) / 2) < half) bad = good === a ? 16 : 15; }
-      if (bad == null && !still && m.at && d > .6) bad = Math.hypot(a.x - m.at.x, a.y - m.at.y) > Math.hypot(b.x - m.at.x, b.y - m.at.y) ? 15 : 16;
-    }
-    let h = b ? mid(a, b) : a; if (bad != null) { const g = p[31 - bad], q = p[bad], w = clamp((.6 - d) / .25, 0, 1); h = { x: (g.x + q.x * w) / (1 + w), y: (g.y + q.y * w) / (1 + w) }; }
-    m.bad = bad; m.at = h; return { x: h.x, y: h.y, T, low: low(h), together: !b || bad != null || d < .6, bad };
+  /* where your hands are. Both hold one club, so when the two wrists are seen far apart one of them is a mistake. Body tracking makes two kinds:
+     an arm that crosses your body gets lost against it and is put hanging straight down by your side, and an arm that hangs gets folded up on the chest.
+     Every picture each wrist gets a price for looking like one of those and for jumping, and the cheaper one counts for more. Nothing is ever
+     locked out: a wrong choice rights itself within a few pictures. An arm that was already seen wrongly while you stood still (still: 1 waiting, .5 ready, 0 swinging)
+     is remembered with its spot, so that spot isn't taken for the start of a swing. m keeps { at, v, c, t, spot } from picture to picture; bad is the landmark not to trust */
+  function hands(p, m, still, t) {
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), T = Math.hypot(sh.x - hip.x, sh.y - hip.y), sure = i => p[i].visibility ?? 1;
+    if (T < .05 || Math.max(sure(15), sure(16)) < .15) { m.at = m.bad = m.c = null; return null; }
+    const dt = t == null || m.t == null ? .033 : clamp(t - m.t, .004, .25), a = p[15], b = p[16], d = Math.hypot(a.x - b.x, a.y - b.y) / T, low = q => q.y > sh.y + T * .62, spot = m.spot = m.spot || { 15: { k: 0 }, 16: { k: 0 } }, next = m.at && m.v ? { x: m.at.x + m.v.x * dt * .6, y: m.at.y + m.v.y * dt * .6 } : m.at;
+    const price = i => {
+      const q = p[i], s = p[i - 4], from = (x, y) => Math.hypot(q.x - x, q.y - y) / T, hang = clamp(1 - from(s.x + (s.x - sh.x) * .1, sh.y + T * .78) / .35, 0, 1), fold = clamp((.42 - from(sh.x, sh.y + T * .22)) / .2, 0, 1);
+      const z = spot[i], known = z.k * clamp(1.3 - from(sh.x + z.x * T, sh.y + z.y * T) / .35, 0, 1) || 0; still = +still; return fold * 1.3 + known * 1.6 + still * (low(q) ? 0 : 1.5) + (1 - still) * hang * 1.6 + (next ? Math.min(1.5, from(next.x, next.y) * .9) : 0) - sure(i) * .8;
+    };
+    const old = m.c && dt < .2 ? .35 : 0, c = [price(15), price(16)].map((v, i) => v + ((m.c ? m.c[i] : v) - v) * old); m.c = c;
+    const k = clamp((d - .22) / .3, 0, 1), w = .5 + (1 / (1 + Math.exp((c[0] - c[1]) * 5)) - .5) * k, h = { x: b.x + (a.x - b.x) * w, y: b.y + (a.y - b.y) * w }, bad = k > .4 && Math.abs(w - .5) > .3 ? w > .5 ? 16 : 15 : null;
+    if (still) for (const i of [15, 16]) { const z = spot[i], q = p[i], x = (q.x - sh.x) / T, y = (q.y - sh.y) / T, e = Math.min(1, dt * 4); if (bad === i) { if (z.k < .1) { z.x = x; z.y = y; } else { z.x += (x - z.x) * e; z.y += (y - z.y) * e; } z.k += (1 - z.k) * e; } else z.k -= z.k * Math.min(1, dt * 2); }
+    if (t != null) { const v = m.at && m.t != null ? { x: (h.x - m.at.x) / dt, y: (h.y - m.at.y) / dt } : { x: 0, y: 0 }, z = Math.min(1, 14 * T / (Math.hypot(v.x, v.y) || 1)); m.v = { x: v.x * z, y: v.y * z }; m.t = t; }
+    m.bad = bad; m.at = h; return { x: h.x, y: h.y, T, low: low(h), together: bad != null || d < .6, bad };
   }
-  /* seen from the front, good swings look narrower as the shoulders turn away: about a fifth by the time the hands are at the top. That isn't pulling in */
-  const reach = th => { const s = clamp(Math.abs(th) / 100, 0, 1); return 1 - .2 * s * s * (3 - 2 * s); };
+  /* seen from the front, good swings look narrower as the shoulders turn away and the hands come nearer the body. That isn't pulling in */
+  const reach = th => { const s = clamp(Math.abs(th) / 110, 0, 1); return 1 - .3 * s * s * (3 - 2 * s); };
   class BodyTracker {
     constructor(det) { this.d = det; this.left = false; this.clear(); }
-    clear() { this.ref = null; this.grip = {}; this.high = 0; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; }
+    clear() { this.ref = null; this.grip = {}; this.high = 0; this.hist = []; this.last = null; this.hint = ''; this.sway = 0; this.rest = 0; this.seen = null; }
+    /* nobody in this picture. A swing that is on its way down carries on for a moment, because fast arms blur just before the ball. After that the swing is dropped, so nothing waits for ever */
+    miss(t) {
+      const st = this.d.state; this.hint = 'Step back until your whole body is in view'; if (this.seen == null || st === 'idle') return;
+      const gone = t - this.seen, l = this.last; if (gone > .7) { this.d.reset(); this.ref = null; this.hist = []; return; }
+      if ((st === 'down' || st === 'through') && l && l.w < -120 && gone < .2) { const th = l.th + l.w * (t - l.t), s = { t, th, dev: l.dev, sp: Math.abs(l.w) }; this.last = { ...l, th, t }; this.d.feed(s); return s; }
+    }
     /* p: 33 pose landmarks in image units already multiplied by the aspect ratio */
     push(p, t) {
       const P = i => p[i], mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-      const sh = mid(P(11), P(12)), hip = mid(P(23), P(24)), wr = [P(15), P(16)].filter(q => (q.visibility ?? 1) > .3);
-      const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y);
-      if (!wr.length || torso < .05) { this.hint = 'Step back until your whole body is in view'; return; }
-      const st = this.d.state, H = hands(p, this.grip, st === 'idle'), h = { x: H.x, y: H.y };
-      this.hands = h; this.hist.push({ h, t }); while (this.hist.length && t - this.hist[0].t > .5) this.hist.shift();
+      const sh = mid(P(11), P(12)), hip = mid(P(23), P(24)), torso = Math.hypot(sh.x - hip.x, sh.y - hip.y), st = this.d.state, H = hands(p, this.grip, st === 'idle' ? 1 : st === 'address' ? .5 : 0, t);
+      if (!H) return this.miss(t); this.seen = t;
+      const h = { x: H.x, y: H.y }; this.hands = h; this.hist.push({ h, t }); while (this.hist.length && t - this.hist[0].t > .5) this.hist.shift();
+      /* walked up to the camera, or away from where you stood: that is not a swing */
+      if (this.ref && (st === 'address' || st === 'back' && this.last.th < 50) && (Math.abs(Math.log(torso / this.ref.torso)) > .3 || Math.hypot(sh.x - this.ref.sh.x, sh.y - this.ref.sh.y) > this.ref.torso * .75)) { this.away = this.away ?? t; if (t - this.away > .15) { this.d.reset(); this.ref = null; this.hist = []; this.away = null; this.hint = 'Hold still at the ball'; return; } } else this.away = null;
+      const move = Math.max(...this.hist.map(q => Math.hypot(q.h.x - h.x, q.h.y - h.y))) / torso, { low, together } = H, calm = low && together && move < .09 && t - this.hist[0].t > .4;
       if (st === 'idle' || st === 'address') {
-        const move = Math.max(...this.hist.map(q => Math.hypot(q.h.x - h.x, q.h.y - h.y))) / torso;
-        const { low, together } = H; this.high = low ? 0 : this.high || t;
-        this.hint = !low ? t - this.high > 4 ? 'Hands not seen clearly. Try more light, or step closer' : 'Lower your hands to the ball' : !together ? 'Bring your hands together' : '';
-        if (low && together && move < .09 && t - this.hist[0].t > .4) {
-          const c = { x: sh.x, y: sh.y + torso * .12 };
-          this.ref = { c, r: Math.hypot(h.x - c.x, h.y - c.y), a: Math.atan2(h.x - c.x, h.y - c.y), torso, nose: P(0) };
-          this.last = { th: 0, t }; this.sway = 0; this.d.address(t); return;
-        }
-      }
+        this.high = low ? 0 : this.high || t; this.hint = !low ? t - this.high > 4 ? 'Hands not seen clearly. Try more light, or step closer' : 'Lower your hands to the ball' : !together ? 'Bring your hands together' : '';
+        if (calm) { this.lock(sh, h, torso, P(0), t); return { t, th: 0, dev: 0, sp: 0 }; }
+      } else if ((st === 'back' || st === 'down') && !this.d.putt && this.last && (calm && this.last.th < 45 || this.idle(p, sh, h, torso, t))) {      // moved, then settled over the ball again: that is a new start, not half a swing
+        this.rest = this.rest || t; if (t - this.rest > .5) { this.d.reset(); if (!calm) { this.ref = null; this.hist = []; this.rest = 0; return; } this.lock(sh, h, torso, P(0), t); return { t, th: 0, dev: 0, sp: 0 }; }
+      } else this.rest = 0;
       if (!this.ref) return;
       const c = this.ref.c, side = this.left ? 1 : -1;            // a right-hander's backswing goes to image left
-      const raw = (Math.atan2(h.x - c.x, h.y - c.y) - this.ref.a) * DEG * side;
-      const th = raw + 360 * Math.round((this.last.th - raw) / 360), dt = Math.max(.008, t - this.last.t);
-      const sp = Math.abs(th - this.last.th) / dt; this.last = { th, t };
-      this.sway = Math.max(this.sway, Math.hypot(P(0).x - this.ref.nose.x, 0) / torso);
-      const s = { t, th, dev: clamp((Math.hypot(h.x - c.x, h.y - c.y) / (this.ref.r * reach(th)) - 1) * 60, -60, 60), sp };
-      this.d.feed(s);
-      return s;
+      const raw = (Math.atan2(h.x - c.x, h.y - c.y) - this.ref.a) * DEG * side, r = Math.hypot(h.x - c.x, h.y - c.y);
+      /* hands over your shoulder come right in front of the middle of your chest, where a tiny move looks like half a turn: there the last direction counts for more */
+      const near = raw + 360 * Math.round((this.last.th - raw) / 360), th = clamp(this.last.th + (near - this.last.th) * (this.d.putt ? 1 : clamp((r / this.ref.r - .2) / .3, 0, 1)), -200, 190), dt = Math.max(.008, t - this.last.t), sp = Math.abs(th - this.last.th) / dt, flat = clamp((Math.abs(th) - 65) / 55, 0, 1), dev = clamp((r / (this.ref.r * reach(th)) - 1) * 60, -60, 60) * (1 - .7 * flat);      // near the top the hands move towards and away from the camera, which it can't see
+      this.last = { th, t, dev, w: (th - this.last.th) / dt }; this.sway = Math.max(this.sway, Math.abs(P(0).x - this.ref.nose.x) / torso);
+      const s = { t, th, dev, sp }; this.d.feed(s); return s;
     }
+    /* neither arm has moved for a while and one hangs down: you are standing there, whatever the other arm looks like. Not at the top of a swing, where the hands are high */
+    idle(p, sh, h, torso, t) {
+      const q = this.arms = this.arms || []; q.push({ t, a: p[15], b: p[16] }); while (t - q[0].t > .5) q.shift(); if (h.y < sh.y + torso * .15 || t - q[0].t < .35 || Math.max(p[15].y, p[16].y) < sh.y + torso * .6) return false;
+      return q.every(o => Math.hypot(o.a.x - p[15].x, o.a.y - p[15].y) < torso * .13 && Math.hypot(o.b.x - p[16].x, o.b.y - p[16].y) < torso * .13);
+    }
+    lock(sh, h, torso, nose, t) { const c = { x: sh.x, y: sh.y + torso * .12 }; this.ref = { c, sh, r: Math.hypot(h.x - c.x, h.y - c.y), a: Math.atan2(h.x - c.x, h.y - c.y), torso, nose }; this.last = { th: 0, t, dev: 0, w: 0 }; this.sway = 0; this.rest = 0; this.d.address(t); }
   }
   /* ---- thumbstick: pull back to load, push through to hit. How far you pull sets the power, how straight you push sets the line ---- */
   class StickTracker {
