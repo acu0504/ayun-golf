@@ -99,19 +99,19 @@ const Input = (() => {
       if (!landmarker) return; vt = video.currentTime; fit(video.videoWidth, video.videoHeight); sg.drawImage(video, 0, 0); const res = landmarker.detectForVideo(video, now); seen(res.landmarks && res.landmarks[0], now);
     };
     const lose = why => { if (!body) return; console.warn('body tracking moves to the page', why); body.terminate(); body = null; sent = 0; if (spare) spare().catch(e => console.error(e)); };
-    const got = e => { const d = e.data; if (d.failed) return lose(d.failed); if (mine !== turn) return d.pic && d.pic.close(); sent = 0; fit(d.pic.width, d.pic.height); sg.drawImage(d.pic, 0, 0); d.pic.close(); take(); seen(d.p, d.t); };      // the drawing goes over the very picture it was worked out from
-    const seen = (p, now) => {
+    const got = e => { const d = e.data; if (d.failed) return lose(d.failed); if (mine !== turn) return d.pic && d.pic.close(); sent = 0; fit(d.pic.width, d.pic.height); sg.drawImage(d.pic, 0, 0); d.pic.close(); take(); seen(d.p, d.t, d.stick); };      // the drawing goes over the very picture it was worked out from
+    const seen = (p, now, stick) => {
       const cam = ArcView.v.cam; if (!cam) return;
       if (!p) { const t = now / 1000, S = ClubCam.miss(t), s = armed ? trk.miss(t) : null; if (!S.on) cam.pose = null; if (s && det.state !== 'idle') h.live(s); if (armed && det.state === 'idle') h.hint('Step back until your whole body is in view'); return; }
-      const asp = shot.width / shot.height, q = p.map(o => ({ x: o.x * asp, y: o.y, z: (o.z || 0) * asp, visibility: o.visibility })); cam.pose = q; if (!armed) { ClubCam.push(q, left, 'idle', now / 1000); return; }
-      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; ClubCam.push(q, left, det.state, now / 1000, smp ? smp.th : 0); h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
+      const asp = shot.width / shot.height, q = p.map(o => ({ x: o.x * asp, y: o.y, z: (o.z || 0) * asp, visibility: o.visibility })); cam.pose = q; if (!armed) { ClubCam.push(q, left, 'idle', now / 1000, 0, stick); return; }
+      const smp = trk.push(q, now / 1000); cam.ref = trk.ref; ClubCam.push(q, left, det.state, now / 1000, smp ? smp.th : 0, stick); h.hint(det.state === 'idle' ? trk.hint || 'Hold still at the ball' : ''); if (smp && det.state !== 'idle') h.live(smp);
     }; cancelAnimationFrame(raf); loop();
   }
   /* body tracking runs beside the page where the browser can do that, and on the page itself where it can't */
   const FIND = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .3, minTrackingConfidence: .3 }; let body = null, spare = null, turn = 0;
   function helper(model) {
     return new Promise((ok, no) => {
-      if (!window.Worker || !window.createImageBitmap || window.AYUN_DATA) return no('not here'); const w = new Worker(VENDOR + 'body_worker.js?v=1'), end = why => { clearTimeout(late); w.terminate(); no(why); }, late = setTimeout(() => end('too slow'), 20000);
+      if (!window.Worker || !window.createImageBitmap || window.AYUN_DATA) return no('not here'); const w = new Worker(VENDOR + 'body_worker.js?v=2'), end = why => { clearTimeout(late); w.terminate(); no(why); }, late = setTimeout(() => end('too slow'), 20000);
       w.onerror = e => end(e.message || 'error'); w.onmessage = e => { if (e.data.ready) { clearTimeout(late); w.onerror = null; ok(w); } else end(e.data.failed); }; const m = model.slice().buffer; w.postMessage({ base: VENDOR, model: m, options: FIND }, [m]);
     });
   }
