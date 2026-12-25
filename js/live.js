@@ -19,10 +19,12 @@ window.Live = (() => {
       if (!r.ok) throw Object.assign(fail('offline', 'match ' + r.status), { status: r.status }); return r.status === 204 ? null : await r.json();
     } catch (e) { throw e.why ? e : fail('offline', e.message); } finally { clearTimeout(t); }
   }
-  const refused = e => e.status === 401 || e.status === 403, patch = body => ask('', { method: 'PATCH', q: { print: 'silent' }, body }), read = code => ask('rooms/' + code);
+  const refused = e => e.status === 401 || e.status === 403, patch = body => ask('', { method: 'PATCH', q: { print: 'silent' }, body }), read = code => sure(() => ask('rooms/' + code));
+  /* on a weak connection one request in a few gets lost: try three times before giving up */
+  async function sure(f) { for (let k = 0; ; k++) try { return await f(); } catch (e) { if (k > 1 || refused(e)) throw e; await wait(400 << k); } }
   /* the server's clock: writing this one shared number hands back the time */
   let skew = null; const now = () => Date.now() + (skew || 0);
-  async function clock() { if (skew != null) return; const a = Date.now(); try { const t = await ask('clock', { method: 'PUT', body: TS }); if (Number.isFinite(t)) skew = Math.round(t - (a + Date.now()) / 2); } catch (e) { if (!refused(e)) throw e; } }
+  async function clock() { if (skew != null) return; let a = 0; try { const t = await sure(() => { a = Date.now(); return ask('clock', { method: 'PUT', body: TS }); }); if (Number.isFinite(t)) skew = Math.round(t - (a + Date.now()) / 2); } catch (e) { if (!refused(e)) throw e; } }
 
   /* ---------- codes ---------- */
   /* no vowels, so no words, and none of the letters that look like another */
@@ -55,11 +57,13 @@ window.Live = (() => {
     }
   }
   const fresh = async () => { const secret = hex(random(16)); return { secret, u: (await sha(secret + '|id')).slice(0, 16) }; };
+  /* remember the seat at once: if the next request gets lost, joining again goes back to it instead of taking a second one */
+  const hold = (code, i, me, course) => put({ code, i, secret: me.secret, u: me.u, course, t: Date.now(), scores: [] });
   const shape = o => ({ c: o.course, k: o.nine || 0, l: !!o.long, v: o.level, o: !!o.open });
   const ready = () => { if (!shared) throw fail('offline', 'no matches here'); };
   async function create(o) {
     ready(); await clock(); const me = await fresh();
-    for (let k = 0; k < 6; k++) { const code = newCode(), s = shape(o); if (await claim(code, 0, me, 1, called(o.name, 0), { [`rooms/${code}/info`]: { t: TS, st: 'wait', seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, q: s.o ? TS : 0, ...s, e: 1, by: '0' } })) return room(code, 0, me); }
+    for (let k = 0; k < 6; k++) { const code = newCode(), s = shape(o); if (await claim(code, 0, me, 1, called(o.name, 0), { [`rooms/${code}/info`]: { t: TS, st: 'wait', seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, q: s.o ? TS : 0, ...s, e: 1, by: '0' } })) { hold(code, 0, me, o.course); return room(code, 0, me); } }
     throw fail('offline', 'no free code');
   }
   async function join(code, name) {
@@ -69,7 +73,8 @@ window.Live = (() => {
       if (!d || !d.info) throw fail('none'); if (d.info.st !== 'wait') throw fail('started'); const l = list4(d.seats);
       /* an empty chair first, then one whose player left, then one that has been empty for three minutes */
       const i = [0, 1, 2, 3].find(i => !l[i]) ?? [0, 1, 2, 3].find(i => l[i].z) ?? [0, 1, 2, 3].find(i => now() - l[i].b > FREE); if (i === undefined || i >= MAX) throw fail('full');
-      if (await claim(code, i, me, l[i] ? l[i].n + 1 : 1, called(name, i))) return room(code, i, me); d = await read(code);      // someone was quicker: look again
+      let got; try { got = await claim(code, i, me, l[i] ? l[i].n + 1 : 1, called(name, i)); } catch (e) { if (!seat()) hold(code, i, me, d.info.c); throw e; }      // it may still have landed
+      if (got) { hold(code, i, me, d.info.c); return room(code, i, me); } d = await read(code);      // someone was quicker: look again
     }
     throw fail('full');
   }
