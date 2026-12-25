@@ -20,29 +20,31 @@ window.Board = (() => {
   const wrong = s => { const n = tidy(s); return !n ? 'Type a nickname first.' : /[^\p{L}\p{M}\p{N} .'_-]/u.test(n) ? 'Use letters, numbers and spaces only.' : !/[\p{L}\p{N}]/u.test(n) ? 'Use at least one letter or number.' : (n.match(/\p{N}/gu) || []).length > 4 ? 'Use four numbers at most, so nobody posts a phone number.' : rude(n) ? 'Please pick a friendlier nickname.' : ''; };
 
   /* ---------- scores ---------- */
+  /* a board is a course, or a week of the tournament */
+  const at = k => `${Week.is(k) ? 'weeks' : 'boards'}/${k}/scores`;
   const order = (a, b) => a.s - b.s || a.t - b.t;
   const possible = r => Number.isInteger(r.s) && Number.isInteger(r.p) && r.h === 18 && r.s >= r.h * 2 && r.s <= r.h * 25;
   const mine = k => (get(KEY, {})[k] || []).filter(r => r && typeof r.n === 'string' && Number.isFinite(r.s) && Number.isFinite(r.p) && LEVELS.includes(r.l)).sort(order);
   /* one line for each name: a better round replaces the old one, a worse one changes nothing */
-  function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
+  function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); for (const w in all) if (Week.is(w) && +w < Week.n() - 1) delete all[w]; all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
 
   /* ---------- the shared board ---------- */
   const ask = async (url, body) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!r.ok) throw Object.assign(new Error('board ' + r.status), { status: r.status }); return await r.json(); } finally { clearTimeout(t); } };
   /* a line's address: made from a random number that never leaves this device, so the lines of one player can't be tied together */
   async function line(k, n) { let id = get(SELF, ''); if (!id) put(SELF, id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')); const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${id}|${k}|${same(n)}`)); return Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join(''); }
   async function send(k, r) {
-    const name = `${BASE}/boards/${k}/scores/${await line(k, r.n)}`, int = v => ({ integerValue: String(v) });
+    const name = `${BASE}/${at(k)}/${await line(k, r.n)}`, int = v => ({ integerValue: String(v) });
     await ask(`${API}:commit`, { writes: [{ update: { name, fields: { n: { stringValue: r.n }, s: int(r.s), p: int(r.p), h: int(r.h), l: { stringValue: r.l } } }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }] });
   }
   /* rounds that could not be sent wait here and go the next time the board is used. One the board refuses gets three visits, and the player is told; it stays on this device either way */
-  const refused = new Set();
-  let going = null; const flush = () => going || (going = (async () => { for (const [k, r, n = 0] of get(WAIT, [])) { let again = []; try { await send(k, r); refused.delete(k + '|' + same(r.n)); } catch (e) { if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) return false; console.warn('board', e.status); refused.add(k + '|' + same(r.n)); if (n < 2) again = [[k, r, n + 1]]; } put(WAIT, [...get(WAIT, []).slice(1), ...again]); } return true; })().finally(() => { going = null; }));
+  const refused = new Set(); let late = false;      // late: a tournament score was still waiting when its week ended
+  let going = null; const flush = () => going || (going = (async () => { for (const [k, r, n = 0] of get(WAIT, [])) { let again = []; if (Week.over(k)) { late = true; put(WAIT, get(WAIT, []).slice(1)); continue; } try { await send(k, r); refused.delete(k + '|' + same(r.n)); } catch (e) { if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) return false; console.warn('board', e.status); refused.add(k + '|' + same(r.n)); if (n < 2) again = [[k, r, n + 1]]; } put(WAIT, [...get(WAIT, []).slice(1), ...again]); } return true; })().finally(() => { going = null; }));
   const seen = {};
   async function fetchTop(k, fresh) {
     if (!fresh && seen[k] && Date.now() - seen[k].at < 60000) return seen[k].rows;
     /* twenty lines at a time is all the rules allow. When some are left out (a repeated player, a rude name), the next lines fill the board, up to four times */
     let rows = [], from = null, docs = []; for (let i = 0; i < 4; i++) {
-      const got = (await ask(`${API}/boards/${k}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }, { field: { fieldPath: '__name__' } }], limit: TOP, ...(from ? { startAt: { values: from, before: false } } : {}) } })).filter(x => x.document);
+      const got = (await ask(`${API}/${at(k).slice(0, -7)}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }, { field: { fieldPath: '__name__' } }], limit: TOP, ...(from ? { startAt: { values: from, before: false } } : {}) } })).filter(x => x.document);
       docs = docs.concat(got); rows = clean(docs); if (got.length < TOP || rows.length >= TOP) break; const d = got[got.length - 1].document; from = [d.fields.s, { referenceValue: d.name }];
     }
     rows = rows.slice(0, TOP); seen[k] = { at: Date.now(), rows }; return rows;
@@ -56,6 +58,6 @@ window.Board = (() => {
     /* names this device has put on a board, so a player finds their own line */
     names: k => mine(k).map(r => same(r.n)),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
-    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: await fetchTop(k, had && sent), all: true, waiting: !sent, refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
+    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: await fetchTop(k, had && sent), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
 })();

@@ -286,3 +286,12 @@ button.fit{display:inline-flex!important;align-items:center;justify-content:cent
 /* who is playing, phones held sideways and small tablets: the name has a line of its own */
 @media(max-width:899px),(orientation:landscape) and (max-height:560px){.su-b .pl{flex-wrap:wrap}.su-b .pl input{flex:1 0 calc(100% - 28px)}.su-b .pl button{flex:1 1 0;padding:0 8px}.su-b .pl i{height:46px}}
 @media(max-width:700px) and (orientation:landscape){.su-b .pl button.fit svg{display:none}}
+
+/* the weekly tournament card on the first screen */
+#home #wk{display:grid;grid-template-columns:76px minmax(0,1fr) 24px;align-items:center;gap:12px;margin:0 max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));min-height:66px;padding:0 10px 0 0;border-radius:14px;overflow:hidden;background:#f6dc8c;color:var(--ink);text-align:left}#home #wk[hidden]{display:none}
+#wk img{width:76px;height:100%;min-height:66px;object-fit:cover;display:block}#wk span{display:block;padding:7px 0}#wk small{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-size:14px;line-height:1.3;font-weight:650}#wk b{display:block;font-size:18px;line-height:1.2;font-weight:830;font-stretch:90%}#wk svg{width:24px;height:24px}#wk:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+@media(hover:hover){#home #wk:hover{background:#fbe7a8}}
+@media(min-width:600px) and (max-width:899px) and (min-height:561px){#home #wk{margin:0 32px 12px}}
+@media(min-width:900px),(orientation:landscape) and (max-height:560px){#home #wk{grid-area:1/2;align-self:start;position:sticky;top:20px;z-index:1;height:74px;margin:20px max(22px,env(safe-area-inset-right)) 0 20px}#home:has(#wk:not([hidden])) .pick{padding-top:112px}}
+@media(orientation:landscape) and (max-height:560px){#home #wk{top:10px;height:58px;min-height:0;margin:10px max(22px,env(safe-area-inset-right)) 0 14px;grid-template-columns:60px minmax(0,1fr) 20px}#wk img{width:60px;min-height:0;height:58px}#wk b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wk small{font-size:13px;flex-wrap:nowrap;white-space:nowrap}#home:has(#wk:not([hidden])) .pick{padding-top:78px}}
+.lbp.wk{margin:-4px 0}.lbp.wk select{min-width:128px}@media(max-width:350px){.lbf .btn{padding:0 6px;font-size:16px}.lbf [data-a=x]{flex:0 1 74px}}
