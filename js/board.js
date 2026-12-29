@@ -27,8 +27,9 @@ window.Board = (() => {
   const order = (a, b) => a.s - b.s || a.t - b.t;
   const possible = r => Number.isInteger(r.s) && Number.isInteger(r.p) && (r.h === 18 || r.h === 9) && r.s >= r.h * 2 && r.s <= r.h * 25;
   const mine = k => (get(KEY, {})[k] || []).filter(r => r && typeof r.n === 'string' && Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l)).sort(order);
+  const HELD = 26;      // weeks a tournament score stays here: it is the only proof that this device is the champion's (js/champion.js)
   /* one line for each name: a better round replaces the old one, a worse one changes nothing */
-  function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); for (const w in all) if (Week.is(w) && +w < Week.n() - 1) delete all[w]; all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
+  function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); for (const w in all) if (Week.is(w) && +w < Week.n() - HELD) delete all[w]; all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
 
   /* ---------- the shared board ---------- */
   const ask = async (url, body) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!r.ok) throw Object.assign(new Error('board ' + r.status), { status: r.status }); return await r.json(); } finally { clearTimeout(t); } };
@@ -79,6 +80,10 @@ window.Board = (() => {
     low: k => (mine(k)[0] || { s: null }).s,
     /* the one best score, null for an empty board. Fails when the board can't be reached and nothing is kept */
     best: k => !shared ? Promise.resolve(mine(k)[0] || null) : asked[k] || (asked[k] = readBest(k).then(r => withMine(k, r ? [r] : [])[0] || null).finally(() => { delete asked[k]; })),
+    /* a tournament week exactly as the shared board has it, nothing of this device mixed in. Fails when it can't be reached */
+    week: w => shared ? fetchTop(String(w)) : Promise.reject(new Error('no shared board')),
+    /* did this device play that score? */
+    had: (k, n, s) => mine(String(k)).some(r => same(r.n) === same(n) && r.s === s),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
     async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: withMine(k, await fetchTop(k, had && sent)), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
