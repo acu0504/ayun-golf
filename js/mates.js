@@ -1,7 +1,7 @@
 /* The other players of an online match, out on the course with you. Each one stands by their ball in their own clothes. When they hit, js/live.js brings the numbers
    of that swing, and their golfer makes it again here: the same length of backswing, the same tempo, and the ball flies with the same start in the same wind */
 const Mates = (() => {
-  const T = THREE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OLD = 15, STEP = 1 / 240, SET = .35, TOP = .06, HOLD = 1.75, SHOW = 1.6, WAIT = 12, TRAIL = 150, FAR = 45, GONE = 220;
+  const T = THREE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OLD = 15, STEP = 1 / 240, SET = .35, TOP = .06, HOLD = 3.7, SOON = 1.75, SHOW = 1.6, WAIT = 12, TRAIL = 150, FAR = 45, GONE = 220;
 
   function make({ scene, P, height, env, bump, pin, cup, blob, max = 3, own = () => 'man', share = false, ended = () => { }, hit = null }) {
     const men = [], all = new Map(), queue = [], balls = new Map(), cam = new T.PerspectiveCamera(36, 4 / 3, .3, 24000), told = { id: null, name: '', color: '', cam }, box = new T.SphereGeometry(.0214, 16, 12), flat = new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2);
@@ -124,7 +124,7 @@ const Mates = (() => {
           if (back > 0) u.go(down < 0 ? a.top * (.5 - .5 * Math.cos(Math.PI * clamp(back / a.back, 0, 1))) : a.top * Math.max(0, 1 - clamp(down / a.down, 0, 1) ** 1.7), a.left);
           if (down >= a.down) { a.hit = true; u.swing(); const b = balls.get(a.id); if (b) { b.fly = true; if (hit) try { hit(a.id, b.seen, b.mesh, b.trail, a); } catch (e) { console.error('mates hit', e); } } }
         }
-        const after = a.t - a.at; if (after < HOLD) u.flow(dt, t); if (after > HOLD + .45) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } }
+        const after = a.t - a.at; const hold = queue.length ? SOON : HOLD; if (after < hold) u.flow(dt, t); if (after > hold + .45) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } }
       }
       for (const [id, b] of balls) {
         if (!b.fly) continue; if (!b.live.done) { fly(b, dt); if (!b.live.done) continue; } b.idle += dt; if (!(act && act.id === id) && !(b.mesh.userData.zoom && b.idle < WAIT) && (b.sure && b.idle > .25 || b.live.done === 'cup' && b.idle > 1 || !all.has(id) || b.idle > WAIT)) finish(id);
