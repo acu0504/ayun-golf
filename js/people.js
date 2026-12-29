@@ -278,11 +278,23 @@ transformed=vec3(p.x*sg,p.yz);}`;
   /* the files of one golfer in the size that suits the device */
   const WHO = { man: 'Man', woman: 'Woman', hijab: 'Hijab' }, ready = {};
   const SIZE = { light: [1024, 512, 0, 512], standard: [2048, 1024, 1, 1024], ultra: [2048, 2048, 1, 1024] };
-  async function load(who) {
-    if (ready[who]) return ready[who]; const [c, n, r, a] = SIZE[Real.level], P = 'people/' + who + '_', maps = {}, col = { flipY: false, colorSpace: T.SRGBColorSpace }, raw = { flipY: false }, get = async (k, f, o) => { maps[k] = await Real.texture(P + f, o); };
+  const busy = {}, twins = {};
+  const load = who => ready[who] ? Promise.resolve(ready[who]) : busy[who] = busy[who] || fetchOne(who).finally(() => { delete busy[who]; });
+  async function fetchOne(who) {
+    const [c, n, r, a] = SIZE[Real.level], P = 'people/' + who + '_', maps = {}, col = { flipY: false, colorSpace: T.SRGBColorSpace }, raw = { flipY: false }, get = async (k, f, o) => { maps[k] = await Real.texture(P + f, o); };
     const jobs = [Real.bytes(P.slice(0, -1) + '.bin')]; for (const q of ['body', 'head']) { jobs.push(get(q + '_color', `${q}_c${c}`, col), get(q + '_normal', `${q}_n${n}`, raw)); if (r) jobs.push(get(q + '_roughness', q + '_r', raw)); }
     jobs.push(get('body_mask', 'body_m', raw)); if (who === 'hijab') jobs.push(get('head_mask', 'head_m', raw)); if (who !== 'man') jobs.push(get('opacity_color', 'opacity_c' + a, col));
-    const [buf] = await Promise.all(jobs), man = make({ ...read(buf), maps, who, scarf: who === 'hijab' }); man.userData.free = () => { delete ready[who]; for (const k in maps) maps[k].dispose(); man.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }; return ready[who] = man;
+    const [buf] = await Promise.all(jobs), data = { ...read(buf), maps, who, scarf: who === 'hijab' }, man = make(data); man.userData.data = data; man.userData.free = () => { if (twins[who]) return; delete ready[who]; for (const k in maps) maps[k].dispose(); man.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }; return ready[who] = man;
   }
-  return { read, make, load, WHO, CLUB, KEYS, GRIP };
+  /* one more golfer of the same kind, for other players: its own body and clothes, the same skin and pictures. dispose() when it goes */
+  async function double(who) {
+    who = WHO[who] ? who : 'man'; twins[who] = (twins[who] || 0) + 1; let one; try { one = await load(who); } catch (e) { twins[who]--; throw e; }
+    const { data } = one.userData, o = make(data); let gone = false;
+    o.userData.dispose = () => {
+      if (gone) return; gone = true; if (o.parent) o.parent.remove(o); o.traverse(q => { if (q.geometry && q.geometry !== data.g) q.geometry.dispose(); if (q.isSkinnedMesh) q.skeleton.dispose(); if (q.material) for (const m of [].concat(q.material)) m.dispose(); });
+      if (!--twins[who] && Real.lite && ready[who] === one && !one.parent) one.userData.free();      // nobody wears this one any more
+    };
+    return o;
+  }
+  return { read, make, load, double, WHO, CLUB, KEYS, GRIP };
 })();
