@@ -47,7 +47,7 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     function copies() {
       const lamp = lamp_ = { position: new V3(), color: new T.Color(), intensity: 0 }, dud = { uB: K.val(new V3()), uC: K.val(new V3()) }, K2 = Object.create(K), own = { guest: true, glow: lamp, grit: (n, ...a) => K.grit(Math.ceil(n * .5), ...a), paint: k => { if (!o.ult.hot()) K.paint(k); } };
       if (K.drama) own.drama = Object.assign({}, K.drama, { lamp(...a) { if (K.glow.intensity < .01) K.drama.lamp(...a); } }); Object.defineProperty(K2, 'U', { get: () => o.ult.hot() ? dud : K.U }); for (const k in own) Object.defineProperty(K2, k, { value: own[k], writable: true });
-      theirs = {}; for (const n of ['impacts', 'trail', 'aura', 'curse', 'shine']) try { theirs[n] = parts[n](K2, api); } catch (e) { console.error('guest ' + n, e); theirs[n] = { broken: true }; } skip();
+      theirs = {}; for (const n of ['impacts', 'trail', 'aura', 'curse']) try { theirs[n] = parts[n](K2, api); } catch (e) { console.error('guest ' + n, e); theirs[n] = { broken: true }; } skip();
     }
     const quiet = n => { const x = theirs && theirs[n]; if (x && x.stop) try { x.stop(); } catch (e) { } }, silence = () => { for (const n in theirs) quiet(n); if (last) unline(); last = null; };
     /* their plain line comes back when the coloured one is taken away in mid-air */

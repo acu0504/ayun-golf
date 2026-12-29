@@ -32,6 +32,27 @@ const Grip = (() => {
     line(a == null ? hit ? 'Hit' : 'Your club' : word(a), 18, H - 31 * z, c, 800); line(hit || stand || (d == null ? note || '' : d < 4 ? 'at the ball' : d < 100 ? `${d < 20 ? Math.round(d) : Math.round(d / 5) * 5} cm from ball` : `${(d / 100).toFixed(1)} m from ball`), 13.5, H - 16 * z, '#fffdf6', 700); line('estimate', 9.5, H - 5 * z, 'rgba(255,253,246,.7)', 600);
   }
 
+  const rods = put => (p, a, b, r, mat) => { const u = new T.Vector3(...a), v = new T.Vector3(...b), l = u.distanceTo(v), m = put(p, new T.CapsuleGeometry(r, l, 5, 12), mat); m.position.copy(u).add(v).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.sub(u).normalize()); return m; };
+  /* the phone or controller with the hands round it, club end along +y, its front along +z. Answers how far the club end sticks out */
+  function device(dev, pad, side, ph, put) {
+    const rod = rods(put);
+    const edge = ph('#e3202e', { emissive: '#8a0c16' }), dark = ph('#1a2024'), skin = ph('#c98f68', { shininess: 12 });
+    const slab = (w, h, d, r) => { const s = new T.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -d / 2); };
+    let end;
+    if (!pad) {
+      const w = .17, h = .34, d = .02; end = h / 2 + .05; put(dev, slab(w, h, d, .026), dark, 0, .05); const sc = Object.assign(document.createElement('canvas'), { width: 128, height: 256 }), q = sc.getContext('2d'); q.fillStyle = '#0d3b2e'; q.fillRect(0, 0, 128, 256); q.strokeStyle = LIME; q.lineWidth = 7; q.beginPath(); q.arc(64, 104, 36, -2.2, 3.6); q.stroke(); q.fillStyle = '#fffdf6'; q.beginPath(); q.moveTo(64, 12); q.lineTo(82, 38); q.lineTo(46, 38); q.fill();
+      const st = new T.CanvasTexture(sc); st.colorSpace = T.SRGBColorSpace; put(dev, new T.PlaneGeometry(w - .014, h - .016), new T.MeshBasicMaterial({ map: st }), 0, .05, d / 2 + .0045, false); put(dev, slab(w + .02, h + .02, d - .004, .03), edge, 0, .05);
+      for (const k of [-1, 1]) { rod(dev, [k * .088, -.1, -.022], [k * .092, -.005 + (k === side ? .045 : 0), -.022], .032, skin); rod(dev, [k * .092, -.06, .012], [k * .036, .0 + (k === side ? .045 : 0), .03], .0165, skin); }
+    } else {
+      // one handle in your hands, the rest sticking out like a club: buttons look at the target, triggers look up at you
+      const white = ph('#eef1f4'), s = new T.Shape(); end = .345; s.moveTo(-.1, .09); s.bezierCurveTo(-.06, .1, .06, .1, .1, .09); s.bezierCurveTo(.16, .085, .175, .03, .178, -.03); s.bezierCurveTo(.182, -.1, .175, -.165, .145, -.168); s.bezierCurveTo(.11, -.17, .1, -.075, .062, -.058); s.lineTo(-.062, -.058); s.bezierCurveTo(-.1, -.075, -.11, -.17, -.145, -.168); s.bezierCurveTo(-.175, -.165, -.182, -.1, -.178, -.03); s.bezierCurveTo(-.175, .03, -.16, .085, -.1, .09);
+      const body = new T.Group(); body.rotation.z = side * Math.PI / 2; body.position.set(-side * .08, .15, 0); dev.add(body); put(body, new T.ExtrudeGeometry(s, { depth: .034, bevelEnabled: true, bevelSize: .012, bevelThickness: .014, bevelSegments: 4, curveSegments: 14 }).translate(0, 0, -.017), white); const top = .033;
+      put(body, slab(.12, .062, .006, .012), edge, 0, .048, top); for (const k of [-1, 1]) { put(body, new T.CylinderGeometry(.025, .029, .016, 24).rotateX(Math.PI / 2), dark, k * .055, -.022, top + .004); put(body, new T.CylinderGeometry(.021, .018, .012, 24).rotateX(Math.PI / 2), ph('#30383e'), k * .055, -.022, top + .017); put(body, new T.BoxGeometry(.055, .022, .034), dark, k * .11, .1, -.004); }
+      put(body, new T.BoxGeometry(.044, .015, .01), ph('#59646c'), -.118, .034, top); put(body, new T.BoxGeometry(.015, .044, .01), ph('#59646c'), -.118, .034, top); [['#3fb68b', 0, .021], ['#e0483e', .021, 0], ['#5d8fe0', 0, -.021], ['#d77fb4', -.021, 0]].forEach(([c, x, y]) => put(body, new T.CylinderGeometry(.0088, .0088, .01, 16).rotateX(Math.PI / 2), ph(c, { emissive: c, emissiveIntensity: .25 }), .118 + x, .034 + y, top + .002));
+      const hx = 0; for (const [y, k] of [[.0, -side], [-.07, side]]) { rod(dev, [hx - .04, y, -.028], [hx + .04, y, -.028], .034, skin); rod(dev, [hx + k * .05, y - .012, .004], [hx + k * .012, y + .035, .044], .0165, skin); }
+    }
+    return end;
+  }
   /* ---- two pictures of one scene: from the side, to show it pointing down like a club, and looking down at your own hands, to show the face ---- */
   const TILT = 57, REACH = 1.07, HANDS = new T.Vector3(0, REACH * Math.sin(TILT * RAD) + .03, -.3);
   function scene(cv, pad, left) {
@@ -53,22 +74,7 @@ const Grip = (() => {
     const N = 16, dm = flat('#ffffff', { opacity: .95, depthTest: false }), dots = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), dm, N); dots.renderOrder = 3; dots.frustumCulled = false; S.add(dots);
     // the club: phone or controller for a handle, a faint shaft, and a head whose face is the red edge
     const club = new T.Group(), dev = new T.Group(); S.add(club); club.add(dev); dev.rotation.y = side * Math.PI / 2;      // its front looks at the target
-    const edge = ph('#e3202e', { emissive: '#8a0c16' }), dark = ph('#1a2024'), skin = ph('#c98f68', { shininess: 12 });
-    const slab = (w, h, d, r) => { const s = new T.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -d / 2); };
-    const rod = (p, a, b, r, mat) => { const u = new T.Vector3(...a), v = new T.Vector3(...b), l = u.distanceTo(v), m = put(p, new T.CapsuleGeometry(r, l, 5, 12), mat); m.position.copy(u).add(v).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.sub(u).normalize()); return m; };
-    let end;
-    if (!pad) {
-      const w = .17, h = .34, d = .02; end = h / 2 + .05; put(dev, slab(w, h, d, .026), dark, 0, .05); const sc = Object.assign(document.createElement('canvas'), { width: 128, height: 256 }), q = sc.getContext('2d'); q.fillStyle = '#0d3b2e'; q.fillRect(0, 0, 128, 256); q.strokeStyle = LIME; q.lineWidth = 7; q.beginPath(); q.arc(64, 104, 36, -2.2, 3.6); q.stroke(); q.fillStyle = '#fffdf6'; q.beginPath(); q.moveTo(64, 12); q.lineTo(82, 38); q.lineTo(46, 38); q.fill();
-      const st = new T.CanvasTexture(sc); st.colorSpace = T.SRGBColorSpace; put(dev, new T.PlaneGeometry(w - .014, h - .016), new T.MeshBasicMaterial({ map: st }), 0, .05, d / 2 + .0045, false); put(dev, slab(w + .02, h + .02, d - .004, .03), edge, 0, .05);
-      for (const k of [-1, 1]) { rod(dev, [k * .088, -.1, -.022], [k * .092, -.005 + (k === side ? .045 : 0), -.022], .032, skin); rod(dev, [k * .092, -.06, .012], [k * .036, .0 + (k === side ? .045 : 0), .03], .0165, skin); }
-    } else {
-      // one handle in your hands, the rest sticking out like a club: buttons look at the target, triggers look up at you
-      const white = ph('#eef1f4'), s = new T.Shape(); end = .345; s.moveTo(-.1, .09); s.bezierCurveTo(-.06, .1, .06, .1, .1, .09); s.bezierCurveTo(.16, .085, .175, .03, .178, -.03); s.bezierCurveTo(.182, -.1, .175, -.165, .145, -.168); s.bezierCurveTo(.11, -.17, .1, -.075, .062, -.058); s.lineTo(-.062, -.058); s.bezierCurveTo(-.1, -.075, -.11, -.17, -.145, -.168); s.bezierCurveTo(-.175, -.165, -.182, -.1, -.178, -.03); s.bezierCurveTo(-.175, .03, -.16, .085, -.1, .09);
-      const body = new T.Group(); body.rotation.z = side * Math.PI / 2; body.position.set(-side * .08, .15, 0); dev.add(body); put(body, new T.ExtrudeGeometry(s, { depth: .034, bevelEnabled: true, bevelSize: .012, bevelThickness: .014, bevelSegments: 4, curveSegments: 14 }).translate(0, 0, -.017), white); const top = .033;
-      put(body, slab(.12, .062, .006, .012), edge, 0, .048, top); for (const k of [-1, 1]) { put(body, new T.CylinderGeometry(.025, .029, .016, 24).rotateX(Math.PI / 2), dark, k * .055, -.022, top + .004); put(body, new T.CylinderGeometry(.021, .018, .012, 24).rotateX(Math.PI / 2), ph('#30383e'), k * .055, -.022, top + .017); put(body, new T.BoxGeometry(.055, .022, .034), dark, k * .11, .1, -.004); }
-      put(body, new T.BoxGeometry(.044, .015, .01), ph('#59646c'), -.118, .034, top); put(body, new T.BoxGeometry(.015, .044, .01), ph('#59646c'), -.118, .034, top); [['#3fb68b', 0, .021], ['#e0483e', .021, 0], ['#5d8fe0', 0, -.021], ['#d77fb4', -.021, 0]].forEach(([c, x, y]) => put(body, new T.CylinderGeometry(.0088, .0088, .01, 16).rotateX(Math.PI / 2), ph(c, { emissive: c, emissiveIntensity: .25 }), .118 + x, .034 + y, top + .002));
-      const hx = 0; for (const [y, k] of [[.0, -side], [-.07, side]]) { rod(dev, [hx - .04, y, -.028], [hx + .04, y, -.028], .034, skin); rod(dev, [hx + k * .05, y - .012, .004], [hx + k * .012, y + .035, .044], .0165, skin); }
-    }
+    const rod = rods(put), end = device(dev, pad, side, ph, put);
     const steel = ph('#dfe6ea', { transparent: true, opacity: .8, shininess: 90 }); { const m = put(club, new T.CylinderGeometry(.009, .012, REACH - end, 12), steel); m.position.y = end + (REACH - end) / 2; }
     const basis = new T.Matrix4(), q = new T.Quaternion(), qr = new T.Quaternion(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(), Z = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     function pose(tilt, face) { const t = tilt * RAD; Y.set(0, -Math.sin(t), -Math.cos(t)); Z.set(0, Math.cos(t), -Math.sin(t)); basis.makeBasis(X, Y, Z); club.quaternion.setFromRotationMatrix(basis).multiply(qr.setFromAxisAngle(up, -side * face * RAD)); club.position.copy(HANDS); }
@@ -150,5 +156,5 @@ const Grip = (() => {
     run = { end() { cancelAnimationFrame(raf); if (v) v.end(); }, step, get n() { return n; } }; text(); raf = requestAnimationFrame(frame);
   }
   function stop() { if (run) { const r = run; run = null; r.end(); } }
-  return { guide, stop, dial, near, word, hue, SQUARE, get on() { return !!run; }, get now() { return run; } };
+  return { device, rods, guide, stop, dial, near, word, hue, SQUARE, get on() { return !!run; }, get now() { return run; } };
 })();
