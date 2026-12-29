@@ -364,3 +364,9 @@ body>#toast{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));z-ind
 
 /* whose effect this is, while a big one of another player is on */
 #whose{position:fixed;z-index:30;left:max(14px,env(safe-area-inset-left));top:18px;max-width:46vw;padding:6px 14px;border-radius:8px;color:#fff;font-weight:760;font-size:18px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}#whose[hidden]{display:none}
+
+/* leaderboard: 9 or 18 holes, and a finished round that was never added */
+.lb9{display:flex;gap:4px;margin:4px 0 8px;padding:4px;border-radius:12px;background:#071d17b3;width:min(280px,100%)}.lb9 button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:720;cursor:pointer}.lb9 [aria-pressed=true]{background:var(--lime);color:var(--deep)}.lb9 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.lbx #lb{margin:14px 0 0}
+@media(orientation:landscape) and (max-height:560px){.lbx{grid-area:1/2/3/3;overflow-y:auto;min-height:0}.lbx #lbt{overflow:visible}}
+.fgt{list-style:none;margin:0 0 14px;padding:0;max-height:32vh;overflow-y:auto}.fgt li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:17px}.fgt small{display:block;font-size:14px;font-weight:500;color:var(--mute)}

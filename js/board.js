@@ -1,4 +1,4 @@
-/* The leaderboard: one for each course, with every player's best 18-hole score. Scores stay on this device, and also go to the shared board once SHARED names one.
+/* The leaderboards: two for each course, with every player's best 18-hole score and best 9-hole score. Scores stay on this device, and also go to the shared board once SHARED names one.
    A shared score holds the nickname, strokes, par, holes, level and the time. Nothing else is sent. */
 window.Board = (() => {
   const SHARED = 'truearc-1c883';      // the Firebase project's id. Not a secret: what anyone may do is decided by the rules kept there. Empty = this device only
@@ -20,12 +20,12 @@ window.Board = (() => {
   const wrong = s => { const n = tidy(s); return !n ? 'Type a nickname first.' : /[^\p{L}\p{M}\p{N} .'_-]/u.test(n) ? 'Use letters, numbers and spaces only.' : !/[\p{L}\p{N}]/u.test(n) ? 'Use at least one letter or number.' : (n.match(/\p{N}/gu) || []).length > 4 ? 'Use four numbers at most, so nobody posts a phone number.' : rude(n) ? 'Please pick a friendlier nickname.' : ''; };
 
   /* ---------- scores ---------- */
-  /* a board is a course, or a week of the tournament */
-  const at = k => `${Week.is(k) ? 'weeks' : 'boards'}/${k}/scores`;
+  /* a board is a course (18 holes), a course with .9 behind it (9 holes), or a week of the tournament */
+  const nine = k => /\.9$/.test(k), at = k => nine(k) ? `nines/${k.slice(0, -2)}/scores` : `${Week.is(k) ? 'weeks' : 'boards'}/${k}/scores`;
   /* the tournament is played on its own fixed level only */
   const fits = (k, l) => Week.is(k) ? l === 'cup' : LEVELS.includes(l);
   const order = (a, b) => a.s - b.s || a.t - b.t;
-  const possible = r => Number.isInteger(r.s) && Number.isInteger(r.p) && r.h === 18 && r.s >= r.h * 2 && r.s <= r.h * 25;
+  const possible = r => Number.isInteger(r.s) && Number.isInteger(r.p) && (r.h === 18 || r.h === 9) && r.s >= r.h * 2 && r.s <= r.h * 25;
   const mine = k => (get(KEY, {})[k] || []).filter(r => r && typeof r.n === 'string' && Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l)).sort(order);
   /* one line for each name: a better round replaces the old one, a worse one changes nothing */
   function keep(k, r) { const all = get(KEY, {}), l = mine(k), i = l.findIndex(x => same(x.n) === same(r.n)); if (i >= 0 && l[i].s <= r.s) return false; if (i >= 0) l.splice(i, 1); l.push(r); for (const w in all) if (Week.is(w) && +w < Week.n() - 1) delete all[w]; all[k] = l.sort(order).slice(0, TOP); put(KEY, all); return true; }
@@ -41,6 +41,7 @@ window.Board = (() => {
   /* rounds that could not be sent wait here and go the next time the board is used. One the board refuses gets three visits, and the player is told; it stays on this device either way */
   const refused = new Set(); let late = false;      // late: a tournament score was still waiting when its week ended
   let going = null; const flush = () => going || (going = (async () => { for (const [k, r, n = 0] of get(WAIT, [])) { let again = []; if (Week.over(k)) { late = true; put(WAIT, get(WAIT, []).slice(1)); continue; } try { await send(k, r); refused.delete(k + '|' + same(r.n)); } catch (e) { if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) return false; console.warn('board', e.status); refused.add(k + '|' + same(r.n)); if (n < 2) again = [[k, r, n + 1]]; } put(WAIT, [...get(WAIT, []).slice(1), ...again]); } return true; })().finally(() => { going = null; }));
+  if (shared) { const go = () => { if (get(WAIT, []).length) flush().catch(() => { }); }; setTimeout(go, 6000); addEventListener('online', go); }      // a score still waiting from last time goes by itself
   const seen = {};
   async function fetchTop(k, fresh) {
     if (!fresh && seen[k] && Date.now() - seen[k].at < 60000) return seen[k].rows;
@@ -59,9 +60,13 @@ window.Board = (() => {
   return {
     LEVELS, shared, wrong, tidy, same, possible,
     /* a finished round. rows: [{ n, s, p, h }] */
-    post(k, level, rows) { const wait = get(WAIT, []); for (const q of rows) { const r = { n: tidy(q.n), s: q.s, p: q.p, h: q.h, l: level, t: Date.now() }; if (wrong(r.n) || !possible(r)) continue; if (keep(k, r) && shared) wait.push([k, r]); } if (shared) put(WAIT, wait.slice(-40)); },
+    post(k, level, rows) { const wait = get(WAIT, []); for (const q of rows) { const r = { n: tidy(q.n), s: q.s, p: q.p, h: q.h, l: level, t: Date.now() }; if (wrong(r.n) || !possible(r) || (r.h === 9) !== nine(k)) continue; if (keep(k, r) && shared) wait.push([k, r]); } if (shared) put(WAIT, wait.slice(-40)); },
+    /* the board for a round of h holes on a course */
+    key: (id, h) => h === 9 ? id + '.9' : id,
     /* names this device has put on a board, so a player finds their own line */
     names: k => mine(k).map(r => same(r.n)),
+    /* the fewest strokes this device has put on a board, null for none */
+    low: k => (mine(k)[0] || { s: null }).s,
     /* the best twenty: { rows, all } where all says whether these are everyone's */
     async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: withMine(k, await fetchTop(k, had && sent)), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
