@@ -55,19 +55,43 @@ const Course3D = (() => {
   }
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-  function gridMesh(w, h, x0, z0, s, height, color, mat, skirt) {
-    const n = w * h, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = color && new Float32Array(n * 3), ix = [];
+  /* fewer triangles for a TV: a block of 4 by 4 that is nearly flat becomes a fan round its middle.
+     The sides keep the points a finer neighbour uses, so no gaps open. */
+  function thin(w, h, pos) {
+    const K = 4, bw = Math.floor((w - 1) / K), bh = Math.floor((h - 1) / K), even = new Uint8Array(bw * bh), y = (i, j) => pos[(j * w + i) * 3 + 1], ix = [], is = (a, b) => a >= 0 && b >= 0 && a < bw && b < bh && even[b * bw + a];
+    for (let b = 0; b < bh; b++) for (let a = 0; a < bw; a++) {
+      const i = a * K, j = b * K, c = y(i + 2, j + 2), q = [y(i, j), y(i, j + K), y(i + K, j + K), y(i + K, j)]; let ok = 1;
+      for (let v = 0; v <= K && ok; v++) for (let u = 0; u <= K; u++) {
+        // the height of the fan here: which of its four sides are we towards?
+        const X = u / 2 - 1, Z = v / 2 - 1, m = Math.max(Math.abs(X), Math.abs(Z)); let e = c;
+        if (m) { const X1 = X / m, Z1 = Z / m, s0 = Math.abs(X) >= Math.abs(Z) ? (X > 0 ? q[3] + (q[2] - q[3]) * (Z1 + 1) / 2 : q[0] + (q[1] - q[0]) * (Z1 + 1) / 2) : (Z > 0 ? q[1] + (q[2] - q[1]) * (X1 + 1) / 2 : q[0] + (q[3] - q[0]) * (X1 + 1) / 2); e = c + (s0 - c) * m; }
+        if (Math.abs(y(i + u, j + v) - e) > .05) { ok = 0; break; }
+      }
+      even[b * bw + a] = ok;
+    }
+    const cell = (i, j) => { const o = j * w + i; ix.push(o - w - 1, o - 1, o - w, o - w, o - 1, o); };
+    for (let j = 1; j < h; j++) for (let i = 1; i < w; i++) if (!is((i - 1) / K | 0, (j - 1) / K | 0)) cell(i, j);
+    for (let b = 0; b < bh; b++) for (let a = 0; a < bw; a++) if (even[b * bw + a]) {
+      const o = b * K * w + a * K, c = o + 2 * w + 2, l = []; const side = (from, step, near) => { for (let k = 0; k < K; k += near ? K : 1) l.push(from + step * k); };
+      side(o, w, is(a - 1, b)); side(o + K * w, 1, is(a, b + 1)); side(o + K * w + K, -w, is(a + 1, b)); side(o + K, -1, is(a, b - 1));
+      for (let k = 0; k < l.length; k++) ix.push(c, l[k], l[(k + 1) % l.length]);
+    }
+    return ix;
+  }
+  function gridMesh(w, h, x0, z0, s, height, color, mat, skirt, few) {
+    const n = w * h, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = color && new Float32Array(n * 3); let ix = [];
     for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o++) {
       const x = x0 + i * s, z = z0 + j * s; let y = height(x, z); if (skirt && (!i || !j || i === w - 1 || j === h - 1)) y -= skirt;
       pos.set([x, y, z], o * 3); uv.set([i / (w - 1), 1 - j / (h - 1)], o * 2); if (col) col.set(color(x, y, z), o * 3);
-      if (i && j) ix.push(o - w - 1, o - 1, o - w, o - w, o - 1, o);
+      if (i && j && !few) ix.push(o - w - 1, o - 1, o - w, o - w, o - 1, o);
     }
+    if (few) ix = thin(w, h, pos);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); if (col) g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.setIndex(n > 65535 ? new T.BufferAttribute(new Uint32Array(ix), 1) : ix); g.computeVertexNormals(); return new T.Mesh(g, mat);
   }
-  let TREES, FAR, TUFT, LUMP, WD = null; const SP = [...Y.SPREAD], TL = [...Y.TALL];
+  let TREES, FAR, TUFT, LUMP, CARDS, TV_R = null, WD = null; const SP = [...Y.SPREAD], TL = [...Y.TALL];
   /* the trees, light and ground of the place this course is in */
-  function place(raw) { Worlds.use(raw.world); const w = Worlds.now; if (w !== WD) { for (const l of [TREES, FAR, LUMP]) if (l) l.forEach(g => g.dispose()); TREES = FAR = LUMP = null; WD = w; Object.assign(Y.SPREAD, w ? w.spread : SP); Object.assign(Y.TALL, w ? w.tall : TL); } }
+  function place(raw) { Worlds.use(raw.world); const w = Worlds.now; if (w !== WD) { for (const l of [TREES, FAR, LUMP]) if (l) l.forEach(g => g.dispose()); TREES = FAR = LUMP = null; if (CARDS) { CARDS.rt.dispose(); CARDS = null; } WD = w; Object.assign(Y.SPREAD, w ? w.spread : SP); Object.assign(Y.TALL, w ? w.tall : TL); } }
 
   function build(raw, holeIndex, quality) {
     place(raw); prep(raw); const h = raw.holes[holeIndex], group = new T.Group(), R = rng(holeIndex * 7919 + raw.lon * 1e4 | 0), casters = []; { const a = h.path[0], b = h.path[h.path.length - 1]; Effects.aim(b[0] - a[0], b[1] - a[1], WD ? WD.sunAt : holeIndex % 2 ? 1.02 : -1.02); }
@@ -111,7 +135,7 @@ const Course3D = (() => {
     const surface = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : surf[j * sw + i]; };
 
     // trees: only where the map shows no play area; mapped woodland is thick, elsewhere they line the hole
-    const cutIn = (x, z) => x > x0 + 5 && x < x1 - 5 && z > z0 + 5 && z < z1 - 5, trees = [], want = (quality ? 1300 : 720) * (WD ? WD.want : 1), wood = raw.wood.map(p => ({ p, b: box(p) }));
+    const cutIn = (x, z) => x > x0 + 5 && x < x1 - 5 && z > z0 + 5 && z < z1 - 5, trees = [], want = (quality ? 1300 : Real.tv ? 430 : 720) * (WD ? WD.want : 1), wood = raw.wood.map(p => ({ p, b: box(p) }));
     const free = (x, z, m) => !surface(x, z) && !surface(x + m, z) && !surface(x - m, z) && !surface(x, z + m) && !surface(x, z - m);
     if (raw.trees) {                          // traced courses: every tree stands where the satellite picture shows one, and the woods are filled in
       // the way out from the tee stays open: a lane that widens towards the fairway
@@ -144,29 +168,31 @@ const Course3D = (() => {
     const sp_ = px / 2, shc = canvas(c.width / 2 | 0, c.height / 2 | 0), sg = shc.getContext('2d'), KX = -Y.SUN.x / Y.SUN.y, KZ = -Y.SUN.z / Y.SUN.y; sg.fillStyle = '#fff'; sg.fillRect(0, 0, shc.width, shc.height);
     for (const t of trees) {
       const top = Y.TALL[t.kind] * t.s, sp = Y.SPREAD[t.kind] * t.s, bx = t.x - x0, bz = t.z - z0, cx = bx + KX * top, cz = bz + KZ * top, long = (t.kind === 3 ? 7 : t.kind === 0 ? 2.2 : 4) * t.s; if (t.kind !== 4) { sg.strokeStyle = 'rgba(0,0,0,.6)'; sg.lineWidth = Math.max(1, .5 * t.s * sp_); sg.beginPath(); sg.moveTo(bx * sp_, bz * sp_); sg.lineTo(cx * sp_, cz * sp_); sg.stroke(); }
-      sg.fillStyle = 'rgba(0,0,0,.2)'; const n = quality ? 26 : 14; for (let i = 0; i < n; i++) { const a = R() * 6.283, q = Math.sqrt(R()) * sp, l = (R() - .5) * long, r = sp * (.2 + R() * .26); sg.beginPath(); sg.arc((cx + Math.cos(a) * q * .85 + KX * l) * sp_, (cz + Math.sin(a) * q * .85 + KZ * l) * sp_, r * sp_, 0, 7); sg.fill(); }
+      sg.fillStyle = 'rgba(0,0,0,.2)'; const n = quality ? 26 : Real.tv ? 7 : 14; for (let i = 0; i < n; i++) { const a = R() * 6.283, q = Math.sqrt(R()) * sp, l = (R() - .5) * long, r = sp * (.2 + R() * .26); sg.beginPath(); sg.arc((cx + Math.cos(a) * q * .85 + KX * l) * sp_, (cz + Math.sin(a) * q * .85 + KZ * l) * sp_, r * sp_, 0, 7); sg.fill(); }
     }
+    const TV = Real.tv; if (TV) { g.globalCompositeOperation = 'multiply'; g.globalAlpha = .62; g.drawImage(shc, 0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; shc.width = shc.height = 1; }
     const shade = new T.CanvasTexture(shc); shade.anisotropy = 4;
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    const land = gridMesh(w, d, x0, z0, STEP, height, null, Y.ground(new T.MeshLambertMaterial({ map: tex }), false, shade), 14); land.receiveShadow = true; group.add(land);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = TV ? 2 : 8;
+    const land = gridMesh(w, d, x0, z0, STEP, height, null, TV ? Y.flat.ground(tex) : Y.ground(new T.MeshLambertMaterial({ map: tex }), false, shade), 14, TV); land.receiveShadow = true; group.add(land);
     // the rest of the course around it
     const M = raw.grid, mw = (M.w - 1) * M.s, md = (M.h - 1) * M.s, mp = Math.min(1, 1600 / Math.max(mw, md)), mc = canvas(mw * mp | 0, md * mp | 0), mg = mc.getContext('2d');
     mg.fillStyle = WD ? WD.base : '#46562a'; mg.fillRect(0, 0, mc.width, mc.height); paint(mg, raw.feats, M.x, M.y, mp, false);
     const mt = new T.CanvasTexture(mc); mt.colorSpace = T.SRGBColorSpace; mt.anisotropy = 4;
     const cut = (x, z, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m, F = raw.far;
-    const mid = gridMesh(M.w, M.h, M.x, M.y, M.s, (x, z) => { const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return (cut(x, z, 18) ? -9 : -.25) + bil(M, x, z) * k + bil(F, x, z) * (1 - k); }, null, Y.ground(new T.MeshLambertMaterial({ map: mt })), 20); mid.receiveShadow = true; group.add(mid);
+    const mid = gridMesh(M.w, M.h, M.x, M.y, M.s, (x, z) => { const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return (cut(x, z, 18) ? -9 : -.25) + bil(M, x, z) * k + bil(F, x, z) * (1 - k); }, null, TV ? Y.flat.ground(mt) : Y.ground(new T.MeshLambertMaterial({ map: mt })), 20); mid.receiveShadow = true; group.add(mid);
     const lowC = new T.Color('#3a5a28'), hiC = new T.Color('#1f3c1b'), town = new T.Color('#7d8069'), sea = new T.Color('#3b7687'), cc = new T.Color();
-    group.add(gridMesh(F.w, F.h, F.x, F.y, F.s, (x, z) => bil(F, x, z) - (x > M.x + 150 && x < M.x + mw - 150 && z > M.y + 150 && z < M.y + md - 150 ? 45 : 1), (x, y, z) => { y = bil(F, x, z); y <= .4 ? cc.copy(sea) : cc.copy(lowC).lerp(town, Math.max(0, .45 * Math.sin(x / 700) * Math.cos(z / 900))).lerp(hiC, Math.min(1, y / 160)); return [cc.r, cc.g, cc.b]; }, Y.ground(new T.MeshLambertMaterial({ vertexColors: true }), true), 0));
+    group.add(gridMesh(F.w, F.h, F.x, F.y, F.s, (x, z) => bil(F, x, z) - (x > M.x + 150 && x < M.x + mw - 150 && z > M.y + 150 && z < M.y + md - 150 ? 45 : 1), (x, y, z) => { y = bil(F, x, z); y <= .4 ? cc.copy(sea) : cc.copy(lowC).lerp(town, Math.max(0, .45 * Math.sin(x / 700) * Math.cos(z / 900))).lerp(hiC, Math.min(1, y / 160)); return [cc.r, cc.g, cc.b]; }, TV ? Y.flat.far() : Y.ground(new T.MeshLambertMaterial({ vertexColors: true }), true), 0));
     // water
-    const wm = Y.water(); Effects.mirror.pools = []; Effects.mirror.mat = wm;
+    const wm = TV ? Y.flat.water() : Y.water(); Effects.mirror.pools = []; Effects.mirror.mat = wm;
     for (const f of pools) { const s = new T.Shape(), n = f.p.length; let area = 0; for (let i = 0; i < n; i += 2) area += f.p[i] * f.p[(i + 3) % n] - f.p[(i + 2) % n] * f.p[i + 1]; const sg = area > 0 ? 1 : -1;      // the sheet of water runs a little under the bank
       for (let i = 0; i < n; i += 2) { const ax = f.p[(i + n - 2) % n], ay = f.p[(i + n - 1) % n], bx = f.p[(i + 2) % n], by = f.p[(i + 3) % n], l = Math.hypot(bx - ax, by - ay) || 1; s[i ? 'lineTo' : 'moveTo'](f.p[i] + (by - ay) / l * 1.6 * sg, f.p[i + 1] - (bx - ax) / l * 1.6 * sg); } const q = new T.ShapeGeometry(s), p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), f.y, p.getY(i)); const ix = q.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } q.computeVertexNormals(); const pm = new T.Mesh(q, wm); group.add(pm); q.computeBoundingSphere(); Effects.mirror.pools.push({ m: pm, y: f.y }); }
     // tree instances
-    TREES = TREES || (WD ? WD.trees(Y.maker, Y.CELL, 0) : Y.trees(0)); FAR = FAR || (WD ? WD.trees(Y.maker, Y.CELL, 1) : Y.trees(1)); TUFT = TUFT || Y.tuft(); const tm = Y.leafMat('.006', !!WD), ob = new T.Object3D(), co = new T.Color();
+    if (TV && !CARDS) { const l = WD ? WD.trees(Y.maker, Y.CELL, 0) : Y.trees(0); CARDS = Y.cards(TV_R, l, !!WD); l.forEach(q => q.dispose()); TREES = FAR = CARDS.geos; }
+    TREES = TREES || (WD ? WD.trees(Y.maker, Y.CELL, 0) : Y.trees(0)); FAR = FAR || (WD ? WD.trees(Y.maker, Y.CELL, 1) : Y.trees(1)); TUFT = TUFT || Y.tuft(); const tm = TV ? Y.cardMat(CARDS.tex) : Y.leafMat('.006', !!WD), ob = new T.Object3D(), co = new T.Color();
     const plant = (geos, l0, near) => geos.forEach((geo, k) => { const l = l0.filter(t => t.kind === k); if (!l.length) return; const m = new T.InstancedMesh(geo, tm, l.length); l.forEach((t, i) => { ob.position.set(t.x, t.y - .15, t.z); ob.rotation.set((t.r % .3 - .15) * .25, t.r, (t.r % .7 - .35) * .12); ob.scale.set(t.s * (.86 + (t.r * 5.7 % 1) * .3), t.s * (.86 + (t.r % 1) * .42), t.s * (.86 + (t.r * 3.3 % 1) * .3)); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix); const q = t.r * 7.3 % 1; m.setColorAt(i, WD ? co.setScalar(.82 + q * .36) : Real.on ? co.setRGB(.95 + q * .45, .95 + (t.r * 3.1 % 1) * .32, .86 + q * .3) : co.setRGB(.8 + q * .45, .84 + (t.r * 3.1 % 1) * .26, .72 + q * .3)); }); m.frustumCulled = false; m.receiveShadow = !!near; casters.push(m); group.add(m); });
     plant(TREES, trees.filter(t => !t.far), true); plant(FAR, trees.filter(t => t.far), true);
     // the woods beyond this hole, with fewer leaves each
-    const outer = [], cap = quality ? 1500 : 650, onCourse = raw.solid || (raw.solid = raw.feats.map(f => ({ p: f.p, b: f.b || (f.b = box(f.p)) }))), cx_ = (x0 + x1) / 2, cz_ = (z0 + z1) / 2, reach = Math.max(x1 - x0, z1 - z0) / 2 + 420;
+    const outer = [], cap = quality ? 1500 : TV ? 420 : 650, onCourse = raw.solid || (raw.solid = raw.feats.map(f => ({ p: f.p, b: f.b || (f.b = box(f.p)) }))), cx_ = (x0 + x1) / 2, cz_ = (z0 + z1) / 2, reach = Math.max(x1 - x0, z1 - z0) / 2 + 420;
     for (let k = 0; k < cap * 9 && outer.length < cap; k++) { const x = cx_ + (R() * 2 - 1) * reach, z = cz_ + (R() * 2 - 1) * reach; if (cut(x, z, 0) || x < M.x + 9 || z < M.y + 9 || x > M.x + mw - 9 || z > M.y + md - 9) continue; const w_ = wood.some(o => x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && inside(o.p, x, z)); if (!w_ && R() > .12 + Math.max(0, Math.sin(x * .02) * Math.sin(z * .023 + 1)) * .6) continue; if (onCourse.some(o => x > o.b[0] - 7 && x < o.b[2] + 7 && z > o.b[1] - 7 && z < o.b[3] + 7 && (inside(o.p, x, z) || inside(o.p, x + 6, z) || inside(o.p, x - 6, z) || inside(o.p, x, z + 6) || inside(o.p, x, z - 6)))) continue; const q = R(); outer.push({ x, z, y: bil(M, x, z) - .5, kind: raw.oil && q < .85 ? 5 : q < .4 ? 0 : q < .72 ? 1 : q < .88 ? 2 : 3, s: .85 + R() * .8, r: R() * 6.28 }); }
     if (WD) for (const t of outer.splice(0)) if (WD.clear(t)) { t.kind = WD.kinds(R()); outer.push(t); }
     plant(FAR, outer);
@@ -175,7 +201,7 @@ const Course3D = (() => {
       const put = (n, r0, r1, size, geo) => { const l = []; for (let k = 0; k < n * 8 && l.length < n; k++) { const a = R() * 6.283, r = Math.sqrt(r0 * r0 + R() * (r1 * r1 - r0 * r0)), x = cx_ + Math.cos(a) * r, z = cz_ + Math.sin(a) * r; if (cut(x, z, -14)) continue; if (Math.sin(x * .0052 + 1) * Math.cos(z * .0047) + .6 * Math.sin(x * .013 + z * .011) < -.35 + R() * .3) continue; if (homes.has((x / 40 | 0) + ',' + (z / 40 | 0))) continue;
           const inM = x > M.x + 30 && x < M.x + mw - 30 && z > M.y + 30 && z < M.y + md - 30, y = inM ? bil(M, x, z) : bil(F, x, z) - 1; if (y < 1.2 && !inM) continue; const s = size * (.65 + R() * .8); if (inM && onCourse.some(o => x > o.b[0] - s && x < o.b[2] + s && z > o.b[1] - s && z < o.b[3] + s && (inside(o.p, x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(i => inside(o.p, x + Math.cos(i * .785) * s, z + Math.sin(i * .785) * s))))) continue; l.push([x, y, z, s, R() * 6.28, R()]); }
         if (!l.length) return; const m = new T.InstancedMesh(geo, cm, l.length); l.forEach(([x, y, z, s, r, q], i) => { ob.position.set(x, y + s * .12, z); ob.rotation.set(0, r, 0); ob.scale.set(s, s * (.55 + q * .35), s); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix); m.setColorAt(i, WD ? co.setRGB(...WD.tint(q)) : co.setRGB(.75 + q * .5, .8 + (q * 7 % 1) * .4, .7 + (q * 3 % 1) * .35)); }); m.frustumCulled = false; group.add(m); };
-      const cm = Y.canopyMat(); LUMP = LUMP || (WD ? [WD.lump(), WD.lump()] : [Y.canopy(2), Y.canopy(1)]); put(quality ? 420 : 160, reach * .72, 900, 11, LUMP[0]); put(quality ? 1500 : 600, 700, 3400, 24, LUMP[1]); }
+      const cm = TV ? Y.flat.lump() : Y.canopyMat(); LUMP = LUMP || (WD ? [WD.lump(), WD.lump()] : TV ? [Y.canopy(1), Y.canopy(1)] : [Y.canopy(2), Y.canopy(1)]); put(quality ? 420 : TV ? 90 : 160, reach * .72, 900, 11, LUMP[0]); put(quality ? 1500 : TV ? 280 : 600, 700, 3400, TV ? 34 : 24, LUMP[1]); }
     // white stakes where out of bounds begins
     { const pts = []; const put = (x, z) => { if (segd(x, z, h.path) > OB - .4 && x > x0 + 4 && x < x1 - 4 && z > z0 + 4 && z < z1 - 4 && surface(x, z) !== 4 && !pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 11)) pts.push([x, z]); };
       h.path.forEach(([bx, bz], i) => { for (let a = 0; a < 6.28; a += .16) put(bx + Math.cos(a) * OB, bz + Math.sin(a) * OB); if (!i) return; const [ax, az] = h.path[i - 1], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l; for (let t = 0; t < l; t += 14) for (const s of [-1, 1]) put(ax + (bx - ax) * t / l + nx * OB * s, az + (bz - az) * t / l + nz * OB * s); });
@@ -196,7 +222,7 @@ const Course3D = (() => {
       }); return hit;
     }
     // tufts of rough, kept around wherever you are standing
-    const nT = quality ? 21000 : 5500, tufts = new T.InstancedMesh(TUFT, Y.bladeMat(), nT); tufts.frustumCulled = false; tufts.count = 0; tufts.receiveShadow = true; group.add(tufts); let last = [1e9, 1e9];
+    const nT = quality ? 21000 : TV ? 1 : 5500, tufts = new T.InstancedMesh(TUFT, Y.bladeMat(), nT); tufts.frustumCulled = false; tufts.count = 0; tufts.receiveShadow = true; group.add(tufts); let last = [1e9, 1e9];
     const seedTufts = (x, z) => {               // thick underfoot, thinner and wider further out
       let n = 0; const RR = quality ? 27 : 14, cap = Y.few ? nT * .45 | 0 : nT;
       for (const [r0, r1, st, big] of quality ? [[0, 9, .155, 1], [9, RR, .3, 1.55]] : [[0, 6, .17, 1], [6, RR, .34, 1.6]]) { const ns = Math.ceil(r1 / st); for (let i = -ns; i <= ns; i++) for (let j = -ns; j <= ns && n < cap; j++) {
@@ -208,13 +234,13 @@ const Course3D = (() => {
     if (h.path.length > 1) { const [a, b] = h.path, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / l, fz = (b[1] - a[1]) / l, mk = new T.MeshLambertMaterial({ color: '#d8202c' }), gm = new T.SphereGeometry(.065, 18, 12); for (const s of [-1, 1]) { const x = a[0] - fz * s * 2.7 + fx * .5, z = a[1] + fx * s * 2.7 + fz * .5, m = new T.Mesh(gm, mk); m.position.set(x, height(x, z) + .055, z); m.castShadow = true; m.receiveShadow = true; casters.push(m); group.add(m); } }
     // real building footprints and heights
     const homes_ = new Uint8Array(sw * sh); let near = raw.bld; if (raw.bld.length) {
-      { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; near = raw.bld.map(b => [Math.hypot(b.p[0] - X, b.p[1] - Z) - b.h * 6, b]).sort((a, b) => a[0] - b[0]).slice(0, quality ? 1500 : 700).map(q => q[1]); }
+      { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; near = raw.bld.map(b => [Math.hypot(b.p[0] - X, b.p[1] - Z) - b.h * 6, b]).sort((a, b) => a[0] - b[0]).slice(0, quality ? 1500 : TV ? 110 : 700).map(q => q[1]); }
       const own = raw.clubhouse === undefined ? Buildings.club(raw) : raw.clubhouse; if (own && !near.includes(own) && Math.hypot(own.p[0] - x0, own.p[1] - z0) < 1500) near.push(own);
       near = near.filter(b => { const p = b.p; if (cut(p[0], p[1], -4) && surface(p[0], p[1])) return false; scan(p, x0, z0, 1, sw, sh, (i, j) => homes_[j * sw + i] = Math.min(255, Math.ceil(b.h) + 1)); return true; });
       const lay = (x, z) => { if (cut(x, z, 0)) return height(x, z); const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return bil(M, x, z) * k + (bil(F, x, z) - (k ? 0 : 1)) * (1 - k); };
       const bm = Buildings.make(near, { ground: lay, dist: (x, z) => segd(x, z, h.path), club: own, front: h.path[0], lite: Real.lite, evening: Real.on && Real.time.high < 25 }); casters.push(bm); group.add(bm);
       // gardens: hedges and shrubs along the walls
-      const hedge = [], most = quality ? 850 : 130; for (const b of near) { const p = b.p, n = p.length; if (hedge.length >= most || segd(p[0], p[1], h.path) > 190) continue; let ar = 0; for (let i = 0; i < n; i += 2) ar += p[i] * p[(i + 3) % n] - p[(i + 2) % n] * p[i + 1]; const o_ = ar > 0 ? 1 : -1;
+      const hedge = [], most = quality ? 850 : TV ? 50 : 130; for (const b of near) { const p = b.p, n = p.length; if (hedge.length >= most || segd(p[0], p[1], h.path) > 190) continue; let ar = 0; for (let i = 0; i < n; i += 2) ar += p[i] * p[(i + 3) % n] - p[(i + 2) % n] * p[i + 1]; const o_ = ar > 0 ? 1 : -1;
         for (let i = 0; i < n; i += 2) { const ax = p[i], az = p[i + 1], bx = p[(i + 2) % n], bz = p[(i + 3) % n], l = Math.hypot(bx - ax, bz - az); if (l < 4) continue; const nx = (bz - az) / l * o_, nz = -(bx - ax) / l * o_, row = R(); if (row < .25) continue; for (let t = 1; t < l - 1; t += row > .72 ? 1.6 : 3 + R() * 5) { const x = ax + (bx - ax) * t / l + nx * 1.7, z = az + (bz - az) * t / l + nz * 1.7; if (cut(x, z, 0) && (surface(x, z) || home(x, z))) continue; hedge.push({ x, z, y: lay(x, z), kind: 4, s: (row > .72 ? .62 : .45) + R() * .28, r: R() * 6.28 }); } } }
       plant(TREES, hedge.filter(t => segd(t.x, t.z, h.path) < 75), true); plant(FAR, hedge.filter(t => segd(t.x, t.z, h.path) >= 75), true);
     }
@@ -245,5 +271,5 @@ const Course3D = (() => {
     };
   }
 
-  return { build, prep, sky: Y.sky, golfer: Y.golfer, box };
+  return { use(r) { TV_R = r; }, build, prep, sky: Y.sky, golfer: Y.golfer, box };
 })();

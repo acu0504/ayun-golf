@@ -357,3 +357,4 @@ button.fit{display:inline-flex!important;align-items:center;justify-content:cent
 @media(min-width:1600px){.tv dialog:not(.ward){zoom:1.3;max-height:72vh}.tv #home .more button{font-size:18px}}
 /* messages on the first screen, where the round's own panel is hidden */
 body>#toast{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));z-index:8;width:max-content;max-width:calc(100% - 32px);font-size:18px;line-height:1.3;text-align:center;pointer-events:none}
+.tv #loadpic,.tv .orb *,.tv dialog[open],.tv dialog::backdrop,.tv #now *{animation:none!important}.tv .orb .fl{display:none}.tv .orb svg{filter:none}.tv #hud *,.tv #now{box-shadow:none!important}

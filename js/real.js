@@ -12,6 +12,7 @@ const Real = (() => {
   /* a smart TV has a phone's chip and memory behind a big screen. Some browsers there pretend to be a computer, so the chip is asked too; ?tv at the end of the address says so by hand */
   const tv = (() => { const u = navigator.userAgent, fingers = navigator.maxTouchPoints > 0; if (window.AYUN_REAL) return false; try { if (/[?&]tv\b/.test(location.search)) sessionStorage.setItem('truearc.tv', '1'); if (sessionStorage.getItem('truearc.tv')) return true; } catch (e) { }
     return /Smart-?TV|SmartTvA|NETTV|TitanOS|WhaleTV|HbbTV|Google ?TV|Android ?TV|BRAVIA|Web0S|webOS\.TV|NetCast|Tizen.*TV|VIDAA|Hisense|Philips|AFT[A-Z]|CrKey|_TV_|\bTV\b/i.test(u) || !fingers && !/CrOS|Mac|Windows|iPhone|iPad/.test(u) && (/Android/.test(u) && !/Mobile/.test(u) || /arm|aarch/i.test(navigator.platform + u)); })();
+  if (tv) document.documentElement.classList.add('tv');
   const touch = tv || matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);      // touch means: little memory and a small chip. A TV counts
   /* graphics built into the processor, as in most laptops, can't keep the detailed course smooth: they start light, and a heavier choice made before this was known is put back to Auto once */
   let weak = false;

@@ -244,5 +244,37 @@ gl_FragColor=vec4(c,1.);
     g.userData.shirt = c => shirt.color.set(c); g.userData.club('d'); return g;
   }
   const soft = () => { const c = canvas(64, 64), g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(8,16,8,.5)'); q.addColorStop(1, 'rgba(8,16,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
-  return { maker, CELL, soft, canopy, canopyMat, bladeMat, SUN, clock, rng, ground, trees, leafMat, tuft, water, sky, golfer, SPREAD, TALL };
+  /* ---------- a smart TV's chip is far weaker than a phone's: light is worked out per corner instead of per dot, and every tree is a picture that turns to face you ---------- */
+  const LIT = () => { const d = Real.time, c = h => new T.Color(h), v = (q, k) => `vec3(${[q.r, q.g, q.b].map(n => (n * k / Math.PI).toFixed(4)).join()})`; return `vec3 lit(vec3 n,float th){return mix(${v(c(d.below), d.fill)},${v(c(d.above), d.fill)},n.y*.5+.5)+${v(c(d.sun), d.power)}*(max(dot(n,uSun),0.)+th);}\n`; };
+  const vert = (sh, body, head = '') => { sh.uniforms.uSun = { value: SUN }; sh.vertexShader = 'uniform vec3 uSun;varying vec3 vL;varying vec3 vW;' + (head ? 'varying vec3 vWild;' : '') + '\n' + sh.vertexShader.replace('void main() {', LIT() + head + 'void main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body); };
+  function plain(o, key, body, frag, w) {
+    const m = new T.MeshBasicMaterial(o); m.onBeforeCompile = sh => { vert(sh, body, w ? NOISE + w.ground : ''); sh.uniforms.uDt = { value: Real.on ? Real.tex.rough : white() }; sh.fragmentShader = 'varying vec3 vL;varying vec3 vW;uniform sampler2D uDt;' + (w ? 'varying vec3 vWild;' : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + frag); }; m.customProgramCacheKey = () => 'tv' + key + Real.on + Real.time.high + (w ? w.id : ''); return m;
+  }
+  const flat = {
+    /* the painted map already holds the tree shade here. One close-up picture gives the grass its grain */
+    ground: map => { const w = Worlds.now; return plain({ map }, 'ground', w ? 'vW=position;vL=lit(normal,0.);vWild=wildC(position,normal.y,length(position-cameraPosition));' : 'vW=position;vL=lit(normal,0.);', `
+      if(diffuseColor.b>diffuseColor.r*1.6)diffuseColor.rgb=vec3(.03,.055,.045);float sand=smoothstep(-.02,.05,diffuseColor.r-diffuseColor.g);vec3 q=texture2D(uDt,vW.xz*.3).rgb;q=mix(vec3(1.),q*q*4.,mix(.75,.25,sand));
+      ${w ? `float rough=1.-smoothstep(.085,.125,diffuseColor.g+diffuseColor.r*.15);diffuseColor.rgb=mix(diffuseColor.rgb*mix(${w.grass},${w.sand},sand),vWild,rough*(1.-sand));` : ''}diffuseColor.rgb*=q*vL;`, w); },
+    far: w => { const W = Worlds.now; return plain({ vertexColors: true }, 'far', W ? 'vW=position;vL=lit(normal,0.);vWild=wildC(position,normal.y,length(position-cameraPosition));' : 'vW=position;vL=lit(normal,0.)*(.62+.5*sin(position.x*.021)*sin(position.z*.017));', W ? 'diffuseColor.rgb=vWild*vL;' : 'diffuseColor.rgb*=vL;', W); },
+    lump: () => plain({ vertexColors: true }, 'lump', 'vW=position;vL=lit(normalize(normal),.12);', 'diffuseColor.rgb*=vL;'),
+    water: () => { const m = new T.ShaderMaterial({ side: T.DoubleSide, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { uT: clock, uSun: { value: SUN } }, skyU()), vertexShader: 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){vW=position;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: 'uniform float uT;varying vec3 vW;\n#include <common>\n#include <fog_pars_fragment>\n' + (Real.on ? PHOTO() : NOISE + SKY) + `void main(){vec3 v=normalize(cameraPosition-vW);vec2 p=vW.xz;vec3 n=normalize(vec3(.02*sin(p.x*1.7+p.y*.6+uT*1.3),1.,.03*sin(p.y*2.1-p.x*.5+uT)));vec3 r=reflect(-v,n);r.y=max(abs(r.y),.03);vec3 deep=${Worlds.now ? 'vec3(.025,.2,.22)' : 'vec3(.026,.07,.058)'};gl_FragColor=vec4(mix(deep,air(r)*.72,.09+.8*pow(1.-max(dot(v,n),0.),4.)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}` }); return m; }
+  };
+  /* photographs every kind of tree once, from the side, and hands back flat shapes that show them. All trees of a kind are then one draw of two triangles each */
+  function cards(R, geos, own) {
+    const n = geos.length, cols = 4, rows = Math.ceil(n / 4), S = 256, rt = new T.WebGLRenderTarget(cols * S, rows * S, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), sc = new T.Scene(), cam = new T.OrthographicCamera(), m = leafMat('0.', own), out = [], a = new T.Vector2(), clear = R.getClearColor(new T.Color()), alpha = R.getClearAlpha(), auto = R.autoClear, was = R.getRenderTarget(), d = Real.time;
+    const sun = new T.DirectionalLight(d.sun, d.power * 1.5), sk = new T.HemisphereLight(d.above, d.below, d.fill * 1.8); sun.position.set(-.6, .75, .55); sc.add(sun, sk); m.alphaToCoverage = false; m.transparent = true; m.blending = T.NoBlending; const id = new T.Matrix4();
+    R.setClearColor(own ? '#30383a' : '#1c2611', 0); R.setRenderTarget(rt); R.clear(); R.autoClear = false;
+    geos.forEach((g, i) => {
+      g.computeBoundingBox(); const b = g.boundingBox, w = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), y0 = Math.max(-.1, b.min.y), y1 = b.max.y, x = i % cols, y = i / cols | 0, o = new T.InstancedMesh(g, m, 1); o.setMatrixAt(0, id); o.setColorAt(0, new T.Color(1, 1, 1)); o.frustumCulled = false; sc.add(o);
+      Object.assign(cam, { left: -w * 1.03, right: w * 1.03, bottom: y0, top: y1 + .1, near: .1, far: 60 }); cam.position.set(0, 0, 30); cam.updateProjectionMatrix(); rt.viewport.set(x * S + 1, y * S + 1, S - 2, S - 2); rt.scissor.copy(rt.viewport); rt.scissorTest = true; R.setRenderTarget(rt); R.render(sc, cam); sc.remove(o); o.dispose();
+      const q = new T.PlaneGeometry(w * 2.06, y1 + .1 - y0).translate(0, (y1 + .1 + y0) / 2, 0), u = q.attributes.uv; for (let k = 0; k < 4; k++) u.setXY(k, (x + (1 + u.getX(k) * (S - 2)) / S) / cols, (y + (1 + u.getY(k) * (S - 2)) / S) / rows); out.push(q);
+    });
+    R.setRenderTarget(was); R.autoClear = auto; R.setClearColor(clear, alpha); m.dispose(); sun.dispose(); return { geos: out, tex: rt.texture, rt };
+  }
+  function cardMat(tex) {
+    const m = new T.MeshBasicMaterial({ map: tex, alphaTest: .35, side: T.DoubleSide }); m.color.setScalar(.62);
+    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'vec4 at=instanceMatrix*vec4(0.,0.,0.,1.);vec2 to=normalize(cameraPosition.xz-at.xz+vec2(.0001));vec3 wp=at.xyz+vec3(to.y,0.,-to.x)*position.x*length(instanceMatrix[0].xyz)+vec3(0.,position.y*length(instanceMatrix[1].xyz),0.);vec4 mvPosition=viewMatrix*vec4(wp,1.);gl_Position=projectionMatrix*mvPosition;'); }; m.customProgramCacheKey = () => 'tvcard'; return m;
+  }
+  return { flat, cards, cardMat, maker, CELL, soft, canopy, canopyMat, bladeMat, SUN, clock, rng, ground, trees, leafMat, tuft, water, sky, golfer, SPREAD, TALL };
 })();
