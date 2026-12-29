@@ -214,6 +214,8 @@ const Course3D = (() => {
     for (const t of trees) { const k = key(t.x - x0 >> 3, t.z - z0 >> 3); cells.has(k) ? cells.get(k).push(t) : cells.set(k, [t]); }
     const around = (x, z, fn) => { const i = x - x0 >> 3, j = z - z0 >> 3; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of cells.get(key(i + a, j + b)) || []) fn(t, Math.hypot(x - t.x, z - t.z)); };
     const home = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i >= sw || j >= sh ? 0 : homes_[j * sw + i]; };
+    /* is this point inside a tree or a house? For cameras that need a clear view */
+    const solid = p => { const up = p.y - height(p.x, p.z); if (up < home(p.x, p.z)) return true; if (up > 24) return false; let r = false; around(p.x, p.z, (t, q) => { const k = t.kind, y = p.y - t.y; if (q < TR[k] * t.s + .15 && y < TH[k] * t.s) r = true; else { const ex = q / (CR[k] * t.s + .2), ey = (y - CY[k] * t.s) / (CH[k] * t.s + .2); if (ex * ex + ey * ey < 1) r = true; } }); return r; };
     function bump(b, dt) {
       { const q = home(b.x, b.z), up = b.y - height(b.x, b.z); if (q && up < q && !b.inside) { b.inside = true; if (up < q - 1.5) { b.vx *= -.3; b.vz *= -.3; b.vy *= .5; b.w *= .2; b.x += b.vx * dt * 2; b.z += b.vz * dt * 2; } return 'house'; } if (!q) b.inside = false; }
       if (b.y - height(b.x, b.z) > 19) return ''; let hit = ''; const v = Math.hypot(b.vx, b.vy, b.vz); if (v < .5) return '';
@@ -267,7 +269,7 @@ const Course3D = (() => {
     const [tx, tz] = h.path[0];
     return {
       hole: h, group, height, surface, pin, flag, tee: { x: tx, z: tz, y: height(tx, tz) }, map: mini, mapInfo: { x0, z0, px: px * mini.width / c.width }, bounds: { x0, z0, x1, z1 },
-      bump, off: (x, z) => segd(x, z, h.path), bushes: (x, z) => { let r = false; around(x, z, (t, q) => { if (t.kind === 4 && q < 1.2 * t.s) r = true; }); return r; }, clear(p) { around(p.x, p.z, (t, q) => { const m = .9 * t.s; if (t.kind !== 4 && q < m) { const a = q ? Math.atan2(p.z - t.z, p.x - t.x) : 0; p.x = t.x + Math.cos(a) * m; p.z = t.z + Math.sin(a) * m; } }); return p; },
+      bump, inside: solid, off: (x, z) => segd(x, z, h.path), bushes: (x, z) => { let r = false; around(x, z, (t, q) => { if (t.kind === 4 && q < 1.2 * t.s) r = true; }); return r; }, clear(p) { around(p.x, p.z, (t, q) => { const m = .9 * t.s; if (t.kind !== 4 && q < m) { const a = q ? Math.atan2(p.z - t.z, p.x - t.x) : 0; p.x = t.x + Math.cos(a) * m; p.z = t.z + Math.sin(a) * m; } }); return p; },
       dry: (x, z) => surface(x, z) !== 4 && !(WD && WD.sea && (height(x, z) < 10 || Math.abs(height(x + 3, z) - height(x - 3, z)) + Math.abs(height(x, z + 3) - height(x, z - 3)) > 2.6)),      // where a ball may be dropped: never on the face of a cliff
       home, ob: (x, z) => segd(x, z, h.path) > OB || home(x, z) > 0, out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
       tick(t, at) { Y.clock.value = t; tufts.visible = !!at && !Y.lean && !(at.fly && at.y - height(at.x, at.z) > 5); if (tufts.visible && Math.hypot(at.x - last[0], at.z - last[1]) > (at.fly ? 9 : .3)) seedTufts(at.x, at.z); const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 6 - p.getX(i) * 6) * .09 * p.getX(i)); p.needsUpdate = true; },
