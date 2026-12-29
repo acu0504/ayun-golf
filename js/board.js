@@ -68,7 +68,30 @@ window.Board = (() => {
   /* a round that is still waiting to be sent shows on this device's view of the board already */
   const withMine = (k, rows) => { const w = get(WAIT, []).filter(x => x[0] === k && !refused.has(k + '|' + same(x[1].n))).map(x => x[1]); return w.length ? [...rows, ...w].sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i).slice(0, TOP) : rows; };
 
+  /* ---------- rivals ---------- */
+  /* who beat this device's score since its player last looked. For each board: t, the newest score already seen; at, when it was asked; a, the scores already known; top, whether this device was first */
+  const RIVAL = 'ayun.board.rival', known = o => new Map(Array.isArray((o || {}).a) ? o.a : []), ahead = (m, s) => new Map([...m].filter(x => x[1] < s).slice(0, 40));
+  const record = (k, o) => { const all = get(RIVAL, {}); for (const w in all) if (Week.over(w)) delete all[w]; all[k] = o; put(RIVAL, all); }, newest = (t, rows) => rows.reduce((a, r) => Math.max(a, r.t), t || 0);
+  /* the player has just seen this board */
+  function looked(k, rows) { const m = mine(k); if (!m.length || !rows.length) return; const names = m.map(r => same(r.n)); record(k, { t: newest((get(RIVAL, {})[k] || {}).t, rows), at: Date.now(), a: [...ahead(new Map(rows.map(r => [same(r.n), r.s])), m[m.length - 1].s)], top: names.includes(same(rows[0].n)) }); }
+  /* asks each board only for scores newer than the last one seen, so a quiet board costs one read. Twelve boards at a time, each once in half an hour */
+  async function rivals(nick) {
+    if (!shared) return []; const all = get(RIVAL, {}), now = Date.now(), at_ = k => { const a = (all[k] || {}).at || 0; return a > now ? 0 : a; };
+    const keys = Object.keys(get(KEY, {})).filter(k => mine(k).length && !Week.over(k) && now - at_(k) > 18e5).sort((a, b) => at_(a) - at_(b)).slice(0, 12);
+    return (await Promise.all(keys.map(async k => {
+      try {
+        const m = mine(k), names = m.map(r => same(r.n)), me = m.find(r => same(r.n) === same(nick)) || m[0], o = all[k] || {}, from = o.t || me.t - 12e4;
+        const rows = clean((await ask(`${API}/${at(k).slice(0, -7)}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], where: { fieldFilter: { field: { fieldPath: 't' }, op: 'GREATER_THAN', value: { timestampValue: new Date(from).toISOString() } } }, orderBy: [{ field: { fieldPath: 't' }, direction: 'DESCENDING' }], limit: TOP } })).filter(x => x.document), k).filter(r => !names.includes(same(r.n)));
+        const x = { k, me, rows, t: newest(o.t || from, rows), top: !!o.top }; if (!beat(x).length) { told(x); return null; } return x;
+      } catch (e) { console.warn('rivals', e.message); return null; }
+    }))).filter(Boolean);
+  }
+  /* the scores of x that beat this player's and are still news */
+  const beat = x => { const a = known(get(RIVAL, {})[x.k]); return x.rows.filter(r => r.s < x.me.s && !(a.get(same(r.n)) < x.me.s)); };
+  function told(x) { const o = get(RIVAL, {})[x.k] || {}, a = known(o); for (const r of x.rows) a.set(same(r.n), Math.min(r.s, a.get(same(r.n)) ?? r.s)); const m = mine(x.k); record(x.k, { t: Math.max(o.t || 0, x.t), at: Date.now(), a: [...ahead(a, m.length ? m[m.length - 1].s : x.me.s)], top: !!o.top && !x.rows.some(r => r.s < m[0].s) }); }
+
   return {
+    rivals, beat, told,
     LEVELS, shared, wrong, tidy, same, possible,
     /* a finished round. rows: [{ n, s, p, h }] */
     post(k, level, rows) { const wait = get(WAIT, []); for (const q of rows) { const r = { n: tidy(q.n), s: q.s, p: q.p, h: q.h, l: level, t: Date.now() }; if (wrong(r.n) || !possible(r) || (r.h === 9) !== nine(k)) continue; if (keep(k, r) && shared) wait.push([k, r]); } if (shared) put(WAIT, wait.slice(-40)); },
@@ -85,6 +108,6 @@ window.Board = (() => {
     /* did this device play that score? */
     had: (k, n, s) => mine(String(k)).some(r => same(r.n) === same(n) && r.s === s),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
-    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: withMine(k, await fetchTop(k, had && sent)), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
+    async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(), l = await fetchTop(k, had && sent); looked(k, l); return { rows: withMine(k, l), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
 })();

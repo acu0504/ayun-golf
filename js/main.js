@@ -150,14 +150,22 @@
   function mount(id, hole) {
     if (scene3) { scene.remove(scene3.group); scene3.dispose(); } { const w = Worlds.now; Worlds.use(raw[id].world); if (Worlds.now !== w) daylight(); } scene3 = Course3D.build(raw[id], hole, quality); Ambience.alps = !!Worlds.now; Ambience.coast = !!(Worlds.now && Worlds.now.sea); { const snow = Worlds.now && Worlds.now.snow && !me(); ballM.material.emissive.set(snow ? '#7a2c00' : '#777'); if (!me()) ballM.material.color.set(snow ? '#ff6a10' : '#fff'); }      // an orange ball is easy to find in the snow
     scene3.id = id; scene3.n = hole; scene.add(scene3.group); sun.position.copy(sun.target.position).addScaledVector(Scenery.SUN, 40); if (!Real.tv || !scene.environment) { const e = new T.Scene(); e.add(sky); const p = new T.PMREMGenerator(R), was = scene.environment; sky.position.set(0, 0, 0); const t = p.fromScene(e, .02, 1, 20000); scene.environment = t.texture; if (was) (was.owner || was).dispose(); t.texture.owner = t; p.dispose(); scene.add(sky); }
-    const air = !match && G.mode === 'play' && G.air && G.air(hole), w = live() ? matchWind() : [Math.random(), Math.random()], s = air ? air.s : LV().wind[0] + w[0] * LV().wind[1], a = air ? air.a : w[1] * 6.28; G.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, s, a }; Ambience.wind = s; mini0 = null;
+    const air = !match && G.mode === 'play' && G.air && G.air(hole), w = live() ? matchWind() : [Math.random(), Math.random()], s = air ? air.s : LV().wind[0] + w[0] * LV().wind[1], a = air ? air.a : w[1] * 6.28; G.wind = { x: Math.sin(a) * s, z: -Math.cos(a) * s, s, a }; Ambience.wind = s; mini0 = null; crownFlag(id, scene3);
+  }
+  /* the course king: the leader of the board you are playing for (9 or 18 holes, the other one if that is empty) has their nickname on the flag. Told once, on the first tee */
+  let kingTold = null;
+  async function crownFlag(id, s) {
+    const play = G.mode === 'play' && G.route, h = (play ? G.route.length : route().length) === 9 ? 9 : 18; let r = null, k = '';
+    try { for (const n of [h, 27 - h]) if (r = await Board.best(k = Board.key(id, n))) { k = [k, n]; break; } } catch (e) { return; } if (!r || s !== scene3) return; s.king(r.n);
+    if (!play || G.hole !== 0 || G.duel || match || kingTold === G.route) return; kingTold = G.route; const own = Board.names(k[0]).includes(Board.same(r.n));
+    setTimeout(() => { if (s === scene3 && G.mode === 'play' && G.phase === 'address' && !dlg.open) toast(own ? 'You are the course king. Your name is on the flag.' : `${r.n} is the course king: ${r.s} for ${k[1]} holes`); }, 2700);
   }
   const info = id => list.find(c => c.id === id);
 
   /* ---------- home ---------- */
   function home() {
     quitMatch(); ult.stop(); mo.stop(); Ambience.stop(); const was = G.mode; uncup(); level(); G.ps = []; hand(); mates(); if (Plan.run) { Plan.stop(); G.drill = 'full'; } G.mode = 'home'; G.phase = 'wait'; G.fast = G.away = false; Input.stop(); dress(); metronome(); clearTimeout(G.timer); $('#hud').hidden = true; $('#home').hidden = false; if (link && was === 'control') { link.leave && link.leave(); link = null; try { sessionStorage.removeItem('truearc.club'); } catch (e) { } } if (mine) { Object.assign(set, mine); mine = null; level(); hand(); }
-    man.visible = manShade.visible = ballM.visible = shade.visible = dots.visible = ring.visible = trail.visible = false; layout(); drawPick(); setTimeout(invited, 0); setTimeout(remind, 1200);
+    man.visible = manShade.visible = ballM.visible = shade.visible = dots.visible = ring.visible = trail.visible = false; layout(); drawPick(); setTimeout(invited, 0); setTimeout(remind, 1200); setTimeout(news, 1800);
   }
   /* a TV shows a picture of the course on the first screen, and only draws the real one once you play: its browser closes the page when that takes too much */
   const photo = () => { if (Real.tv) $('#home').style.backgroundImage = `linear-gradient(#071d17b0,#071d1730 45%,#071d1780),url("${pic(set.course, 'b')}")`; };
@@ -169,9 +177,9 @@
     box.innerHTML = [['Signature courses', list.filter(c => c.star)], ['More courses', list.filter(c => !c.star && !c.world)], ['Around the world', list.filter(c => c.world)]].map(([t, l]) => l.length ? `<h3>${t}</h3>${l.map(row).join('')}` : '').join(''); now(); topScores();
   }
   /* the best score on each course's two leaderboards, read as the course comes into view */
-  let looking = null;
+  let looking = null; const CROWN = Champ.CROWN.replace('crown', 'crn');
   function topScores() {
-    const fill = b => b.querySelectorAll('[data-b]').forEach(e => Board.best(e.dataset.b).then(r => { e.classList.toggle('has', !!r); e.lastChild.innerHTML = r ? `<span>${esc(r.n)}</span> ${r.s}` : 'No score yet'; }, () => { e.lastChild.textContent = '\u2013'; })), all = $('#courses').querySelectorAll('button');
+    const fill = b => b.querySelectorAll('[data-b]').forEach(e => Board.best(e.dataset.b).then(r => { e.classList.toggle('has', !!r); e.lastChild.innerHTML = r ? `${CROWN}<span>${esc(r.n)}</span> ${r.s}` : 'No score yet'; }, () => { e.lastChild.textContent = '\u2013'; })), all = $('#courses').querySelectorAll('button');
     if (looking) looking.disconnect(); if (!window.IntersectionObserver) return all.forEach(fill);
     looking = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting && G.mode === 'home') { looking.unobserve(x.target); fill(x.target); } }), { rootMargin: '150px 0px' }); all.forEach(b => looking.observe(b));
   }
@@ -864,6 +872,20 @@
   const vsGolf = v => v === 0 ? 'Par' : v > 0 ? `+${v}` : `\u2212${-v}`, under = v => v < 0 ? ' class="un"' : '';
   /* q.wk: a week of the tournament instead of a course */
   const hall = () => ({ sheet, dlg, pic: pic(set.course, 'a'), cat: set.cat === 'none' ? 'dobby' : set.cat, play: () => leaders({ wk: Week.n() }) });
+  async function playBoard(q) { set.long = q.h === 18; save(); going = true; dlg.close(); try { await choice(q.id); } finally { going = false; } drawPick(); $('#bPlay').click(); }
+  /* on the first screen: someone beat a score this device has on a board (Board.rivals). Waits until nothing else is open */
+  let beaten = [], asking = false;
+  async function news() { if (asking || !Board.shared || G.mode !== 'home' || match) return; asking = true; try { const l = (await Board.rivals(set.nick)).filter(x => info(Week.is(x.k) ? Week.course(+x.k) : x.k.replace(/\.9$/, ''))); if (l.length) beaten = l; } catch (e) { } finally { asking = false; } alarm(); }
+  function alarm() {
+    if (!beaten.length || G.mode !== 'home' || dlg.open || match || dared || going || fitting || document.hidden || !$('#load').classList.contains('off')) return;
+    const l = beaten.map(x => { const wk = Week.is(x.k) ? +x.k : 0, id = wk ? Week.course(wk) : x.k.replace(/\.9$/, ''); return { x, r: Board.beat(x), wk, id, h: /\.9$/.test(x.k) ? 9 : 18, me: x.me, top: x.top }; }).filter(q => q.r.length); beaten = []; if (!l.length) return;
+    const who = q => esc(q.r[0].n) + (q.r.length > 1 ? ` and ${q.r.length - 1} other${q.r.length > 2 ? 's' : ''}` : ''), where = q => q.wk ? `Weekly tournament, ${esc(info(q.id).title)}` : `${esc(info(q.id).title)}, ${q.h} holes`, open = q => leaders(q.wk ? { wk: q.wk } : { id: q.id, h: q.h }), one = l.length === 1 && l[0], no = '<button class="btn wide" data-a="x">Not now</button>';
+    sheet(one ? `<h2 tabindex="-1" autofocus>${one.top ? esc(one.r[0].n) : who(one)} ${one.top ? 'took your crown' : 'beat your score'}</h2><p>${where(one)}</p><div class="rvl"><div><small>${CROWN_IF(one.top)}${esc(one.r[0].n)}</small><b>${one.r[0].s}</b></div><div><small>${Board.names(one.x.k).length < 2 || Board.same(one.me.n) === Board.same(set.nick) ? 'You' : esc(one.me.n)}</small><b>${one.me.s}</b></div></div><p>Play ${one.r[0].s - 1} or better to ${one.top ? 'take it back' : 'get back in front'}.</p><button class="btn hot wide" data-a="go" style="margin-bottom:8px">${one.top ? 'Take it back' : 'Play this course'}</button><div class="row"><button class="btn" data-a="see">Leaderboard</button><button class="btn" data-a="x">Not now</button></div>`
+      : `<h2 tabindex="-1" autofocus>Your rivals beat ${l.length} of your scores</h2><p>Choose one to see its leaderboard and play.</p><ul class="fgt rvs">${l.map((q, i) => `<li><button data-a="see" data-i="${i}"><span><b>${CROWN_IF(q.top)}${who(q)}</b><small>${where(q)}</small><small>${q.r[0].s} against your ${q.me.s}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>`).join('')}</ul>${no}`,
+      { x: () => dlg.close(), see: b => open(l[+b.dataset.i || 0]), go() { audio(); one.wk ? open(one) : playBoard(one); } }); l.forEach(q => Board.told(q.x));
+  }
+  const CROWN_IF = v => v ? CROWN : '';
+  dlg.addEventListener('close', () => { if (beaten.length) setTimeout(alarm, 600); }); addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(news, 1500); });
   function leaders(q) {
     q.wk = +q.wk || 0; if (q.wk) q.id = Week.course(q.wk); q.h = q.wk ? 18 : q.h === 9 ? 9 : 18; const key = q.wk ? String(q.wk) : Board.key(q.id, q.h), past = !!q.wk && q.wk < Week.n();
     const pick = (a, l, v, t) => `<label class="lbp ${a}"><select data-s="${a}" aria-label="${t}">${l.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></label>`;
@@ -871,12 +893,12 @@
       <div class="lbx">${lateBox(q)}${q.wk && !q.done && Champ.ready ? `<button class="hofb" data-a="hall">${Champ.CROWN}<span><b>Hall of Fame</b>This week counts towards the champion of the month</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}<div id="lbt" aria-live="polite" aria-busy="true"><p class="wait">Loading scores...</p></div></div><div class="lbf">${q.done ? '<button class="btn" data-a="share">Share my score</button>' : past ? '' : `<button class="btn hot" data-a="play">Play ${q.wk ? 'the tournament' : 'this course'}</button>`}<button class="btn${q.done ? ' hot' : ''}" data-a="x">${q.done ? 'Finish' : 'Close'}</button></div>`, { share: shareRound, late: () => addLate(q), hall: () => Champ.open(hall()), holes(b) { if (+b.dataset.v === q.h) return; q.h = +b.dataset.v; leaders(q); const n = dlg.querySelector(`.lb9 [data-v="${q.h}"]`); n && n.focus({ preventScroll: true }); },
       x() { dlg.close(); if (q.done) home(); }, 
       /* the same course, set to this board's holes, ready to start */
-      async play() { if (q.wk) { const up = async () => { going = true; cupUp(); try { await choice(Week.course()); } finally { going = false; } }; audio(); going = true; dlg.close(); await up(); drawPick(); return who(() => choose(async () => { if (!cup) await up(); enter('play'); })); } set.long = q.h === 18; save(); dlg.close(); await choice(q.id); drawPick(); $('#bPlay').click(); }
+      async play() { if (q.wk) { const up = async () => { going = true; cupUp(); try { await choice(Week.course()); } finally { going = false; } }; audio(); going = true; dlg.close(); await up(); drawPick(); return who(() => choose(async () => { if (!cup) await up(); enter('play'); })); } return playBoard(q); }
     }, q.done);
     dlg.querySelectorAll('.lbh select').forEach(e => { e.onchange = () => { q[e.dataset.s] = e.value; leaders(q); const n = dlg.querySelector(`[data-s=${e.dataset.s}]`); n && n.focus({ preventScroll: true }); }; });
     const box = $('#lbt'), here = Board.names(key); Board.top(key).then(({ rows, all, failed, waiting, late, refused = [] }) => {
       if (!box.isConnected) return; box.removeAttribute('aria-busy'); const place = r => 1 + rows.filter(x => x.s < r.s).length, just = r => (q.mark || []).includes(Board.same(r.n)), own = r => just(r) || here.includes(Board.same(r.n));
-      const stand = [1, 0, 2].map(i => { const r = rows[i]; return `<li class="p${i + 1}${r ? '' : ' free'}${r && own(r) ? ' me' : ''}" style="order:${[1, 0, 2].indexOf(i)}"><b>${r ? esc(r.n) : 'Free'}</b><span>${r ? `${r.s} <i${under(r.s - r.p)}>${vsGolf(r.s - r.p)}</i>` : '&nbsp;'}</span><small>${r && !q.wk ? LEVEL[r.l].name : '&nbsp;'}</small><u>${r ? place(r) : i + 1}</u></li>`; });
+      const stand = [1, 0, 2].map(i => { const r = rows[i]; return `<li class="p${i + 1}${r ? '' : ' free'}${r && own(r) ? ' me' : ''}" style="order:${[1, 0, 2].indexOf(i)}"><b>${r ? (i ? '' : CROWN) + esc(r.n) : 'Free'}</b><span>${r ? `${r.s} <i${under(r.s - r.p)}>${vsGolf(r.s - r.p)}</i>` : '&nbsp;'}</span><small>${r && !q.wk ? LEVEL[r.l].name : '&nbsp;'}</small><u>${r ? place(r) : i + 1}</u></li>`; });
       box.innerHTML = `<ol class="pod">${[stand[1], stand[0], stand[2]].join('')}</ol>${rows.length ? '' : '<p class="none"><b>No scores here yet.</b>' + (past ? '' : ` Finish ${q.h} holes to take first place.`) + '</p>'}${rows.length > 3 ? `<ol class="lbr" start="4">${rows.slice(3).map(r => `<li${own(r) ? ' class="me"' : ''}><u>${place(r)}</u><b>${esc(r.n)}${q.wk ? '' : `<small>${LEVEL[r.l].name}</small>`}</b><span>${r.s}</span><i${under(r.s - r.p)}>${vsGolf(r.s - r.p)}</i></li>`).join('')}</ol>` : ''}
         <p class="lbs">${q.ended ? 'The tournament week ended before you finished, so this round is on the course leaderboard only. ' : ''}${late ? 'A tournament score on this device couldn\'t be sent before its week ended. ' : ''}${(q.done || q.added) && !rows.some(just) ? refused.some(n => (q.mark || []).includes(n)) ? 'The shared leaderboard didn\'t accept this score. It\'s saved on this device. ' : waiting ? '' : 'This round didn\'t reach the top 20. ' : ''}${failed ? 'The shared leaderboard can\'t be reached now, so these are the scores from this device.' : all ? `${rows.length ? 'The best 20 players. Fewest strokes wins' + (q.wk ? '.' : ', on any level.') : ''}${waiting ? ' Your score will be sent when the connection is back.' : ''}` : 'Scores from this device only.'}</p>`;
       const on = (q.done || q.added) && box.querySelector('.lbr .me'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -1027,7 +1049,7 @@
       man.visible = manShade.visible = !(fly && G.flyT > 1) && G.phase !== 'wait';
       if (pals) pals.frame(dt * (them && still() ? mo.pace : 1), t, { ball: G.ball, aim: G.aim, left: V.left, putt: !!(G.club && G.club.putt), hold: !!V.live || !!Input.moving || dlg.open });
     }
-    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, y: ballM.position.y, fly: G.phase === 'flight' });
+    sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, y: ballM.position.y, fly: G.phase === 'flight' }, cam.position);
     if (G.mode === 'home' || G.mode === 'control') { const d = cam.getWorldDirection(eyeW), l = Math.hypot(d.x, d.z) || 1; bake(cam.position.x + d.x / l * 105, cam.position.z + d.z / l * 105, 140); } else { const b = ballM.position, f = fwd(G.aim), putt = G.club && G.club.putt, r = putt ? 45 : 85, a = putt ? 14 : 52; bake(b.x + f.x * a, b.z + f.z * a, r); }
   }
   const eyeW = new T.Vector3();
@@ -1047,7 +1069,7 @@
   }
   /* the best shot again (js/replay.js). It borrows the course, the golfer and the ball, and puts the last hole back when it closes */
   Replay.init({ R, cam, scene, man, ball: ballM, shade, feet: manShade, draw, layout, ratio: () => ratio, sound: () => set.sound !== 'off', course: () => scene3, keep: () => [scene3.group, sky],
-    air(t, b, f) { sky.position.copy(cam.position); scene3.flag.scale.setScalar(clamp(dist(cam.position, scene3.pin) / 70, 1, 2.6)); scene3.tick(t, b); bake(b.x, b.z, 85); },
+    air(t, b, f) { sky.position.copy(cam.position); scene3.flag.scale.setScalar(clamp(dist(cam.position, scene3.pin) / 70, 1, 2.6)); scene3.tick(t, b, cam.position); bake(b.x, b.z, 85); },
     go(s) { const was = [scene3.id, scene3.n], w = G.wind, wear_ = [ballM.material.color.clone(), V.left]; const to = (id, n) => { if (scene3.id !== id || scene3.n !== n) { mount(id, n); G.wind = w; Ambience.wind = w.s; } }; to(s.course, s.n); return () => { to(...was); ballM.material.color.copy(wear_[0]); V.left = wear_[1]; }; },
     async dress(s) { const p = G.ps.length > 1 ? G.ps[s.me] : null; await man.userData.who(p ? p.who : set.who); man.userData.player(p ? p.i : 0); if (p) ballM.material.color.set(LOOK[p.i][0]); },
     pose(s) { const q = [G.ball, G.club, G.aim]; Object.assign(G, { ball: s.from, club: s.club, aim: s.aim }); V.left = s.left; place3(); [G.ball, G.club, G.aim] = q; } });
