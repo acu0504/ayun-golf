@@ -2,7 +2,7 @@
    Every effect is a part: Moments.part(name, kit => ({ frame(dt, t, s), stop(), ... })). Parts share one set of flying bits (grit) and the
    tools of js/ultimate.js. All of it is drawn in code. */
 const Moments = (() => {
-  const T = THREE, V3 = T.Vector3, parts = {}, lazy = new Set(['dragon', 'cyclone', 'stink', 'heist', 'skybreaker']);
+  const T = THREE, V3 = T.Vector3, parts = {}, lazy = new Set(['dragon', 'cyclone', 'stink', 'heist', 'skybreaker']), STAGE = new Set([...lazy, 'grave', 'fireworks']);
   function make(o) {
     const K = Object.assign({}, o.ult.kit, { ult: o.ult, audio: o.audio, height: (x, z) => o.height()(x, z), T, V3 }), { mat, add, small, U } = K;
 
@@ -25,15 +25,56 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     K.grit = (n, x, y, z, f) => { n = Math.max(1, Math.round(n * (small ? .45 : 1) * (K.calm() ? .6 : 1))); for (let i = 0; i < n; i++) { const p = f(Math.random(), Math.random() * 6.283, Math.random()), k = pi++ % NP, c = p.c; iP.setXYZ(k, x + (p.x || 0), y + (p.y || 0), z + (p.z || 0)); iV.setXYZ(k, p.vx || 0, p.vy || 0, p.vz || 0); iT.setXYZW(k, clock.value + (p.wait || 0), p.life, p.size, p.kind || 0); iG.setXYZ(k, p.g == null ? -9.8 : p.g, p.drag || .8, p.floor == null ? -1e4 : p.floor); iC.setXYZW(k, c[0], c[1], c[2], c[3] == null ? 1 : c[3]); } for (const a of [iP, iV, iT, iG, iC]) a.needsUpdate = true; };
     o.ult.grit = K.grit; K.clearGrit = () => { iT.array.fill(0); iT.needsUpdate = true; };
 
-    const api = { pace: 1, kit: K, part: {}, on: () => o.ult.level !== 'off' }; const skip = () => Effects.mirror.skip = K.root.children.filter(m => m.material && (!m.material.depthTest || m.userData.flat));      // what is painted on the lens has no reflection in a lake
+    const api = { pace: 1, kit: K, part: {}, on: () => o.ult.level !== 'off' }, lent = new Map(); const skip = () => Effects.mirror.skip = K.root.children.filter(m => m.material && (!m.material.depthTest || m.userData.flat));      // what is painted on the lens has no reflection in a lake
     /* on a phone a scene with a play() of its own is only made the first time it is needed, to save memory */
-    const later = n => ({ play: (...a) => { if (!api.on()) return false; try { api.part[n] = parts[n](K, api); skip(); return api.part[n].play(...a); } catch (e) { console.error(n, e); api.part[n] = { broken: true }; return false; } } });
-    for (const n in parts) api.part[n] = Real.touch && lazy.has(n) ? later(n) : parts[n](K, api);
+    const later = n => ({ play: (...a) => { if (!api.on()) return false; try { api.part[n] = staged(n, parts[n](K, api)); skip(); return api.part[n].play(...a); } catch (e) { console.error(n, e); api.part[n] = { broken: true }; return false; } } });
+    for (const n in parts) api.part[n] = Real.touch && lazy.has(n) ? later(n) : staged(n, parts[n](K, api));
     skip();
+    /* ---------- the other players of an online match ----------
+       A scene of theirs only borrows their golfer and ball: however it ends (played out, skipped, stopped, broken), both go back as they stood. My own scenes pass straight through */
+    function staged(n, x) {
+      if (!STAGE.has(n)) return x; const play = x.play, stop = x.stop; x.stop = () => { stop(); give(n); };
+      x.play = (c, done) => {
+        if (!o.ult.borrowed(c)) return play(c, done); give(n); lent.set(n, o.ult.keep(c.golfer || c.man, c.shade, c.ballM, c.mark)); let ok = false;
+        try { ok = play({ ...c, guest: true }, () => { give(n); if (done) done(); }); } catch (e) { console.error(n, e); x.broken = true; try { stop(); } catch (e2) { } } if (!ok) give(n); return ok;
+      }; return x;
+    }
+    function give(n) { const f = lent.get(n); if (f) { lent.delete(n); f(); } }
+    /* What they do on the course itself: impacts, trail, aura and curse each get a second copy, made when it is first needed and never in a round alone. The copies throw half as many bits, and leave the one lamp and the dusk to me.
+       The tiger and the close call exist once: while s.lead is on they follow the other player. A call holds for one frame, so a missing one is the same as null */
+    const LEAD = ['predator', 'close']; let told = null, now = null, theirs = null, last = null, gone = 0, lead = null, sw = [], sc = [];
+    api.guest = (s, looks) => { told = s && s.G && s.man && s.scene3 && api.on() ? { s, looks: looks || {} } : null; };
+    function copies() {
+      const lamp = { position: new V3(), color: new T.Color(), intensity: 0 }, dud = { uB: K.val(new V3()), uC: K.val(new V3()) }, K2 = Object.create(K), own = { guest: true, glow: lamp, grit: (n, ...a) => K.grit(Math.ceil(n * .5), ...a), paint: k => { if (!o.ult.hot()) K.paint(k); } };
+      if (K.drama) own.drama = Object.assign({}, K.drama, { shade() { }, lamp(...a) { if (K.glow.intensity < .01) K.drama.lamp(...a); } }); Object.defineProperty(K2, 'U', { get: () => o.ult.hot() ? dud : K.U }); for (const k in own) Object.defineProperty(K2, k, { value: own[k], writable: true });
+      theirs = {}; for (const n of ['impacts', 'trail', 'aura', 'curse']) try { theirs[n] = parts[n](K2, api); } catch (e) { console.error('guest ' + n, e); theirs[n] = { broken: true }; } skip();
+    }
+    const quiet = n => { const x = theirs && theirs[n]; if (x && x.stop) try { x.stop(); } catch (e) { } }, silence = () => { for (const n in theirs) quiet(n); if (last) unline(); last = null; };
+    /* their plain line comes back when the coloured one is taken away in mid-air */
+    const unline = () => { const l = last.s.line, b = last.s.live; if (l && l.parent && b && !b.done) l.visible = true; }, same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i] || v && b[i] && v.n === b[i].n && v.par === b[i].par);
+    function hand(q) {      // the tiger and the close call change hands
+      const was = lead; if ((was && was.ballM) === (q && q.ballM)) { lead = q; return; } lead = q; for (const n of LEAD) { const x = api.part[n]; if (x && x.stop) try { x.stop(); } catch (e) { x.broken = true; } }
+      if (was) { const m = was.ballM, b = was.live; m.userData.zoom = 0; m.scale.setScalar(1); if (b) { m.visible = b.done !== 'cup' && b.done !== 'water'; if (b.done && m.visible) m.position.y = K.height(m.position.x, m.position.z) + .0214; } }
+    }
+    /* before my own parts: who has the tiger and the close call in this picture */
+    function settle() { now = told; told = null; if (now) now.s = { ...now.s, busy: now.s.busy || o.ult.active }; hand(now && now.s.lead && now.s.ballM ? now.s : null); }
+    /* after them: what the other player's shot does to the course */
+    function others(dt, t) {
+      let q; if (!now && !last) return;
+      if (now) {
+        if (!theirs) copies(); const s = now.s, G = s.G, a = G.swings || [], l = G.scores || []; if (!last || last.s.man !== s.man) { for (const n of ['aura', 'curse']) quiet(n); theirs.aura.key = null; sw = a.slice(); sc = l.slice(); }
+        /* the curse and the aura know a card by its array, so it stays the same one as long as the player does */
+        else { if (!same(sw, a)) { sw.length = 0; sw.push(...a); } if (!same(sc, l)) sc = l.slice(); }
+        q = { ...s, G: { ...G, swings: sw, scores: sc } }; last = { s: q, looks: now.looks }; gone = 0;
+      } else {
+        const s = last.s; if (!gone) { unline(); last.s = { ...s, phase: 'wait', live: null, line: null, lead: false, man: { visible: false, position: s.man.position.clone() } }; } gone += dt; if (gone > 15 || !api.on() || s.scene3 !== K.scene3) return silence(); q = last.s; q.busy = o.ult.active;
+      }
+      o.ult.wear(last.looks, () => { for (const n in theirs) { const x = theirs[n]; if (!x.broken) try { x.frame(dt, t, q); } catch (e) { x.broken = true; console.error('guest ' + n, e); quiet(n); } } });
+    }
     /* one part in trouble is switched off and never stops the round. A part may slow the game (part.pace) and move the camera after the game has placed it */
     const AHEAD = { full: ['whoosh', 'drum', 'thud', 'debris', 'fire-whoosh', 'wind-gust', 'roar', 'monkey', 'splash-big'], putt: ['whoosh', 'drum', 'thud', 'debris', 'fire-whoosh', 'heartbeat', 'crowd-gasp', 'growl', 'roar', 'splash-big', 'wind-gust'] }; let was = '';
-    api.frame = (dt, t, s) => { const now = s.phase === 'address' && s.G.mode === 'play' && api.on() ? s.G.club && s.G.club.putt ? 'putt' : 'full' : ''; if (now && now !== was) { was = now; K.ready(AHEAD[now]); } bits.visible = true; bits.renderOrder = s.busy ? 23.5 : 19; let p = 1; for (const n in api.part) { const x = api.part[n]; if (x.frame && !x.broken) try { x.frame(dt, t, s); } catch (e) { x.broken = true; x.pace = 1; console.error('effect ' + n, e); try { x.stop && x.stop(); } catch (e2) { } }       if (x.pace) p = Math.min(p, x.pace); } api.pace = p; clock.value += dt * (s.busy ? o.ult.gritPace || 1 : p); };
-    api.stop = () => { for (const n in api.part) if (api.part[n].stop) api.part[n].stop(); K.clearGrit(); };
+    api.frame = (dt, t, s) => { o.ult.own = s.man; K.scene3 = s.scene3; if (told || last || lead || now) settle(); const kind = s.phase === 'address' && s.G.mode === 'play' && api.on() ? s.G.club && s.G.club.putt ? 'putt' : 'full' : ''; if (kind && kind !== was) { was = kind; K.ready(AHEAD[kind]); } bits.visible = true; bits.renderOrder = s.busy ? 23.5 : 19; let p = 1; for (const n in api.part) { const x = api.part[n]; if (x.frame && !x.broken) try { if (lead && LEAD.includes(n)) o.ult.wear(now.looks, () => x.frame(dt, t, lead)); else x.frame(dt, t, s); } catch (e) { x.broken = true; x.pace = 1; console.error('effect ' + n, e); try { x.stop && x.stop(); } catch (e2) { } }       if (x.pace) p = Math.min(p, x.pace); } api.pace = p; if (now || last) others(dt, t); if (lent.size) for (const n of [...lent.keys()]) { const x = api.part[n]; if (x.on !== true && !x.active) give(n); } clock.value += dt * (s.busy ? o.ult.gritPace || 1 : p); };
+    api.stop = () => { told = null; hand(null); silence(); for (const n in api.part) if (api.part[n].stop) api.part[n].stop(); for (const n of [...lent.keys()]) give(n); K.clearGrit(); };
     return api;
   }
   return { make, part(n, f) { parts[n] = f; } };

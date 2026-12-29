@@ -42,6 +42,18 @@ const Wardrobe = (() => {
     const has = (l, k) => (typeof k === 'number' || typeof k === 'string') && Object.prototype.hasOwnProperty.call(l, k), num = (l, k) => has(l, k) && Number.isInteger(+k); if (num(PAT, f.pt)) o.pt = +f.pt; if (num(LEGS, f.pl)) o.pl = +f.pl; if (num(SCARF, f.ps)) o.ps = +f.ps; if (has(HATS, f.hat)) o.hat = f.hat; o.glasses = f.glasses ? 1 : 0; return o;
   }
 
+  /* the same choice as one short line of text, for the other players in an online match. No clothes chosen: the line stops after the hand, and the kit of that player's number is worn */
+  const WHO = { m: 'man', w: 'woman', h: 'hijab' }, INK = ['shirt', 'trim', 'legs', 'legs2', 'scarf', 'scarf2', 'cap', 'shoes', 'glove', 'trim3', 'legs3'], SL = { s: 'short', l: 'long' }, LG = { s: 'shorts', k: 'skirt', l: 'long', w: 'wide' }, code = (l, v) => Object.keys(l).find(k => l[k] === v) || '';
+  function pack(who, left, fit) {
+    const a = [code(WHO, who) || 'm', left ? 1 : 0]; if (fit && typeof fit === 'object') { const o = kit(fit); a.push(...INK.map(k => (o[k] || '').slice(1).toLowerCase()), code(SL, o.sl), code(LG, o.lg), o.pt, o.pl, o.ps, o.hat, o.glasses, o.neck ? 'r' : '', o.tail); } return a.join(',');
+  }
+  /* null if the line isn't one of ours */
+  function unpack(s) {
+    const a = typeof s === 'string' && s.length <= 160 ? s.split(',') : [], own = (l, k) => Object.prototype.hasOwnProperty.call(l, k); if (a.length !== 2 && a.length !== 22 || !own(WHO, a[0]) || !/^[01]$/.test(a[1])) return null; const o = { who: WHO[a[0]], left: a[1] === '1', fit: null }; if (a.length === 2) return o;
+    const c = a.slice(2, 13), [sl, lg, pt, pl, ps, hat, gl, neck, tail] = a.slice(13); if (!c.every((h, i) => /^[0-9a-f]{6}$/.test(h) || i > 8 && !h) || sl && !own(SL, sl) || !own(LG, lg) || ![pt, pl, ps].every(n => /^\d{1,2}$/.test(n)) || hat && !own(HATS, hat) || !/^[01]$/.test(gl) || !/^r?$/.test(neck) || !/^[01]$/.test(tail)) return null;
+    const f = { sl: SL[sl] || '', lg: LG[lg], pt: +pt, pl: +pl, ps: +ps, hat, glasses: +gl, neck: neck && 'round', tail: +tail }; c.forEach((h, i) => { if (h) f[INK[i]] = '#' + h; }); o.fit = kit(f); return o;
+  }
+
   /* little drawings for the buttons, with the same patterns */
   let uid = 0; function swatch(k, a, b) {
     const id = 'wp' + ++uid, box = (w, h, s) => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><rect width="${w}" height="${h}" fill="${a}"/>${s}</pattern>`, r = (x, y, w, h, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${b}" opacity="${o}"/>`;
@@ -117,5 +129,5 @@ const Wardrobe = (() => {
     const el = dlg.querySelector('#wst'); let x = null; el.onpointerdown = e => { x = e.clientX; el.classList.add('used'); el.setPointerCapture(e.pointerId); }; el.onpointermove = e => { if (x == null) return; st.drag(e.clientX - x); x = e.clientX; }; el.onpointerup = el.onpointercancel = () => { x = null; };
     let last = 0; return { frame(ms) { if (over) return; const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms; size(); st.frame(dt, ms / 1000, still); }, get over() { return over; }, get fit() { return fit; } };
   }
-  return { kit, open, doll, OUTFITS, COLOURS, PAT, LEGS, SCARF, HATS };
+  return { kit, pack, unpack, open, doll, OUTFITS, COLOURS, PAT, LEGS, SCARF, HATS };
 })();

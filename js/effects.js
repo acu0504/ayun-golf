@@ -92,7 +92,15 @@ gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(160
       }
       const u = fin.uniforms; u.t.value = main.texture; u.ok.value = shade ? 1 : 0; u.o.value = shade ? ao.texture : black; u.b.value = S.bloom ? up[0].texture : black; u.r.value = kr ? rays.texture : black; if (Real.on) u.g.value.set(1.16, 1.1); u.k.value.set(S.bloom ? Real.on ? .045 : .085 : 0, kr, Real.on ? Real.time.exposure : API.exposure); u.px.value.set(1 / W, 1 / H); pass(fin, null); R.shadowMap.autoUpdate = sh;
     }
-    const API = { render, set: S, exposure: 1.72, ok() { R.setRenderTarget(main); const g = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(null); return g; } }; return API;
+    /* a second, small picture over the finished frame: x, y (from the bottom left), w and h in the canvas's own pixels. It uses the same target and the same colours, so nothing new has to be prepared */
+    const sv = new T.Vector4(), sp = new T.Vector4();
+    function peek(scene, view, x, y, w, h) {
+      if (!main || w < 2 || h < 2 || x < 0 || y < 0 || x + w > W || y + h > H) return; const sh = R.shadowMap.autoUpdate, my = mirror.u.uMy.value.y, u = fin.uniforms, k = u.k.value.clone(), r = R.getPixelRatio(); R.shadowMap.autoUpdate = false; mirror.u.uMy.value.y = 0;
+      main.viewport.set(x, y, w, h); main.scissor.set(x, y, w, h); main.scissorTest = true; R.setRenderTarget(main); R.render(scene, view); main.viewport.set(0, 0, W, H); main.scissor.set(0, 0, W, H); main.scissorTest = false;
+      u.t.value = main.texture; u.ok.value = 0; u.o.value = u.b.value = u.r.value = black; u.k.value.x = u.k.value.y = 0; R.getScissor(sv); R.getViewport(sp); const st = R.getScissorTest(); R.setScissor(x / r, y / r, w / r, h / r); R.setScissorTest(true); pass(fin, null); R.setScissor(sv); R.setViewport(sp); R.setScissorTest(st);
+      u.k.value.copy(k); mirror.u.uMy.value.y = my; R.shadowMap.autoUpdate = sh;
+    }
+    const API = { render, peek, set: S, exposure: 1.72, ok() { R.setRenderTarget(main); const g = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(null); return g; } }; return API;
   }
   /* late light from the side: long shadows, and leaves lit from behind. x and z point from the tee to the green */
   function aim(x, z, k) { const a = Math.atan2(x, -z) + k; const e = (Real.on ? Real.time.high : 33) / 57.2958; SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }

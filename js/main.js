@@ -25,7 +25,7 @@
   const cupUp = () => { cup = true; set.was = set.was || { level: set.level, course: set.course, long: !!set.long, nine: { ...set.nine } }; set.long = true; set.nine = { ...set.nine, [Week.course()]: 0 }; save(); };
   const uncup = () => { cup = false; G.duel = G.air = null; if (!set.was) return; const c = mineBack(); save(); level(); if (c) choice(c); }; { const c = mineBack(); if (c) set.course = c; }
   /* an online match (js/live.js): the room this device is playing in. Course, holes and level come from the room, and the player's own come back through set.was, as with the tournament */
-  let match = null; const live = () => match && G.mode === 'play';
+  let match = null, pals = null, dressed = ''; const live = () => match && G.mode === 'play';
   if (!LEVEL[set.level]) set.level = 'real'; const LV = () => LEVEL[set.level], pro = () => set.level === 'tour' || set.level === 'acu' || set.level === 'cup', level = () => { Swing.strict(LV().tight); Coach.be(set.level === 'acu' ? 'acu' : 'coach'); }; level(); const bestKey = () => set.level === 'easy' ? 'best' : 'best.' + set.level;
   const PUTT = P.CLUBS.find(c => c.putt), small = Math.min(innerWidth, innerHeight) < 700, quality = !Real.lite;
   let list = [], raw = {}, scene3 = null, room = null, link = null;
@@ -107,7 +107,7 @@
   const mateM = []; function mates() {
     for (const o of mateM) { scene.remove(o); o.material.map && o.material.map.dispose(); o.material.dispose(); if (!o.isSprite) o.geometry.dispose(); } mateM.length = 0; if (!me()) { man.userData.player(0); ballM.material.color.set('#fff'); if (!live()) return; }
     for (const p of others()) {
-      if (!p.strokes) continue; const y = scene3.height(p.ball.x, p.ball.z), b = new T.Mesh(new T.SphereGeometry(.05, 14, 10), new T.MeshLambertMaterial({ color: LOOK[p.i][0], emissive: LOOK[p.i][0], emissiveIntensity: .35 })); b.position.set(p.ball.x, y + .05, p.ball.z);
+      if (!p.strokes || pals && pals.busy(p.id)) continue; const y = scene3.height(p.ball.x, p.ball.z), b = new T.Mesh(new T.SphereGeometry(.05, 14, 10), new T.MeshLambertMaterial({ color: LOOK[p.i][0], emissive: LOOK[p.i][0], emissiveIntensity: .35 })); b.position.set(p.ball.x, y + .05, p.ball.z);
       const c = Object.assign(document.createElement('canvas'), { width: 256, height: 64 }), x = c.getContext('2d'); x.font = '800 34px Archivo, system-ui, sans-serif'; const w = Math.min(250, x.measureText(p.name).width + 36); x.fillStyle = LOOK[p.i][2]; x.beginPath(); x.roundRect ? x.roundRect(128 - w / 2, 6, w, 52, 16) : x.rect(128 - w / 2, 6, w, 52); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(p.name, 128, 34, 230);
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, fog: false, toneMapped: false })); s.scale.set(.14, .035, 1); s.position.set(p.ball.x, y + .7, p.ball.z); s.renderOrder = 9; mateM.push(b, s); scene.add(b, s);
     }
@@ -124,10 +124,10 @@
   function layout() {
     const w = innerWidth, h = innerHeight, side = beside(); R.setPixelRatio(ratio); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 62 : 50;
     let ox = 0, oy = 0; if (G.mode !== 'home') { const p = $('#panel').getBoundingClientRect(); if (side) ox = (w - p.left) / 2; else oy = (h - p.top) / 2 + (G.phase === 'address' ? Math.max(0, h * .262 + 12 - p.top / 2) : 0); }      // a tall panel must not hide the ball
-    cam.setViewOffset(w, h, ox, oy, w, h); cam.updateProjectionMatrix();
+    cam.setViewOffset(w, h, ox, oy, w, h); cam.updateProjectionMatrix(); if (pals) unpeek();
   }
   /* with the camera, its picture is big while you set up and swing, and steps aside while the ball flies */
-  function dress() { const h = document.documentElement.classList; h.toggle('cam', Input.mode === 'camera' && G.mode !== 'home'); h.toggle('fly', G.phase !== 'address'); }
+  function dress() { const h = document.documentElement.classList; h.toggle('cam', Input.mode === 'camera' && G.mode !== 'home'); h.toggle('fly', G.phase !== 'address'); if (pals) unpeek(); }
   function sizeArc() {
     dress(); if (G.mode === 'home') return; const h = innerHeight, side = beside(), train = G.mode === 'train', low = h <= 560 && side, el = $('#panel'), box = getComputedStyle(el), pw = el.clientWidth - 24, big = document.documentElement.matches('.cam:not(.fly)'), tall = q => { const e = $(q), c = getComputedStyle(e); return c.display === 'none' ? 0 : e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); };
     const room = (low ? h - 16 : side ? h - (big ? 24 : 86) : h * (big ? .74 : train ? .66 : .62)) - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom) - tall('#rivals') - tall('#tools') - tall('#ff') - tall('#drills') - (big ? 0 : Math.max(44, tall('#state')));      // what is left for the picture
@@ -280,7 +280,7 @@
     rearm();
   }
   addEventListener('click', e => { if (Input.moving) { e.stopPropagation(); e.preventDefault(); } }, true);       // thumbs land on buttons mid-swing
-  const hand = () => { V.left = (me() ? me().hand : set.hand) === 'left'; Input.set({ left: V.left }); man.userData.who(me() ? me().who : set.who); }; hand();
+  const hand = () => { V.left = (me() ? me().hand : set.hand) === 'left'; Input.set({ left: V.left }); man.userData.who(me() ? me().who : set.who); if (match) lookOut(); }; hand();
 
   /* ---------- starting ---------- */
   async function enter(mode) { if (entering) return; entering = going = true; try { return await enter2(mode); } finally { entering = going = false; if ((cup || G.duel) && G.mode === 'home') uncup(); } }
@@ -313,7 +313,7 @@
       if (lines) then(500, () => say(lines));      // the shout is loading: speak() then waits for it to end
     });
   }
-  function startHole() { G.eased = 9; mount(set.course, G.route ? G.route[G.hole] : G.hole); G.strokes = G.putts = G.pens = G.wet = 0; G.plug = false; G.ball = { x: scene3.tee.x, z: scene3.tee.z }; G.ball.y = scene3.height(G.ball.x, G.ball.z); G.tee = true; if (me()) { const last = p => p.scores.length ? p.scores[p.scores.length - 1].n : 0; for (const p of G.ps) Object.assign(p, { ball: { ...G.ball }, tee: true, strokes: 0, putts: 0, pens: 0, plug: false, done: false }); G.order = G.ps.slice().sort((a, b) => last(a) - last(b)); toast(`${holeName()}, par ${scene3.hole.par}`); return handOver(G.order[0]); } stance(true); if (G.mode === 'train') { G.club = P.CLUBS.find(c => c.id === '7i'); stance(); } const h = scene3.hole; if (G.mode === 'play') { toast(`${holeName()}, par ${h.par}`); herald([`Par ${h.par}.`, Coach.line('tee')]); } }
+  function startHole() { G.eased = 9; if (pals) { endBig(); big = []; shots = {}; them = null; pals.clear(); crewed = ''; unpeek(); } mount(set.course, G.route ? G.route[G.hole] : G.hole); G.strokes = G.putts = G.pens = G.wet = 0; G.plug = false; G.ball = { x: scene3.tee.x, z: scene3.tee.z }; G.ball.y = scene3.height(G.ball.x, G.ball.z); G.tee = true; if (match) { fresh_(); mates(); crew(); } if (me()) { const last = p => p.scores.length ? p.scores[p.scores.length - 1].n : 0; for (const p of G.ps) Object.assign(p, { ball: { ...G.ball }, tee: true, strokes: 0, putts: 0, pens: 0, plug: false, done: false }); G.order = G.ps.slice().sort((a, b) => last(a) - last(b)); toast(`${holeName()}, par ${scene3.hole.par}`); return handOver(G.order[0]); } stance(true); if (G.mode === 'train') { G.club = P.CLUBS.find(c => c.id === '7i'); stance(); } const h = scene3.hole; if (G.mode === 'play') { toast(`${holeName()}, par ${h.par}`); herald([`Par ${h.par}.`, Coach.line('tee')]); } }
 
   /* ---------- setting up a shot ---------- */
   function along(d) {        // the point d metres further up the hole from the ball
@@ -505,12 +505,12 @@
   const FULL = 94 / Swing.headSpeed(1, 'D') / 2.23694, golf = src => set.level === 'acu' && set.golf && (src === 'remote' || Swing.gyro(src));
   const soft = v => 12 * Math.tanh(v / 22);      // a phone twists far more than a club face, so big readings are eased in
   function shot(r) {
-    if (G.phase !== 'address' || !scene3) return; Input.arm(false); G.phase = 'flight'; G.strokes++; if (G.mode === 'play') { const l = Board.LEVELS.indexOf(set.level); G.easiest = Math.min(G.easiest, l); G.eased = Math.min(G.eased, l); } V.last = r; V.ready = false; const L = LV(), h = L.show; let p, st, cu, k = { v: 1, loft: 1, spin: 1, side: 0, name: '' };
+    if (G.phase !== 'address' || !scene3) return; endBig(); Input.arm(false); G.phase = 'flight'; G.strokes++; let fire = -1; const cloud = !!(mo.part.curse && mo.part.curse.on); if (G.mode === 'play') { const l = Board.LEVELS.indexOf(set.level); G.easiest = Math.min(G.easiest, l); G.eased = Math.min(G.eased, l); } V.last = r; V.ready = false; const L = LV(), h = L.show; let p, st, cu, k = { v: 1, loft: 1, spin: 1, side: 0, name: '' };
     if (r.putt) { p = r.pace = pace(r); if (r.stroke) p **= 1 - L.pull; st = soft(r.face + Math.sign(r.addr || 0) * Math.max(0, Math.abs(r.addr || 0) - 3)) * h * .4; cu = 0; G.putts++; if (classic()) Input.hits([160]); else Input.steps(Feel.PUTT); calm(); snd.putt(p); }
-    else { G.lastPower = r.power; G.lastSrc = r.src; p = clamp((r.power * (cal().gain[r.src] || 1)) ** .85, Math.min(.12, G.need * .6), 1.08); if (golf(r.src) && r.rate) p = clamp(Math.max(r.power * (cal().gain[r.src] || 1), r.rate * (set.speedK[r.src === 'pad' ? 'pad' : 'motion'] || 1) / FULL), .03, 1.1); if (G.need < .97) p = p + (G.need - p) * L.pull; if (r.turn != null) { const hard = G.lie === 3 ? 1.35 : G.lie === 0 ? (G.lp < .8 ? 1.3 : 1.12) : G.lie === 5 ? .85 : 1; k = Swing.flight(r, { show: h, strike: L.strike * hard }, V.left); st = k.start; cu = k.curve; k.side = 0; } else { const fc = soft(r.face), pa = soft(r.path); st = (fc * .8 + pa * .2) * h * L.hand; cu = (fc - pa) * 1.4 * h * L.hand; k = strike(r); for (const q of ['v', 'loft', 'spin']) k[q] = 1 + (k[q] - 1) * h; k.side *= h; } if (G.mode === 'train' && G.drill === 'half') p = Math.min(p, .75); p *= k.v; cu += k.side; if (G.lie === 0 && G.lp < .8) cu += (V.left ? 5 : -5) * L.strike; strikeFeel(k.name); if (k.name) snd.poor(k.name, p); else snd.hit(p); if (!k.name && r.score >= 82 && G.club.carry * p > 90) ult.drive(clamp((r.score - 82) / 14, 0, 1), G.ball, k.shape ? k.shape === 'Draw' : (V.left ? cu : -cu) > 4 && Math.abs(cu) < 10); }
+    else { G.lastPower = r.power; G.lastSrc = r.src; p = clamp((r.power * (cal().gain[r.src] || 1)) ** .85, Math.min(.12, G.need * .6), 1.08); if (golf(r.src) && r.rate) p = clamp(Math.max(r.power * (cal().gain[r.src] || 1), r.rate * (set.speedK[r.src === 'pad' ? 'pad' : 'motion'] || 1) / FULL), .03, 1.1); if (G.need < .97) p = p + (G.need - p) * L.pull; if (r.turn != null) { const hard = G.lie === 3 ? 1.35 : G.lie === 0 ? (G.lp < .8 ? 1.3 : 1.12) : G.lie === 5 ? .85 : 1; k = Swing.flight(r, { show: h, strike: L.strike * hard }, V.left); st = k.start; cu = k.curve; k.side = 0; } else { const fc = soft(r.face), pa = soft(r.path); st = (fc * .8 + pa * .2) * h * L.hand; cu = (fc - pa) * 1.4 * h * L.hand; k = strike(r); for (const q of ['v', 'loft', 'spin']) k[q] = 1 + (k[q] - 1) * h; k.side *= h; } if (G.mode === 'train' && G.drill === 'half') p = Math.min(p, .75); p *= k.v; cu += k.side; if (G.lie === 0 && G.lp < .8) cu += (V.left ? 5 : -5) * L.strike; strikeFeel(k.name); if (k.name) snd.poor(k.name, p); else snd.hit(p); if (!k.name && r.score >= 82 && G.club.carry * p > 90) ult.drive(fire = clamp((r.score - 82) / 14, 0, 1), G.ball, k.shape ? k.shape === 'Draw' : (V.left ? cu : -cu) > 4 && Math.abs(cu) < 10); }
     V.face = r.turn == null ? null : { a: r.turn * (V.left ? -1 : 1), at: true, name: k.shape };
-    r.pw = p; G.from = { x: G.ball.x, z: G.ball.z }; G.live = newBall(p, st, cu, k.loft, k.spin); G.live.acc = 0; G.contact = k.name; G.live.lip = 0; swungAt = 0; man.userData.swing(); G.shape = k.shape || (Math.abs(st) < 1.2 && Math.abs(cu) < 4 ? 'Straight' : cu > 4 ? 'Fades right' : cu < -4 ? 'Draws left' : st > 0 ? 'Pushed right' : 'Pulled left'); G.flyT = 0; G.teed = G.tee; G.tee = false; dots.visible = ring.visible = false; trail.visible = !r.putt; trailC = 0;
-    if (!r.putt) { G.swings.push(r.score); if (earns()) Badges.swing({ score: r.score, level: set.level }); if (!me() || !G.me) { const x = [Date.now(), r.score, Math.round(r.ratio * 10) / 10, r.src], raw = (G.mode === 'train' ? G.drill === 'full' : G.need >= .8) && Plan.detail(r, V.left); if (raw) x.push(raw); G.log.push(x); if (G.mode === 'train' && Plan.swing(x)) toast('New way of swinging, so the ten start again'); } G.log = G.log.slice(-200); store.set('log', G.log); } show(r);
+    r.pw = p; G.from = { x: G.ball.x, z: G.ball.z }; G.live = newBall(p, st, cu, k.loft, k.spin); if (live()) match.swing(swingOf(r, G.live)); G.live.acc = 0; G.contact = k.name; G.live.lip = 0; swungAt = 0; man.userData.swing(); G.shape = k.shape || (Math.abs(st) < 1.2 && Math.abs(cu) < 4 ? 'Straight' : cu > 4 ? 'Fades right' : cu < -4 ? 'Draws left' : st > 0 ? 'Pushed right' : 'Pulled left'); G.flyT = 0; G.teed = G.tee; G.tee = false; dots.visible = ring.visible = false; trail.visible = !r.putt; trailC = 0;
+    if (!r.putt) { G.swings.push(r.score); if (earns()) Badges.swing({ score: r.score, level: set.level }); if (!me() || !G.me) { const x = [Date.now(), r.score, Math.round(r.ratio * 10) / 10, r.src], raw = (G.mode === 'train' ? G.drill === 'full' : G.need >= .8) && Plan.detail(r, V.left); if (raw) x.push(raw); G.log.push(x); if (G.mode === 'train' && Plan.swing(x)) toast('New way of swinging, so the ten start again'); } G.log = G.log.slice(-200); store.set('log', G.log); } toldShot(r, fire, cloud); show(r);
     if (link && G.mode !== 'control') link.emit('ctx', { busy: true, fly: true, fast: !!G.fast }).catch(() => { });
     near0 = nearHit(r); hitAt = performance.now(); sizeArc(); if (!$('#card').hidden && innerHeight <= 600) $('#panel').scrollTop = $('#card').offsetTop - 8 - $('#ff').offsetHeight;
   }
@@ -549,7 +549,7 @@
   /* out of the sand and stone dead by the pin: a move of its own, then on with the game */
   function breakout(b, then) {
     if (G.mode !== 'play' || G.club.putt || ult.level === 'off' || b.done === 'water' || b.done === 'out' || scene3.surface(G.from.x, G.from.z) !== 3 || scene3.surface(b.x, b.z) !== 2 || dist(b, scene3.pin) > 3) return false;
-    ult.play('bunker', { pin: scene3.pin, ball: G.from, end: { x: b.x, z: b.z }, mark: ballM, golfer: man, shade: manShade, left: V.left, aim: G.aim, height: scene3.height }, then); return true;
+    ult.play('bunker', { pin: scene3.pin, ball: G.from, end: { x: b.x, z: b.z }, mark: ballM, golfer: man, shade: manShade, left: V.left, aim: G.aim, height: scene3.height }, then); toldBig('bunker'); return true;
   }
   /* training: a new ball on the tee. The drill of the plan (js/plan.js) moves on here */
   function teeUp() {
@@ -569,7 +569,7 @@
     G.ball.y = scene3.height(G.ball.x, G.ball.z); if (msg) toast(msg); G.phase = 'wait'; if (live()) match.shot({ h: G.hole, k: G.strokes, x: Math.round(G.ball.x * 10) / 10, z: Math.round(G.ball.z * 10) / 10 });
     if (G.strokes >= scene3.hole.par + 6) { toast('Picked up'); G.timer = setTimeout(holed, wait); return; }
     if (breakout(b, next)) return;
-    if (b.done === 'water' && mo.part.grave && mo.part.grave.play({ x: b.x, z: b.z, from: G.from, scene3 }, next)) return; if (b.done === 'out' && stage('heist', { x: b.x, z: b.z }, next)) return; G.timer = setTimeout(next, wait);
+    if (b.done === 'water' && mo.part.grave && mo.part.grave.play({ x: b.x, z: b.z, from: G.from, scene3 }, next)) return toldBig('grave'); if (b.done === 'out' && stage('heist', { x: b.x, z: b.z }, next)) return; G.timer = setTimeout(next, wait);
   }
   /* ---------- playing together ---------- */
   const tag = p => esc(p.name), total = p => p.scores.reduce((a, s) => a + s.n - s.par, 0), vsPar = v => v === 0 ? 'level' : v > 0 ? `${v} over` : `${-v} under`;
@@ -623,13 +623,13 @@
     return out.join('');
   }
   /* par or better sets off the ultimate move first, then the score */
-  function won() { const k = G.mode === 'play' && ult.rank(G.strokes, scene3.hole.par); if (!k) return holed(); ult.play(k, { pin: scene3.pin, ball: G.from, golfer: man, shade: manShade, left: V.left, aim: G.aim, height: scene3.height }, holed); }
+  function won() { const k = G.mode === 'play' && ult.rank(G.strokes, scene3.hole.par); if (!k) return holed(); if (ult.level === 'off') toldBig(k); else setTimeout(() => toldBig(k)); ult.play(k, { pin: scene3.pin, ball: G.from, golfer: man, shade: manShade, left: V.left, aim: G.aim, height: scene3.height }, holed); }
   /* a whole round under par: fireworks over the clubhouse, once, before the final card. v is the score against par */
   /* a short scene of its own from js/n-*.js, before the game goes on */
-  function stage(k, c, then) { const p = mo.part[k]; return !!p && !p.broken && p.play({ scene3, man, ballM, shade: manShade, left: V.left, ...c }, then); }
+  function stage(k, c, then) { const p = mo.part[k]; return !!p && !p.broken && p.play({ scene3, man, ballM, shade: manShade, left: V.left, ...c }, then) && (toldBig(k, c.over), true); }
   /* a new personal best on this course: the kites, once, before the fireworks and the final card. A first round has nothing to beat */
-  function record(n, go) { const f = mo.part.skybreaker, old = store.get(bestKey(), {})[roundKey()]; if (!f || f.broken || !old || n >= old || G.broke === G.route) return false; G.broke = G.route; return f.play({ scene3, golfer: man, left: V.left, aim: G.aim, hide: [manShade, ballM, shade, trail, dots, ring], score: n }, go); }
-  function party(v, go) { const f = mo.part.fireworks; if (!f || v >= 0 || G.partied === G.route) return false; G.partied = G.route; return f.play({ scene3, hide: [man, manShade, ballM, shade, trail], score: v }, go); }
+  function record(n, go) { const f = mo.part.skybreaker, old = store.get(bestKey(), {})[roundKey()]; if (!f || f.broken || !old || n >= old || G.broke === G.route) return false; G.broke = G.route; return f.play({ scene3, golfer: man, left: V.left, aim: G.aim, hide: [manShade, ballM, shade, trail, dots, ring], score: n }, go) && (toldBig('skybreaker', n), true); }
+  function party(v, go) { const f = mo.part.fireworks; if (!f || v >= 0 || G.partied === G.route) return false; G.partied = G.route; return f.play({ scene3, hide: [man, manShade, ballM, shade, trail], score: v }, go) && (toldBig('fireworks', -v), true); }
   /* tell the badges about the hole just added to the card. up: it was given up, not holed */
   const badge = () => { if (earns() && G.scores.length === G.route.length) Handicap.round({ scores: G.scores, level: counts(), course: set.course }); return earns() && Badges.hole({ scores: G.scores, holes: G.route.length, course: set.course, cup: !!G.week, level: counts(), up: G.strokes >= scene3.hole.par + 6, old: me() ? 0 : store.get(bestKey(), {})[roundKey()] }); };
   function holed() {
@@ -647,7 +647,7 @@
   /* Everyone plays their own ball on the same holes, each on their own device. js/live.js carries the scores, js/lobby.js draws the waiting room and the standings */
   const holesOf = q => { const l = nines(q.course), k = l[q.nine] ? +q.nine : 0; return (q.long ? [l[k], l[(k + 1) % l.length]] : [l[k]]).flatMap(n => Array.from({ length: n.n }, (_, i) => n.from + i)); };
   const parsOf = q => { const c = info(q.course); return c ? holesOf(q).map(i => c.holes[i][0]) : null; };
-  const rivals = () => match.state.players.filter(p => p.id !== match.me && !p.left && p.shot && p.shot.h === G.hole && p.scores.length <= G.hole && Number.isFinite(p.shot.x) && Number.isFinite(p.shot.z)).map(p => ({ i: p.i % LOOK.length, name: p.name, strokes: p.shot.k, ball: { x: p.shot.x, z: p.shot.z } }));
+  const rivals = () => match.state.players.filter(p => p.id !== match.me && !p.left && p.shot && p.shot.h === G.hole && p.scores.length <= G.hole && Number.isFinite(p.shot.x) && Number.isFinite(p.shot.z)).map(p => ({ id: p.id, i: p.i % LOOK.length, name: p.name, strokes: p.shot.k, ball: { x: p.shot.x, z: p.shot.z } }));
   /* two numbers from 0 to 1 that come out the same on every device for this hole of this match */
   function matchWind() { let a = (match.state.seed ^ Math.imul(G.hole + 1, 0x9E3779B1)) >>> 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return [f(), f()]; }
   const sfx = k => { audio(); if (k !== 'go') { if (set.sound !== 'off') Music.sting(k); return; } const n = [523, 659, 784, 1047]; n.forEach((f, i) => tone(f, .16, .12, 'triangle', i * .11)); };
@@ -655,13 +655,82 @@
   function playMatch(r) {
     if (match === r) return; if (!info(r.state.course) || !LEVEL[r.state.level]) return toast('This match needs a newer version. Reload the page.'); quitMatch(); uncup();
     const q = r.state; set.was = { level: set.level, course: set.course, long: !!set.long, nine: { ...set.nine } }; Object.assign(set, { course: q.course, level: q.level, long: !!q.long, nine: { ...set.nine, [q.course]: q.nine } }); save(); level(); G.ps = []; hand(); man.userData.player(0);
-    match = r; G.match = true; off_ = false; seen = {}; news(true); for (const [k, f] of Object.entries(EV)) r.on(k, f); swingMatch();
+    match = r; G.match = true; off_ = false; seen = {}; news(true); for (const [k, f] of Object.entries(EV)) r.on(k, f); dressed = ''; lookOut(); fresh_(); tell = Date.now() % 1000; heard(true); swingMatch();
   }
   const swingMatch = () => choose(async () => { await enter('play'); if (match && G.mode === 'home') leaveMatch(); });
   const EV = {
-    change() { news(); if (G.mode !== 'play') return; strip(); const k = JSON.stringify(rivals()); if (k !== shown) { shown = k; mates(); if (G.phase === 'address') drawMini(); } if (dlg.open) matchCard(); },
+    change() { news(); const l = fresh_(); if (G.mode !== 'play') return; strip(); heard(); crew(l); const k = JSON.stringify(rivals()); if (k !== shown) { shown = k; mates(); if (G.phase === 'address') drawMini(); } if (dlg.open) matchCard(); },
     lost() { off_ = true; toast('Connection lost. Keep playing, your score is kept'); if (dlg.open) matchCard(); }, back() { off_ = false; toast('Back online'); if (dlg.open) matchCard(); }, end() { toast('The match has closed. You can still finish your round'); }
   };
+  /* seeing each other swing (js/mates.js): the golfers of the others stand on the course and copy every swing their players make. Each device sends its golfer's looks, and with each shot
+     how it was swung and how the ball left, so the same flight can be drawn here */
+  let swung = {}, peekBad = 0, peeked = false, crewed = ''; const num_ = (v, d) => Math.round((+v || 0) * d) / d;
+  function lookOut() { const s = Wardrobe.pack(set.who, V.left, set.fit); if (s !== dressed) { dressed = s; match.look(s); } }
+  const swingOf = (r, b) => [G.hole, G.strokes, P.CLUBS.indexOf(G.club), num_(b.x, 100), num_(b.z, 100), num_(G.aim, 1e4), num_(r.topTh, 1), num_(r.bt, 100), num_(r.dt, 100), V.left ? 1 : 0, num_(b.vx, 1e3), num_(b.vy, 1e3), num_(b.vz, 1e3), num_(b.w, 10), num_(b.ax, 1e4), num_(b.ay, 1e4), num_(b.az, 1e4)];
+  /* the swings that came in since the last look, on the hole being played here */
+  function fresh_() { const l = []; for (const p of match.state.players) { if (p.id === match.me || !p.swing) continue; const k = p.swing.v.join(); if (swung[p.id] !== k) { swung[p.id] = k; if (!p.left && p.swing.h === G.hole) l.push(p); } } return l; }
+  function crew(l = []) {
+    if (!live() || !scene3) return; if (!pals) pals = Mates.make({ scene, P, height: () => scene3.height, env: putt => ({ height: scene3.height, surf: scene3.surface, wind: putt ? { x: 0, z: 0 } : G.wind, out: null }), bump: () => scene3.bump, pin: () => scene3.pin, cup: () => LV().cup, blob: Scenery.soft(), max: Real.lite || Real.touch ? 1 : 3, own: () => at.who || 'man', share: Real.safe, hit: lit, ended() { mates(); crewed = ''; crew(); } });
+    const now = match.state.players.filter(p => p.id !== match.me && !p.left && (p.scores.length === G.hole || p.scores.length < G.hole && p.shot && p.shot.h === G.hole || l.includes(p) || pals.busy(p.id) || showing && showing.id === p.id || big.some(q => q.id === p.id))).map(p => { const i = p.i % LOOK.length, o = p.look && Wardrobe.unpack(p.look) || {}, b = p.shot && p.shot.h === G.hole; return { id: p.id, i, name: p.name, color: LOOK[i][2], look: { who: People.WHO[o.who] ? o.who : 'man', left: !!o.left, kit: Wardrobe.kit(o.fit, i, o.who) }, ball: b ? { x: p.shot.x, z: p.shot.z } : { x: scene3.tee.x, z: scene3.tee.z }, strokes: b ? p.shot.k : 0 }; });
+    const k = JSON.stringify(now); if (k !== crewed) { crewed = k; pals.crew(now); } for (const p of l) pals.play(p.id, p.swing.v); if (l.length) mates();
+  }
+  /* and each other's effects. My device tells which effect started, where, and which of its looks came up. The others on the same hole see that very one:
+     what goes with a shot (fire, trail, splash, tiger, aura, curse) is drawn round their golfer and ball, a big scene waits until I am standing still */
+  const BIG = ['', 'par', 'birdie', 'eagle', 'albatross', 'ace', 'bunker', 'grave', 'dragon', 'cyclone', 'heist', 'stink', 'skybreaker', 'fireworks'], MISS = [/^$/, /fat|chunk/i, /thin/i, /top/i, /toe/i, /heel/i], MISSED = ['', 'Hit it fat', 'Hit it thin', 'Topped it', 'Off the toe', 'Off the heel'];
+  let tell = 0, known = {}, shots = {}, big = [], showing = null, them = null; const whose = $('#whose');
+  const still = () => G.phase === 'address' && !V.live && !Input.moving && !dlg.open, scenes = () => ['fireworks', 'grave', 'dragon', 'cyclone', 'stink', 'heist', 'skybreaker'].some(n => { const p = mo.part[n]; return p && (p.on === true || p.active); });
+  const streak = l => { let n = 0; for (let i = l.length - 1; i >= 0 && l[i] >= 82; i--) n++; return n; };
+  function sendFx(kind, look, a = 0, b = 0, c = 0, d = 0, e = 0) { if (live()) match.effect([tell = (tell + 1) % 1000, kind, G.hole, Math.min(99, G.strokes), look || 0, num_(a, 100), num_(b, 100), num_(c, 100), num_(d, 100), clamp(Math.round(e) || 0, 0, 999)]); }
+  function toldBig(name, e = 0) { if (live()) { const b = G.live || G.ball, f = G.from || G.ball; sendFx(BIG.indexOf(name), ult.level === 'off' || ult.got[name] == null ? ult.pick(name) : ult.got[name], f.x, f.z, b.x, b.z, e); } }
+  function toldShot(r, fire, cursed) {
+    if (!live()) return; const n = r.putt ? 0 : streak(G.swings), a = mo.part.aura && mo.part.aura.look, au = a >= 0 ? a : n >= 2 ? ult.pick('aura') : 0, got = ult.got.fury || 0;
+    sendFx(0, got % 3 + 3 * ult.pick('impacts') + 9 * ult.pick('trail') + 27 * ult.pick(r.putt ? 'close' : 'predator') + 81 * au, r.score || 0, Math.max(0, MISS.findIndex(q => q.test(G.contact || ''))) + Math.round(Math.min(.98, (r.pw || 0) / 2) * 100) / 100, fire >= 0 ? 1 + fire : 0, n, cursed ? 1 + (ult.got.curse || 0) : 0);
+  }
+  /* what came in since the last look */
+  function heard(quiet) {
+    for (const p of match.state.players) if (p.id !== match.me) { const was = known[p.id] || []; known[p.id] = (p.fx || []).map(e => e.join()); if (quiet) continue; for (const e of p.fx || []) { if (was.includes(e.join()) || e[2] !== G.hole || p.left && !e[1]) continue; if (!e[1]) shots[p.id] = e; else if (ult.level !== 'off') big.push({ id: p.id, name: p.name, color: LOOK[p.i % LOOK.length][2], e, at: performance.now() }); } }
+  }
+  const shotOf = (id, v) => { const e = shots[id]; return e && e[2] === v[0] && e[3] === v[1] ? e : null; };
+  function lit(id, ball, mesh, line, a) { const e = shotOf(id, a.v); if (e && e[7] >= 1 && !a.putt) ult.wear({ fury: e[4] % 3 }, () => ult.drive(clamp(e[7] - 1, 0, 1), { x: a.v[3] + a.ox, y: mesh.position.y, z: a.v[4] + a.oz }, null, { guest: true })); }
+  /* the shot of one other player at a time, told to js/moments.js the way my own is */
+  function guest() {
+    let s = null; if (match && pals && ult.level !== 'off' && !showing && !ult.active && !scenes()) {
+      let q = null, id = them && them.id; if (them) { const c = pals.state(id); if (c && c.man && c.act === them.act && them.over < 60) { q = c; if (c.live && c.live.done) them.over++; } }
+      if (!q) for (const p of match.state.players) { const c = p.id !== match.me && pals.state(p.id); if (c && c.man && shotOf(p.id, c.act.v) && !(c.live && c.live.done) && !(them && them.act === c.act)) { q = c; id = p.id; break; } }
+      if (q) {
+        const v = q.act.v, e = them && them.act === q.act ? them.e : shotOf(id, v), club = P.CLUBS[v[2]], k = e[4], c = Math.floor(e[6]), n = e[8];
+        if (!them || them.act !== q.act) them = { id, e, act: q.act, over: 0, hit: false, last: { score: e[5], pw: Math.round((e[6] - c) * 200) / 100, putt: q.act.putt }, looks: { impacts: (k / 3 | 0) % 3, trail: (k / 9 | 0) % 3, predator: (k / 27 | 0) % 3, close: (k / 27 | 0) % 3, aura: k / 81 | 0, curse: Math.max(0, e[9] - 1) }, G: { mode: 'play', club, contact: MISSED[c] || '', from: q.from, ball: q.from, aim: v[5], teed: v[1] === 1, flyT: 0, swings: Array(Math.max(0, Math.min(9, q.act.putt ? n : n - 1))).fill(90), scores: e[9] ? [{ n: 2, par: 1 }] : [], wind: G.wind, strokes: v[1], hole: G.hole, route: G.route } };
+        const g = them.G; g.flyT = q.t; if (q.live && !them.hit) { them.hit = true; if (!q.act.putt) g.swings.push(e[5]); }
+        s = { G: g, phase: !q.live ? 'address' : q.live.done ? 'wait' : 'flight', live: q.live, man: q.man, ballM: q.mesh, flag: scene3.flag, left: q.left, scene3, busy: false, line: q.line, last: them.last, lead: still() };
+      } else them = null;
+    }
+    mo.guest(s, s && them.looks); return s;
+  }
+  /* a big scene of another player. It never holds me up: the moment I start my swing it is over */
+  function bigOne() {
+    if (showing) { if (!still() || showing.hole !== G.hole || !match) endBig(); else { dots.visible = ring.visible = aimM.visible = false; const m = showing.l.man.position; if (dist(m, man.position) < 2.6) man.visible = manShade.visible = false; } return; }
+    while (big.length && (big[0].e[2] !== G.hole || performance.now() - big[0].at > 25000)) big.shift(); if (!big.length || !pals || ult.level === 'off') return; const q = big[0], [, kind, , , look, x, z, ex, ez, over] = q.e, name = BIG[kind];
+    if (!still() || ult.active || scenes() || pals.busy(q.id) || mo.pace < .99 || performance.now() - q.at < 400) return; const pin = scene3.pin, from = { x, z }, sw = match.state.players.find(p => p.id === q.id), l = pals.lend(q.id, { x, z, aim: Math.atan2(pin.x - x, z - pin.z), club: sw && sw.swing ? sw.swing.v[2] : undefined }); if (!l) return; big.shift();
+    const now = showing = { id: q.id, name, l, hole: G.hole, dots: dots.visible, ring: ring.visible }, done = () => { if (showing === now) endBig(true); }, c = { guest: true, scene3, man: l.man, golfer: l.man, ballM: l.ball, mark: kind === 6 ? l.ball : undefined, shade: l.shade, left: l.left, pin, from, ball: from, end: { x: ex, z: ez }, aim: Math.atan2(pin.x - x, z - pin.z), height: scene3.height, x: ex, z: ez, over, key: [q.id, G.hole], score: kind === 13 ? -over : over, hide: [man, manShade, ballM, shade, trail, dots, ring, l.shade, l.ball] };
+    whose.textContent = q.name; whose.style.background = q.color; whose.hidden = false; let ok = true;
+    try { ult.wear({ [name]: look % 3 }, () => { if (kind < 7) { ult.play(name, c, done); ok = ult.active; } else { const p = mo.part[name]; ok = !!p && !p.broken && p.play(c, done) !== false; } }); } catch (e) { console.error('scene', e); ok = false; } if (!ok) done();
+  }
+  function endBig(over) {
+    const s = showing; if (!s) return; showing = null; whose.hidden = true; if (!over) { const p = mo.part[s.name]; if (p && p.stop) p.stop(); else ult.stop(); } if (pals) { pals.back(s.id); crewed = ''; if (match && G.mode === 'play') crew(); } if (G.phase === 'address') { dots.visible = s.dots; ring.visible = s.ring; }
+  }
+  /* the small picture of whoever is swinging. It takes the map's place, or stands beside it where there is room */
+  const peekE = $('#peek'); let box_ = null, peekId = '';
+  function peekBox() {
+    const m = $('#mini').getBoundingClientRect(), w = innerWidth, h = innerHeight, cam_ = document.documentElement.classList.contains('cam'), wide_ = w >= 900 && h > 700 && !cam_, tall = w < h && w < 700 && !cam_, s = Math.round(Math.min(210, (w - 414) * .25)); if (!m.width) return null;
+    box_ = wide_ ? { x: m.right + 14, y: m.top + 2, w: s, h: s } : { x: m.left - (tall ? 24 : 0), y: m.top, w: m.width + (tall ? 24 : 0), h: m.height + (tall ? 14 : 0) }; { const p = $('#panel').getBoundingClientRect(); if (p.left < box_.x + box_.w && p.top > box_.y + 60) box_.h = Math.min(box_.h, Math.round(p.top - box_.y - 8)); } box_.small = w < 760 && h <= 700; peekE.style.cssText = `left:${box_.x}px;top:${box_.y}px;width:${box_.w}px;height:${box_.h}px`; const hud_ = $('#hud'); hud_.classList.toggle('pk', !wide_); if (wide_) hud_.style.setProperty('--sl', Math.round(box_.x + box_.w + 14) + 'px'); return box_;
+  }
+  function unpeek() { if (peekE.hidden) return; peekE.hidden = true; box_ = null; peekId = ''; const h = $('#hud'); h.classList.remove('pk'); h.style.removeProperty('--sl'); }
+  function peek() {
+    peeked = false; const a = peekBad < 12 && !Input.moving && !V.live && !ult.active && !showing && !(them && mo.pace < .99) && !dlg.open && G.mode === 'play' ? pals.acting() : null; if (!a || !a.cam || box_ && box_.small && ($('#toast').classList.contains('on') || !$('#aim').hidden)) return unpeek();
+    if (!box_ && !peekBox()) return; if (peekE.hidden) peekE.hidden = false; if (peekId !== a.id) { peekId = a.id; const e = peekE.firstElementChild; e.textContent = a.name; e.style.background = a.color; }
+    const r = R.getPixelRatio(), H = R.domElement.height, w = Math.round(box_.w * r), h = Math.round(box_.h * r), k = w / h; if (Math.abs(a.cam.aspect - k) > 1e-3) { a.cam.aspect = k; a.cam.updateProjectionMatrix(); }
+    const x = sky.position.x, y = sky.position.y, z = sky.position.z; sky.position.copy(a.cam.position); const me_ = man.visible; fx.peek(scene, a.cam, Math.round(box_.x * r), H - Math.round(box_.y * r) - h, w, h); man.visible = me_; sky.position.set(x, y, z); peeked = true;
+  }
   let shown = '', seen = {}, won_ = false, off_ = false;
   /* a word when somebody finishes a hole or leaves, but never over a swing or a card */
   function news(quiet) {
@@ -687,7 +756,7 @@
   function leaveMatch() {
     sheet('<h2>Leave this match?</h2><p>The others play on without you, and you can\'t come back to it.</p><div class="row"><button class="btn hot" data-a="y">Leave</button><button class="btn" data-a="n">Keep playing</button></div>', { y() { quitMatch(); dlg.close(); home(); }, n() { if (G.mode === 'home') return swingMatch(); dlg.close(); } }, true);
   }
-  function quitMatch() { if (!match) return; const r = match; match = null; G.match = false; for (const [k, f] of Object.entries(EV)) r.off(k, f); try { store.set('match', {}); Promise.resolve(r.leave()).catch(() => { }); } catch (e) { console.warn('match', e); } strip(); }
+  function quitMatch() { if (!match) return; endBig(); mo.guest(null); big = []; known = {}; shots = {}; them = null; const r = match; match = null; G.match = false; unpeek(); if (pals) pals.dispose(); pals = null; swung = {}; crewed = ''; peekBad = 0; peeked = false; for (const [k, f] of Object.entries(EV)) r.off(k, f); try { store.set('match', {}); Promise.resolve(r.leave()).catch(() => { }); } catch (e) { console.warn('match', e); } strip(); }
   /* the first screen's button, and links that carry a match's code */
   function online() {
     Lobby.init({ sheet, dlg, esc, pic, info, list, LEVEL, nines, set, save, sfx, play: playMatch, pars: parsOf, look: LOOK.map(l => l[2]) }); const seat = Live.shared && Live.seat(); $('#bLive span').textContent = seat ? 'Back to match' : 'Play online';
@@ -908,6 +977,7 @@
       const b = fly || G.phase === 'wait' && G.live ? G.live : G.ball, d = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), r = Math.max(1, d * (G.club.putt ? .16 : .24)); ballM.position.set(b.x, b.y + .0214 * r, b.z); ballM.scale.setScalar(r); const gy = scene3.height(b.x, b.z); shade.position.set(b.x + .02 * r, gy + .02, b.z + .01 * r); shade.scale.setScalar(.03 * r);
       if (fly) { if (G.flyT < 1.1) man.userData.flow(Math.max(0, G.flyT - swungAt), t); swungAt = G.flyT; } else man.userData.flow(dt, t);      // slow motion slows the golfer too
       man.visible = manShade.visible = !(fly && G.flyT > 1) && G.phase !== 'wait';
+      if (pals) pals.frame(dt * (them && still() ? mo.pace : 1), t, { ball: G.ball, aim: G.aim, left: V.left, putt: !!(G.club && G.club.putt), hold: !!V.live || !!Input.moving || dlg.open });
     }
     sky.position.copy(cam.position); const fd = dist(cam.position, scene3.pin); scene3.flag.scale.setScalar(clamp(fd / 70, 1, 2.6)); scene3.tick(t, G.mode === 'home' || G.mode === 'control' ? null : { x: ballM.position.x, z: ballM.position.z, y: ballM.position.y, fly: G.phase === 'flight' });
     if (G.mode === 'home' || G.mode === 'control') { const d = cam.getWorldDirection(eyeW), l = Math.hypot(d.x, d.z) || 1; bake(cam.position.x + d.x / l * 105, cam.position.z + d.z / l * 105, 140); } else { const b = ballM.position, f = fwd(G.aim), putt = G.club && G.club.putt, r = putt ? 45 : 85, a = putt ? 14 : 52; bake(b.x + f.x * a, b.z + f.z * a, r); }
@@ -920,14 +990,15 @@
   if (Real.safe) lighten(); if (Real.fell) setTimeout(() => toast('The game closed last time, so the graphics are now lighter.'), 1500);
   let moved = 0; for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, () => { moved = performance.now(); }, { passive: true });
   R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (Real.touch) Real.set('safe', VQ.slice(3)); if (Real.tv) Real.set('bare', VQ.slice(3) || '1'); setTimeout(() => document.hidden ? document.addEventListener('visibilitychange', () => location.reload(), { once: true }) : location.reload(), 300); });      // the device took the graphics memory back: start clean
-  const flare = dt => ult.frame(dt, G.phase === 'flight' && G.live && !G.club.putt ? { x: G.live.x, y: G.live.y + .05, z: G.live.z, low: !!G.live.landed } : null);
-  const moment = (dt, t) => mo.frame(dt, t, { G, phase: G.phase, live: G.live, man, ballM, flag: scene3 && scene3.flag, left: V.left, scene3, busy: ult.active, line: trail, last: V.last });
+  const burning = () => { if (!pals || ult.burns !== 'guest') return null; for (const p of match.state.players) { const q = p.id !== match.me && pals.state(p.id), e = q && shotOf(p.id, q.act.v); if (e && e[7] >= 1 && q.live && !q.live.done && !q.act.putt) return { x: q.live.x, y: q.live.y + .05, z: q.live.z, low: !!q.live.landed }; } return null; };
+  const flare = dt => ult.frame(dt, G.phase === 'flight' && G.live && !G.club.putt ? { x: G.live.x, y: G.live.y + .05, z: G.live.z, low: !!G.live.landed } : burning());
+  const moment = (dt, t) => { if (match && G.mode === 'play') { bigOne(); guest(); } mo.frame(dt, t, { G, phase: G.phase, live: G.live, man, ballM, flag: scene3 && scene3.flag, left: V.left, scene3, busy: ult.active, line: trail, last: V.last }); };
   let beats_ = 0; function frame(ms) {
-    requestAnimationFrame(frame); Real.run(G.mode !== 'home' || Input.mode === 'camera'); if (fitting) { if (ms - pt > 24) { pt = ms; fitting.frame(ms); } return; } if (Real.tv && G.mode === 'home') return; if (Grip.on || Guide.now || window.__ayun && __ayun.hold) return; if (G.mode === 'home' && dlg.open && ms - pt < 240) return; const calm = eased || G.mode === 'home' || G.mode === 'control' || G.phase === 'address' && !V.live && !hitAt && ms - moved > 1500; if (ms - pt < (calm ? 31 : 15)) return; const dt = Math.min(Real.tv ? .2 : .1, (ms - pt) / 1000 || .016); pt = ms; if (G.mode === 'home' && dlg.open || document.hidden) slow = 0; else if (dt > (calm ? .042 : .034)) slow++; else slow = Math.max(0, slow - .5); if (slow > (Real.tv ? 10 : 24) && ladder.length) { slow = 0; ladder.shift()(); if (ladder.length < 4 && Real.level !== 'light' && Real.pick.level === 'auto') Real.set('slow', true); }
-    advance(dt * ult.pace * mo.pace, rate()); place(dt, ms / 1000); flare(dt); moment(dt, ms / 1000); draw(); if (G.mode !== 'home' && (!Real.tv || (beats_ ^= 1))) ArcView.draw();
+    requestAnimationFrame(frame); Real.run(G.mode !== 'home' || Input.mode === 'camera'); if (fitting) { if (ms - pt > 24) { pt = ms; fitting.frame(ms); } return; } if (Real.tv && G.mode === 'home') return; if (Grip.on || Guide.now || window.__ayun && __ayun.hold) return; if (G.mode === 'home' && dlg.open && ms - pt < 240) return; const calm = eased || G.mode === 'home' || G.mode === 'control' || G.phase === 'address' && !V.live && !hitAt && ms - moved > 1500; if (ms - pt < (calm ? 31 : 15)) return; const dt = Math.min(Real.tv ? .2 : .1, (ms - pt) / 1000 || .016); pt = ms; if (G.mode === 'home' && dlg.open || document.hidden) slow = 0; else if (peeked) { if (dt > .06) peekBad++; } else if (dt > (calm ? .042 : .034)) slow++; else slow = Math.max(0, slow - .5); if (slow > (Real.tv ? 10 : 24) && ladder.length) { slow = 0; ladder.shift()(); if (ladder.length < 4 && Real.level !== 'light' && Real.pick.level === 'auto') Real.set('slow', true); }
+    advance(dt * ult.pace * mo.pace, rate()); place(dt, ms / 1000); flare(dt); moment(dt, ms / 1000); draw(); if (pals && fx) peek(); if (G.mode !== 'home' && (!Real.tv || (beats_ ^= 1))) ArcView.draw();
   }
   /* the handle our own tests use: only when the game runs from this computer, never on the public website */
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__ayun = { G, get match() { return match; }, mates, mateM, others, choose, fresh, uncup, marks: [dots, ring, trail, manShade, ballM, shade], golfer: k => man.userData.who(k), get room() { return fitting; }, get worn() { return Wardrobe.kit(me() ? me().fit : set.fit, at.i, (me() || set).who); }, man, set, holding, startHole, me, next, handOver, act, shot, advance, stance, enter, home, holed, hold: false, ult, step(dt = 1 / 60, t = 1) { advance(dt * ult.pace * mo.pace, rate()); place(dt, t); flare(dt); moment(dt, t); }, render() { draw(); ArcView.draw(); }, fx, mo, wide, get scene3() { return scene3; }, scene, cam, R, eyeT, lookT, eye, look };
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__ayun = { G, get match() { return match; }, mates, mateM, others, choose, fresh, uncup, marks: [dots, ring, trail, manShade, ballM, shade], golfer: k => man.userData.who(k), get room() { return fitting; }, get worn() { return Wardrobe.kit(me() ? me().fit : set.fit, at.i, (me() || set).who); }, man, set, holding, startHole, me, next, handOver, act, shot, advance, stance, enter, home, holed, hold: false, ult, step(dt = 1 / 60, t = 1) { advance(dt * ult.pace * mo.pace, rate()); place(dt, t); flare(dt); moment(dt, t); }, render() { draw(); if (pals && fx) peek(); ArcView.draw(); }, get pals() { return pals; }, get showing() { return showing; }, get big() { return big; }, get them() { return them; }, toldBig, fx, mo, wide, get scene3() { return scene3; }, scene, cam, R, eyeT, lookT, eye, look };
 
   (async () => {
     { const i = $('#loadpic'), k = set.course; if (k && k !== 'saujana' || window.AYUN_PIC) { i.onerror = () => { i.onerror = null; i.src = pic('saujana', 'a'); }; i.src = pic(k || 'saujana', 'a'); } }
