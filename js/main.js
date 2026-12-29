@@ -307,12 +307,12 @@
      Fireflies when an evening round begins, the wind on the first tee where it blows near the top of what this level gets. lines = what the coach says after it */
   function herald(lines) {
     const h = G.hole, here = () => G.mode === 'play' && G.hole === h && G.phase === 'address', then = (ms, f) => setTimeout(() => here() && f(), ms);
-    then(400, () => {                              // by now the round knows if a storm is on
+    then(400, () => requestAnimationFrame(() => {     // by now the round knows if a storm is on, and one frame has gone by, so the wind and the night have picked their look
       const p = mo.part, w = LV().wind; if (!G.told || G.told.of !== G.route) G.told = { of: G.route }; const ok = k => p[k] && !p[k].broken && !G.told[k]; let n = '';
       if (G.tee && mo.on() && !p.storm.live && !dlg.open) n = Real.time.high < 25 && ok('ghostlight') ? 'ghostlight' : G.wind.s > w[0] + .7 * w[1] && ok('whisper') ? 'whisper' : '';
-      if (!n) return lines && say(lines); G.told[n] = true; mo.kit.words(...n === 'whisper' ? ['Wind Whisper', `${(G.wind.s * 3.6).toFixed(0)} km/h. Watch the wind`, '#ffb3c4', 2.2] : ['Ghostlight', 'The night is glowing', '#cfe86a', 2.2]);
+      if (!n) return lines && say(lines); G.told[n] = true; mo.kit.words(...n === 'whisper' ? [mo.kit.named('whisper', p.whisper.look), `${(G.wind.s * 3.6).toFixed(0)} km/h. Watch the wind`, '#ffb3c4', 2.2] : [mo.kit.named('ghost', p.ghostlight.look), 'The night is glowing', '#cfe86a', 2.2]);
       if (lines) then(500, () => say(lines));      // the shout is loading: speak() then waits for it to end
-    });
+    }));
   }
   function startHole() { G.eased = 9; if (pals) { endBig(); big = []; shots = {}; them = null; pals.clear(); crewed = ''; unpeek(); } mount(set.course, G.route ? G.route[G.hole] : G.hole); G.strokes = G.putts = G.pens = G.wet = 0; G.plug = false; G.ball = { x: scene3.tee.x, z: scene3.tee.z }; G.ball.y = scene3.height(G.ball.x, G.ball.z); G.tee = true; if (match) { fresh_(); mates(); crew(); } if (me()) { const last = p => p.scores.length ? p.scores[p.scores.length - 1].n : 0; for (const p of G.ps) Object.assign(p, { ball: { ...G.ball }, tee: true, strokes: 0, putts: 0, pens: 0, plug: false, done: false }); G.order = G.ps.slice().sort((a, b) => last(a) - last(b)); toast(`${holeName()}, par ${scene3.hole.par}`); return handOver(G.order[0]); } stance(true); if (G.mode === 'train') { G.club = P.CLUBS.find(c => c.id === '7i'); stance(); } const h = scene3.hole; if (G.mode === 'play') { toast(`${holeName()}, par ${h.par}`); herald([`Par ${h.par}.`, Coach.line('tee')]); } }
 
