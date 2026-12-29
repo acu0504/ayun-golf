@@ -74,7 +74,7 @@ window.Replay = (() => {
       if (!st.swung) { if (s < 0) g.go(s < -H.down ? H.top * ease(up) : H.top * (1 - k * k), S.left); else { st.swung = true; g.swing(); } }
       g.flow(d, clock); if (st.swung && (g.now() <= 1 || s > .25)) { st.hit = true; hear('hit'); }      // the ball goes when the club is there
     } else {
-      if (st.f < 1.6) g.flow(d, clock); if (st.f < H.T) st.f = Math.min(H.T, st.f + d); else st.hold += dt;
+      if (st.f < 4) g.flow(d, clock); if (st.f < H.T) st.f = Math.min(H.T, st.f + d); else st.hold += dt;
       if (!st.landed && H.L != null && st.f >= H.L) { st.landed = true; if (S.done !== 'cup' || H.T - H.L > .2) hear('land'); } if (!st.in && S.done === 'cup' && st.f >= H.T) { st.in = true; hear('cup'); }
     }
     return st.hold > 1.5;
