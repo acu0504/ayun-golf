@@ -266,13 +266,25 @@ const Course3D = (() => {
     const cloth = new T.Mesh(new T.PlaneGeometry(.95, .6, 8, 1).translate(.48, 2.15, 0), new T.MeshLambertMaterial({ color: '#d8202c', side: T.DoubleSide, emissive: '#7a0f16' })); flag.add(cloth);
     const cup = new T.Mesh(new T.CircleGeometry(.11, 20).rotateX(-Math.PI / 2).translate(0, .012, 0), new T.MeshBasicMaterial({ color: '#12200f' })); flag.add(cup); flag.children[0].castShadow = true; casters.push(flag.children[0], cloth);
     group.add(flag);
+    /* the course king: the name of whoever holds the best score flies here, on a bigger flag that turns to face you */
+    let kingly = false, facing = null; const W = 1.75, H = .92;
+    function king(name) {
+      const c = canvas(512, 268), g = c.getContext('2d'), a = g.createLinearGradient(0, 0, 0, 268); a.addColorStop(0, '#d3202c'); a.addColorStop(1, '#a5121d'); g.fillStyle = a; g.fillRect(0, 0, 512, 268); g.strokeStyle = '#f0c044'; g.lineWidth = 12; g.strokeRect(12, 12, 488, 244);
+      g.fillStyle = '#f0c044'; g.strokeStyle = '#7a1018'; g.lineWidth = 3; g.beginPath(); [[196, 112], [184, 44], [226, 74], [256, 32], [286, 74], [328, 44], [316, 112]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.stroke();
+      const font = n => g.font = `800 ${n}px Archivo, "Noto Sans", sans-serif`; let n = 104; font(n); const w = g.measureText(name).width; if (w > 452) font(n = Math.max(30, n * 452 / w)); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 256, 184, 460);
+      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = TV ? 2 : 8;
+      cloth.geometry.dispose(); cloth.geometry = new T.PlaneGeometry(W, H, 12, 1).translate(W / 2 + .02, 2.45 - H / 2, 0);
+      if (cloth.material.map) cloth.material.map.dispose(); cloth.material.dispose(); cloth.material = new T.MeshLambertMaterial({ map, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .3 }); kingly = true;
+    }
+    const face = e => { const to = Math.atan2(e.x - pin.x, e.z - pin.z) + .3, d = facing === null ? 0 : Math.atan2(Math.sin(to - facing), Math.cos(to - facing)); facing = facing === null ? to : facing + d * .08; cloth.rotation.y = facing; };
     const [tx, tz] = h.path[0];
     return {
       hole: h, group, height, surface, pin, flag, tee: { x: tx, z: tz, y: height(tx, tz) }, map: mini, mapInfo: { x0, z0, px: px * mini.width / c.width }, bounds: { x0, z0, x1, z1 },
       bump, inside: solid, off: (x, z) => segd(x, z, h.path), bushes: (x, z) => { let r = false; around(x, z, (t, q) => { if (t.kind === 4 && q < 1.2 * t.s) r = true; }); return r; }, clear(p) { around(p.x, p.z, (t, q) => { const m = .9 * t.s; if (t.kind !== 4 && q < m) { const a = q ? Math.atan2(p.z - t.z, p.x - t.x) : 0; p.x = t.x + Math.cos(a) * m; p.z = t.z + Math.sin(a) * m; } }); return p; },
       dry: (x, z) => surface(x, z) !== 4 && !(WD && WD.sea && (height(x, z) < 10 || Math.abs(height(x + 3, z) - height(x - 3, z)) + Math.abs(height(x, z + 3) - height(x, z - 3)) > 2.6)),      // where a ball may be dropped: never on the face of a cliff
       home, ob: (x, z) => segd(x, z, h.path) > OB || home(x, z) > 0, out: (x, z) => x < x0 + 8 || x > x1 - 8 || z < z0 + 8 || z > z1 - 8,
-      tick(t, at) { Y.clock.value = t; tufts.visible = !!at && !Y.lean && !(at.fly && at.y - height(at.x, at.z) > 5); if (tufts.visible && Math.hypot(at.x - last[0], at.z - last[1]) > (at.fly ? 9 : .3)) seedTufts(at.x, at.z); const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 6 - p.getX(i) * 6) * .09 * p.getX(i)); p.needsUpdate = true; },
+      king,
+      tick(t, at, eye) { if (kingly && eye) face(eye); Y.clock.value = t; tufts.visible = !!at && !Y.lean && !(at.fly && at.y - height(at.x, at.z) > 5); if (tufts.visible && Math.hypot(at.x - last[0], at.z - last[1]) > (at.fly ? 9 : .3)) seedTufts(at.x, at.z); const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 6 - p.getX(i) * 6) * (kingly ? .06 : .09) * p.getX(i)); p.needsUpdate = true; },
       casters, dispose() { shade.dispose(); group.traverse(o => { if (o.geometry && !TREES.includes(o.geometry) && !FAR.includes(o.geometry) && !(LUMP || []).includes(o.geometry) && o.geometry !== TUFT) o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.isCanvasTexture && o.material.map.dispose(); o.isInstancedMesh && o.dispose(); o.material.dispose(); } }); }
     };
   }
