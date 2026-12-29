@@ -50,7 +50,17 @@ window.Board = (() => {
       const got = (await ask(`${API}/${at(k).slice(0, -7)}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }, { field: { fieldPath: '__name__' } }], limit: TOP, ...(from ? { startAt: { values: from, before: false } } : {}) } })).filter(x => x.document);
       docs = docs.concat(got); rows = clean(docs, k); if (got.length < TOP || rows.length >= TOP) break; const d = got[got.length - 1].document; from = [d.fields.s, { referenceValue: d.name }];
     }
-    rows = rows.slice(0, TOP); seen[k] = { at: Date.now(), rows }; return rows;
+    rows = rows.slice(0, TOP); seen[k] = { at: Date.now(), rows }; first(k, rows[0]); return rows;
+  }
+  /* the best score of a board, for the course list. Kept for ten minutes, so opening the game often doesn't read every board again */
+  const BEST = 'ayun.board.best', first = (k, r) => { const all = get(BEST, {}); all[k] = { at: Date.now(), r: r || null }; put(BEST, all); }, asked = {};
+  async function readBest(k) {
+    const old = get(BEST, {})[k]; if (old && Date.now() - old.at >= 0 && Date.now() - old.at < 6e5) return old.r;
+    try {
+      const got = (await ask(`${API}/${at(k).slice(0, -7)}:runQuery`, { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 's' } }], limit: 3 } })).filter(x => x.document), l = clean(got, k);
+      if (got.length === 3 && (!l.length || got.every(x => x.document.fields.s.integerValue === got[0].document.fields.s.integerValue))) return (await fetchTop(k, true))[0] || null;      // three hidden names, or a tie: the whole board decides
+      first(k, l[0]); return l[0] || null;
+    } catch (e) { if (old) return old.r; throw e; }
   }
   const clean = (docs, k) => docs.map(({ document: { fields: f } }) => ({ n: tidy(f.n && f.n.stringValue), s: +(f.s && f.s.integerValue), p: +(f.p && f.p.integerValue), l: (f.l || {}).stringValue, t: Date.parse(f.t && f.t.timestampValue) || 0 })).filter(r => Number.isFinite(r.s) && Number.isFinite(r.p) && fits(k, r.l) && !wrong(r.n)).sort(order).filter((r, i, a) => a.findIndex(x => same(x.n) === same(r.n)) === i);      // a player on two devices is one player
 
@@ -67,6 +77,8 @@ window.Board = (() => {
     names: k => mine(k).map(r => same(r.n)),
     /* the fewest strokes this device has put on a board, null for none */
     low: k => (mine(k)[0] || { s: null }).s,
+    /* the one best score, null for an empty board. Fails when the board can't be reached and nothing is kept */
+    best: k => !shared ? Promise.resolve(mine(k)[0] || null) : asked[k] || (asked[k] = readBest(k).then(r => withMine(k, r ? [r] : [])[0] || null).finally(() => { delete asked[k]; })),
     /* the best twenty: { rows, all } where all says whether these are everyone's */
     async top(k) { if (!shared) return { rows: mine(k), all: false }; const had = get(WAIT, []).length; try { const sent = !had || await flush(); return { rows: withMine(k, await fetchTop(k, had && sent)), all: true, waiting: !sent, late: late && !(late = false), refused: [...refused].filter(x => x.startsWith(k + '|')).map(x => x.slice(k.length + 1)) }; } catch (e) { console.warn('board', e.message); return { rows: mine(k), all: false, failed: true }; } }
   };
