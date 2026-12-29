@@ -94,7 +94,7 @@ const Course3D = (() => {
   function place(raw) { Worlds.use(raw.world); const w = Worlds.now; if (w !== WD) { for (const l of [TREES, FAR, LUMP]) if (l) l.forEach(g => g.dispose()); TREES = FAR = LUMP = null; if (CARDS) { CARDS.rt.dispose(); CARDS = null; } WD = w; Object.assign(Y.SPREAD, w ? w.spread : SP); Object.assign(Y.TALL, w ? w.tall : TL); } }
 
   function build(raw, holeIndex, quality) {
-    place(raw); prep(raw); const h = raw.holes[holeIndex], group = new T.Group(), R = rng(holeIndex * 7919 + raw.lon * 1e4 | 0), casters = []; { const a = h.path[0], b = h.path[h.path.length - 1]; Effects.aim(b[0] - a[0], b[1] - a[1], WD ? WD.sunAt : holeIndex % 2 ? 1.02 : -1.02); }
+    Worlds.marks = raw.marks || null; place(raw); prep(raw); const h = raw.holes[holeIndex], group = new T.Group(), R = rng(holeIndex * 7919 + raw.lon * 1e4 | 0), casters = []; { const a = h.path[0], b = h.path[h.path.length - 1]; Effects.aim(b[0] - a[0], b[1] - a[1], WD ? WD.sunAt : holeIndex % 2 ? 1.02 : -1.02); }
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of h.path) { x0 = Math.min(x0, x - PAD); z0 = Math.min(z0, z - PAD); x1 = Math.max(x1, x + PAD); z1 = Math.max(z1, z + PAD); }
     const w = Math.ceil((x1 - x0) / STEP) + 1, d = Math.ceil((z1 - z0) / STEP) + 1; x1 = x0 + (w - 1) * STEP; z1 = z0 + (d - 1) * STEP;
     const feats = raw.feats.filter(f => { const b = f.b || (f.b = box(f.p)); return b[0] < x1 && b[2] > x0 && b[1] < z1 && b[3] > z0; });
@@ -253,7 +253,7 @@ const Course3D = (() => {
     if (WD) {
       const lay = (x, z) => { if (cut(x, z, 0)) return height(x, z); const e = Math.min(x - M.x, z - M.y, M.x + mw - x, M.y + md - z), k = Math.max(0, Math.min(1, e / 200)); return bil(M, x, z) * k + (bil(F, x, z) - (k ? 0 : 1)) * (1 - k); };
       const block = (x, z, a, bw, bl, tall) => { const c = Math.cos(a), s = Math.sin(a), p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => [x + (i * bw * c + j * bl * s) / 2, z + (-i * bw * s + j * bl * c) / 2]); scan(p, x0, z0, 1, sw, sh, (i, j) => homes_[j * sw + i] = Math.min(255, Math.ceil(tall))); };
-      for (const o of [].concat(WD.props({ y: lay, block, rock: () => TV ? Y.flat.far() : Y.ground(new T.MeshLambertMaterial({ side: T.DoubleSide }), true) }))) { if (!o.userData.sky) casters.push(o); group.add(o); }
+      for (const o of [].concat(WD.props({ y: lay, block, n: holeIndex, rock: () => TV ? Y.flat.far() : Y.ground(new T.MeshLambertMaterial({ side: T.DoubleSide }), true) }))) { if (!o.userData.sky) casters.push(o); group.add(o); }
     }
     // pin
     const gb = box(h.green); let px_ = (gb[0] + gb[2]) / 2, pz = (gb[1] + gb[3]) / 2; if (!inside(h.green, px_, pz)) [px_, pz] = h.path[h.path.length - 1];

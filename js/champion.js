@@ -51,6 +51,7 @@ window.Champ = (() => {
   const RULES = 'Every weekly tournament gives points: 10 for first place, then 8, 6, 5, 4, 3 and 2, and 1 for the rest of the top 20. The most points in a month wins the title.';
   /* x: { sheet, dlg, pic, cat (whose golden portrait to show), play } */
   function open(x) {
+    const left = id => { const m = window.Mark && Mark.seasons.find(q => q.id === id); return m ? `. Named the move ${esc(m.move)} and made the hole ${esc(m.hole)}` : ''; };
     const mark = window.Mark && Mark.open ? '<button class="btn" data-a="mark">Champion\'s prize</button>' : '';
     x.sheet(`<div class="lbh hof"><img src="${x.pic}" alt=""><h2 tabindex="-1" autofocus>Hall of Fame</h2><p>The champion of every month</p></div><div class="lbx hofx"><div id="hof" aria-live="polite" aria-busy="true"><p class="wait">Loading champions...</p></div></div><div class="lbf">${mark}<button class="btn hot" data-a="play">This week's tournament</button><button class="btn" data-a="x">Close</button></div>`, { x: () => x.dlg.close(), play: () => { x.play(); x.dlg.scrollTop = 0; }, mark: () => Mark.open() });
     x.dlg.scrollTop = 0;
@@ -58,7 +59,7 @@ window.Champ = (() => {
     Promise.all([past(), count(weeks(id).filter(w => w <= Week.n())), Promise.all(seasons().map(season))]).then(([l, race, ss]) => {
       if (!box.isConnected) return; box.removeAttribute('aria-busy'); const top = l[0], rest = l.slice(1), you = top && me; check();
       box.innerHTML = `${top ? `<div class="hofc">${CatFace.face(x.cat || 'dobby', 'happy', true)}<div>${CROWN}<b>${esc(top.n)}</b><span>Champion of ${name(top.m)}</span><small>${line(top)}</small></div></div>${you ? '<p class="hofy"><b>That\'s you!</b> The champion\'s trail and the golden coat for your caddie are on. Change them in Settings, under Look.</p>' : '<p class="hofy">The champion plays with a golden caddie and a ball trail nobody else has, until the next champion takes over.</p>'}` : '<p class="none"><b>No champion yet.</b> The first finished month decides.</p>'}
-        ${ss.filter(Boolean).length ? `<h3>Season champions</h3><ol class="hofl">${ss.filter(Boolean).map(c => `<li>${CROWN}<b>${esc(c.n)}</b><span>${seasonName(c.id)}<small>${line(c)}</small></span></li>`).join('')}</ol>` : ''}
+        ${ss.filter(Boolean).length ? `<h3>Season champions</h3><ol class="hofl">${ss.filter(Boolean).map(c => `<li>${CROWN}<b>${esc(c.n)}</b><span>${seasonName(c.id)}<small>${line(c)}${left(c.id)}</small></span></li>`).join('')}</ol>` : ''}
         ${rest.length ? `<h3>Past champions</h3><ol class="hofl">${rest.map(c => `<li>${CROWN}<b>${esc(c.n)}</b><span>${name(c.m)}<small>${line(c)}</small></span></li>`).join('')}</ol>` : ''}
         <h3>The race for ${name(id)}</h3>${race.length ? `<ol class="hofr">${race.slice(0, 5).map((c, i) => `<li><u>${i + 1}</u><b>${esc(c.n)}</b><span>${many(c.pts, 'point')}</span></li>`).join('')}</ol>` : '<p class="hofn">Nobody has points yet. One finished round puts you in front.</p>'}<p class="hofn">${RULES} This month ends ${Week.when(weeks(id).pop())}, your time.</p>`;
     }, () => { if (box.isConnected) { box.removeAttribute('aria-busy'); box.innerHTML = `<p class="none"><b>The champions can't be reached now.</b> Check your connection and open this again.</p>`; } });

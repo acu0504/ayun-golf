@@ -177,8 +177,46 @@ float v=length(p.xz-vec2(700.,-7200.));float cone=1.-smoothstep(3600.,5200.,v);v
     }
   };
 
+  /* ---------- the champions' course: warm hills with cypress, olive and lavender. raw.marks (from data/marks.json) says whose hole each one is ---------- */
+  const cypress = (M, CELL, lod, H, seed) => { const m = M(), R = rng(seed), L = [], n = 6; paintLimb(m, [0, -.5, 0], [0, H * .2, 0], .22, .16, '#5b4a3a', 6); paintLimb(m, [0, H * .08, 0], [0, H * .95, 0], H * .045, .02, '#1c3320', 6); for (let i = 0; i < n; i++) { const t = i / (n - 1), r = H * .098 * (1 - .72 * t * t) * (i ? 1 : .8); L.push([0, H * (.17 + .72 * t), 0, r, 1.9]); } crown(m, R, L, lod ? 54 : Real.lite ? 130 : 210, lod ? 1.05 : .8, 'needle', (c, u) => c.setRGB(.03, .085, .034).lerp(new T.Color(.105, .195, .07), u), CELL); return m.done(); };
+  const HILLTOP = [40, -560], YARD = [-620, 400];
+  W.laurels = {
+    light: { day: { haze: [.70, .72, .76], above: '#d3def2', below: '#9c8458', fill: 1.7, power: 4.4, high: 36, exposure: 1.2 }, eve: { haze: [.88, .68, .50], above: '#d6c8c8', below: '#a07a4c', fill: 1.8, power: 4, high: 22, exposure: 1.38 } },
+    fog: -.00055, sunAt: 2.1, sky: 'c=mix(c,c*vec3(1.03,1.,.96),.7);', water: 'vec3(.018,.085,.095),vec3(.03,.13,.13)', lake: 'vec3(.025,.11,.12)', grass: 'vec3(1.06,1.08,.80)', sand: 'vec3(1.12,1.08,1.0)', blade: [1.5, 1.3, .65], bump: '6.', bumpAt: '.02', base: '#2a3a16', map: '#7c7a3c', want: .85,
+    ground: `vec3 wildC(vec3 p,float ny,float dd){float a=nn(p.xz*.05+3.),b=nn(p.xz*.45),e=nn(p.xz*2.8);vec3 g=mix(vec3(.215,.195,.065),vec3(.33,.285,.10),b)*(.6+.7*e);g=mix(g,vec3(.095,.145,.035)*(.65+.7*e),smoothstep(.26,.56,a));float far=smoothstep(560.,900.,length(p.xz-vec2(40.,0.)));
+float field=nn(floor(p.xz*.0045+.5)*7.3+2.),row=.5+.5*sin((p.x*(field>.5?1.:.3)+p.z*(field>.5?.25:1.))*.55);vec3 f=field>.62?mix(vec3(.13,.13,.05),vec3(.30,.17,.36),row*.9):field>.38?mix(vec3(.20,.15,.06),vec3(.10,.15,.04),row):vec3(.40,.31,.12)*(.8+.3*b);g=mix(g,f*(.7+.5*e),far*.85*smoothstep(.90,.97,ny));
+vec3 r=mix(vec3(.17,.14,.11),vec3(.42,.38,.32),fbm(vec2(p.x+p.z,p.y*2.)*.012));r=mix(r,vec3(.07,.10,.035),smoothstep(.45,.62,nn(p.xz*.012+p.y*.004))*.8);return mix(g,r,smoothstep(150.,320.,p.y));}`,
+    /* tall cypress, small cypress, olive, round bay tree, lavender, young olive */
+    kinds: q => q < .24 ? 0 : q < .40 ? 1 : q < .62 ? 2 : q < .70 ? 3 : q < .88 ? 4 : 5, spread: [1.3, 1, 3, 2.2, 1, 2], tall: [11, 7, 4.4, 5, .5, 3],
+    trunk: [.24, .2, .32, .24, 0, .2], high: [2, 1.4, 1.6, 1.8, 0, 1.2], mid: [6.4, 4.2, 3.5, 4, .4, 2.5], wide: [1.1, .8, 3.1, 2.3, 1.2, 2.1], deep: [5.6, 3.6, 1.5, 1.9, .5, 1.1], thick: [.4, .4, .2, .28, .7, .2],
+    trees: (M, C, lod) => { const olive = (c, u) => c.setRGB(.11, .16, .06).lerp(new T.Color(.29, .37, .17), u); return [cypress(M, C, lod, 13, 1), cypress(M, C, lod, 8.5, 2), round(M, C, lod, 3, { fork: 1.6, trunk: .34, wide: 2.5, rise: 2.1, lobe: 1.45, bark: '#7a6b58', lobes: 9, tint: olive }), round(M, C, lod, 4, { fork: 1.9, trunk: .2, wide: 1.6, rise: 2.3, lobe: 1.25, bark: '#5a4a3a', lobes: 8, tint: (c, u) => c.setRGB(.04, .085, .025).lerp(new T.Color(.12, .2, .05), u) }), bush(M, C, lod, 5, (c, u) => u < .72 ? c.setRGB(.27, .15, .46).lerp(new T.Color(.47, .32, .68), u) : c.setRGB(.13, .17, .08), .55), round(M, C, lod, 6, { fork: 1.1, trunk: .2, wide: 1.6, rise: 1.4, lobe: 1.05, bark: '#7a6b58', lobes: 7, tint: olive })]; },
+    lump: () => Scenery.canopy(1), tint: q => q < .45 ? [.34 + q * .3, .5 + q * .3, .26 + q * .2] : [.75 + q * .3, .82 + q * .25, .52 + q * .25],
+    clear: t => Math.hypot(t.x - HILLTOP[0], t.z - HILLTOP[1]) > 34 && Math.hypot(t.x - YARD[0], t.z - YARD[1]) > 40 && !(Worlds.marks || []).some(m => Math.hypot(t.x - m.post[0], t.z - m.post[1]) < 11 || Math.hypot(t.x - m.sign[0], t.z - m.sign[1]) < 9),
+    /* a round temple on the hill, a house in the yard, and beside every green a marble post: empty while the hole waits, with the champion's gold on it afterwards */
+    props(x) {
+      const m = mesher(), marble = '#e9e4d8', dim = '#cfc8b8', gold = '#e0a52c', marks = Worlds.marks || [];
+      { const [X, Z] = HILLTOP, y = x.y(X, Z) - 1.2, b = m.at(X, y, Z, 0, 1.5); x.block(X, Z, 0, 24, 24, 16); for (let i = 0; i < 4; i++) b.cyl(i % 2 ? dim : marble, 0, i * .55, 0, 9.4 - i * .7, .56); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, c = Math.cos(a) * 6.2, s = Math.sin(a) * 6.2; b.cyl(dim, c, 2.2, s, .62, .35); b.cyl(marble, c, 2.5, s, .44, 6.2); b.box(dim, c, 8.6, s, 1.25, .4, 1.25, -a); } b.cyl(marble, 0, 9, 0, 7.1, 1.1); b.cyl(dim, 0, 10.1, 0, 7.5, .35); b.ball('#c9b27a', 0, 10.3, 0, 6.6, 3.9); b.cyl(gold, 0, 14, 0, .35, 1.2); b.ball(gold, 0, 15.6, 0, .6, .6); }
+      { const [X, Z] = YARD, b = m.at(X, x.y(X, Z) - .6, Z, 1.2, 1.25); x.block(X, Z, 1.2, 26, 16, 10); b.box('#e8cfa2', 0, 0, 0, 16, 5.6, 9); b.hip('#b5603a', 0, 5.6, 0, 18.4, 3.6, 11.4); b.box('#dcbf8e', 9.4, 0, 1, 5, 9, 5); b.hip('#b5603a', 9.4, 9, 1, 6.4, 2.4, 6.4); for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) { b.box('#5c7a63', i * 2.1, 3.1, s * 4.55, 1.1, 1.5, .14); b.box('#6b4a33', i * 2.1, .4, s * 4.55, 1.1, 1.9, .14); } }
+      for (const k of marks) {
+        const [X, Z] = k.post, y = x.y(X, Z) - .25, b = m.at(X, y, Z, k.up > 0 ? Math.PI : 0, 1); x.block(X, Z, 0, 2.6, 2.6, 5); b.box(dim, 0, 0, 0, 2.5, .45, 2.5); b.box(marble, 0, .45, 0, 1.9, .3, 1.9); b.cyl(marble, 0, .75, 0, .72, 1.5); b.box(dim, 0, 2.25, 0, 1.8, .28, 1.8); if (!k.name) continue; const h = 2.53;
+        if (k.thing === 'ball') { b.cone(gold, 0, h, 0, .5, .7); b.cyl(gold, 0, h + .45, 0, .34, .2); const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const e = 1 - .035 * Math.max(0, Math.sin(p.getX(i) * 17) * Math.sin(p.getY(i) * 17) * Math.sin(p.getZ(i) * 17 + 1)); p.setXYZ(i, p.getX(i) * e, p.getY(i) * e, p.getZ(i) * e); } g.computeVertexNormals(); m.add(g, gold, X, y + h + 1.5, Z, 0, 1, 1, 1); }
+        else if (k.thing === 'cat') { b.ball(gold, 0, h + .62, -.1, .52, .66, .62); b.ball(gold, 0, h + 1.05, .16, .40, .55, .40); b.ball(gold, 0, h + 1.68, .24, .44, .39, .40); for (const s of [-1, 1]) { b.cone(gold, s * .27, h + 1.9, .2, .17, .42, .12); b.cyl(gold, s * .2, h, .42, .11, .9); b.ball(gold, s * .2, h + .1, .52, .15, .11, .2); b.ball(gold, s * .4, h + .3, -.05, .24, .32, .42); b.ball('#3a2a08', s * .17, h + 1.74, .60, .06, .08, .04); } b.ball('#3a2a08', 0, h + 1.62, .64, .05, .035, .03); for (let i = 0; i < 9; i++) { const a = 2.4 + i * .3; b.ball(gold, Math.cos(a) * .62, h + .12 + i * .015, -.1 + Math.sin(a) * -.62, .12, .11, .12); } }
+        else { b.cyl(gold, 0, h, 0, .55, .22); b.cyl(gold, 0, h + .22, 0, .14, .75); b.ball(gold, 0, h + .6, 0, .24, .16); m.add(new T.LatheGeometry([[.05, 0], [.3, .08], [.52, .4], [.62, .85], [.66, 1.25], [.6, 1.25], [.55, .85], [.44, .45], [.05, .2]].map(p => new T.Vector2(...p)), 24), gold, X, y + h + .95, Z); for (const s of [-1, 1]) m.add(new T.TorusGeometry(.34, .065, 8, 18, 4.3).rotateZ(s > 0 ? -2.15 : Math.PI - 2.15), gold, X + s * .74, y + h + 1.72, Z); }
+      }
+      const out = [m.mesh()], k = marks[x.n];
+      /* the board by the tee, with the hole's name on it */
+      if (k) {
+        const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d'), fit = (t, y, size, w, col) => { let s = size; do g.font = `${w} ${s}px Archivo, system-ui, sans-serif`; while (g.measureText(t).width > 660 && (s -= 3) > 20); g.fillStyle = col; g.fillText(t, 384, y); }; g.fillStyle = '#12352a'; g.fillRect(0, 0, 768, 384); g.strokeStyle = '#d9b04a'; g.lineWidth = 9; g.strokeRect(16, 16, 736, 352); g.textAlign = 'center';
+        fit(`Hole ${x.n + 1}`, 92, 44, 700, '#d9b04a'); if (k.name) { fit(k.name, 208, 96, 850, '#fffdf6'); fit(`made by ${k.by}`, 300, 54, 650, '#d9b04a'); } else { fit('Waiting for its champion', 206, 66, 800, '#fffdf6'); fit('Win a season and design this hole', 292, 40, 600, '#d9b04a'); }
+        const [X, Z] = k.sign, y = x.y(X, Z), ry = k.up > 0 ? Math.PI : 0, t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const p = new T.Mesh(new T.PlaneGeometry(3.4, 1.7), new T.MeshLambertMaterial({ map: t })); p.position.set(X, y + 1.75, Z - k.up * .085); p.rotation.y = ry; p.receiveShadow = true;
+        const f = mesher(), b = f.at(X, y, Z, ry); for (const s of [-1, 1]) b.box('#6b4a33', s * 1.45, -.4, -.1, .16, 3.1, .16); b.box('#6b4a33', 0, .82, 0, 3.6, 1.86, .12); out.push(f.mesh(), p);
+      }
+      return out;
+    }
+  };
+
   let now = null; for (const k in W) { W[k].id = k; W[k].times = {}; }
-  return { use(id) { const w = W[id] || null, moved = w !== now; now = w; for (const k in T.ShaderLib) { const u = T.ShaderLib[k].uniforms; if (u && u.uHz) u.uHz.value = w ? w.fog : 0; } if (T.UniformsLib.fog.uHz) T.UniformsLib.fog.uHz.value = w ? w.fog : 0; return moved; }, get now() { return now; },
+  return { marks: null, use(id) { const w = W[id] || null, moved = w !== now; now = w; for (const k in T.ShaderLib) { const u = T.ShaderLib[k].uniforms; if (u && u.uHz) u.uHz.value = w ? w.fog : 0; } if (T.UniformsLib.fog.uHz) T.UniformsLib.fog.uHz.value = w ? w.fog : 0; return moved; }, get now() { return now; },
     /* the light for a time of day, as this place has it */
     light: (k, t) => now ? now.times[k] || (now.times[k] = { ...t, ...now.light[k] }) : t };
 })();
