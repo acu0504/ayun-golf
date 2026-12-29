@@ -304,7 +304,7 @@
     then(400, () => {                              // by now the round knows if a storm is on
       const p = mo.part, w = LV().wind; if (!G.told || G.told.of !== G.route) G.told = { of: G.route }; const ok = k => p[k] && !p[k].broken && !G.told[k]; let n = '';
       if (G.tee && mo.on() && !p.storm.live && !dlg.open) n = Real.time.high < 25 && ok('ghostlight') ? 'ghostlight' : G.wind.s > w[0] + .7 * w[1] && ok('whisper') ? 'whisper' : '';
-      if (!n) return lines && say(lines); G.told[n] = true; mo.kit.words(...n === 'whisper' ? ['Wind Whisper', `${(G.wind.s * 3.6).toFixed(0)} km/h. Watch the petals`, '#ffb3c4', 2.2] : ['Ghostlight', 'The fireflies are out', '#cfe86a', 2.2]);
+      if (!n) return lines && say(lines); G.told[n] = true; mo.kit.words(...n === 'whisper' ? ['Wind Whisper', `${(G.wind.s * 3.6).toFixed(0)} km/h. Watch the wind`, '#ffb3c4', 2.2] : ['Ghostlight', 'The night is glowing', '#cfe86a', 2.2]);
       if (lines) then(500, () => say(lines));      // the shout is loading: speak() then waits for it to end
     });
   }
