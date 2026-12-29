@@ -5,8 +5,9 @@ onmessage = async e => {
   const d = e.data;
   if (d.model) {
     try {
+      // the tracker does not know Chrome on iPhone and iPad and would look for a page to draw on, which a helper doesn't have. So it gets its canvas from here
       const V = await import(d.base + 'vision_bundle.mjs');
-      marker = await V.PoseLandmarker.createFromOptions({ wasmLoaderPath: d.base + 'vision_wasm_internal.js', wasmBinaryPath: d.base + 'vision_wasm_internal.wasm' }, { ...d.options, baseOptions: { modelAssetBuffer: new Uint8Array(d.model), delegate: 'CPU' } }); postMessage({ ready: true });
+      marker = await V.PoseLandmarker.createFromOptions({ wasmLoaderPath: d.base + 'vision_wasm_internal.js', wasmBinaryPath: d.base + 'vision_wasm_internal.wasm' }, { ...d.options, ...(typeof OffscreenCanvas !== 'undefined' ? { canvas: new OffscreenCanvas(1, 1) } : {}), baseOptions: { modelAssetBuffer: new Uint8Array(d.model), delegate: 'CPU' } }); postMessage({ ready: true });
     } catch (x) { postMessage({ failed: String(x) }); }
     return;
   }

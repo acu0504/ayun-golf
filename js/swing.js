@@ -427,7 +427,10 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
       const c = this.ref.c, side = this.left ? 1 : -1;            // a right-hander's backswing goes to image left
       const raw = (Math.atan2(h.x - c.x, h.y - c.y) - this.ref.a) * DEG * side, r = Math.hypot(h.x - c.x, h.y - c.y);
       /* hands over your shoulder come right in front of the middle of your chest, where a tiny move looks like half a turn: there the last direction counts for more */
-      const near = raw + 360 * Math.round((this.last.th - raw) / 360), th = clamp(this.last.th + (near - this.last.th) * (this.d.putt ? 1 : clamp((r / this.ref.r - .2) / .3, 0, 1)), -200, 190), dt = Math.max(.008, t - this.last.t), sp = Math.abs(th - this.last.th) / dt, flat = clamp((Math.abs(th) - 65) / 55, 0, 1), dev = clamp((r / (this.ref.r * reach(th)) - 1) * 60, -60, 60) * (1 - .7 * flat);      // near the top the hands move towards and away from the camera, which it can't see
+      let near = raw + 360 * Math.round((this.last.th - raw) / 360);
+      /* on the way down, fast hands blur and are next seen on the far side of the ball. The shorter way round may then be over your head, but a swing coming down went through the ball */
+      if (st === 'down' && !this.d.putt && this.last.th < this.d.top.th - 25 && near - this.last.th > 90 && near > 180 && t - this.last.t < .25) near -= 360;
+      const th = clamp(this.last.th + (near - this.last.th) * (this.d.putt ? 1 : clamp((r / this.ref.r - .2) / .3, 0, 1)), -200, 190), dt = Math.max(.008, t - this.last.t), sp = Math.abs(th - this.last.th) / dt, flat = clamp((Math.abs(th) - 65) / 55, 0, 1), dev = clamp((r / (this.ref.r * reach(th)) - 1) * 60, -60, 60) * (1 - .7 * flat);      // near the top the hands move towards and away from the camera, which it can't see
       this.last = { th, t, dev, w: (th - this.last.th) / dt }; this.sway = Math.max(this.sway, Math.abs(P(0).x - this.ref.nose.x) / torso);
       const s = { t, th, dev, sp }; this.d.feed(s); return s;
     }

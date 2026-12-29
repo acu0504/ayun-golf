@@ -8,7 +8,7 @@ const ClubCam = (() => {
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), see = p => (p.visibility ?? 1) > .3;
   const S = {}; let wrist = 1, wristT = 0;      // how much this player's wrists hinge, 1 is a golfer's usual, learned from a stick that is seen going back
   /* on: sure enough to draw. ang: where the club points, 0 is straight down. u: the same as an angle back from the ball. h0: the hands */
-  function clear() { Object.assign(S, { on: false, ang: null, u: 0, th: 0, head: null, ball: null, trail: [], face: null, face0: null, h0: null, was: null, good: null, rest: 0, r0: 0, reach: 0, last: null, grip: {}, off: 0, saw: null, sawT: 0, sure: 0 }); }
+  function clear() { Object.assign(S, { on: false, ang: null, u: 0, th: 0, head: null, ball: null, trail: [], face: null, face0: null, h0: null, was: null, good: null, rest: 0, r0: 0, reach: 0, last: null, grip: {}, off: 0, saw: null, sawT: 0, sure: 0, seen: 0, fall: 0, fell: 0, coast: 0 }); }
   clear();
 
   /* how the lead hand is turned about the forearm. Only the change since you set up means anything */
@@ -21,6 +21,13 @@ const ClubCam = (() => {
   const hinge = th => { const s = clamp((th - 20) / 80, 0, 1); return 90 * s * s * (3 - 2 * s); };
   const back = th => clamp(th, -40, 140) + hinge(th), down = th => th > 0 ? th + Math.min(90, th) * 1.15 : Math.max(-220, th * 1.55);
 
+  /* fast arms blur on the way down, and then the hands are often seen on the chest for a few pictures, as if the swing had stopped. A swing that has come down this far and this fast can't stop dead,
+     so the drawn club carries on towards the ball at its own speed for a moment, until the hands are found again. Drawing only: the score never uses this */
+  function carry(th, far, dt) {
+    const v = (th - S.seen) / dt; if (S.fall < -700 && S.fell > 50 && (S.coast || S.th > 25) && v > S.fall * .35 && far < (S.r0 || .8) * .85 && S.coast < .16) { S.coast += dt; return Math.min(S.th, Math.max(0, S.th + S.fall * dt)); }
+    if (S.coast && th > S.th) { S.fall = 0; const to = S.th + (th - S.th) * (1 - Math.exp(-dt * 10)); if (th - to < 4) S.coast = 0; return to; }
+    S.coast = 0; S.fall += (v - S.fall) * .6; S.fell = v < 0 ? S.fell - v * dt : 0; return th;
+  }
   /* the club always follows the hands: it is worked out again from the arms in every picture and is never held back or thrown away.
      p: landmarks in picture heights. state and th: what the swing detector is doing, and how far round it says the hands are */
   function push(p, left, state, t, th = 0, stick = null) {
@@ -28,7 +35,7 @@ const ClubCam = (() => {
     const dt = S.was == null ? .03 : clamp(t - S.was, .005, .2), H = Swing.hands(p, S.grip, state === 'idle' ? 1 : state === 'address' ? .5 : 0, t); if (!H) return miss(t); S.was = S.good = t;
     const c = { x: sh.x, y: sh.y + T * .12 }, k = S.h0 ? 1 - Math.exp(-dt * (still && Math.hypot(H.x - S.h0.x, H.y - S.h0.y) < T * .08 ? 10 : 60)) : 1, o = S.h0 || H, h = S.h0 = { x: o.x + (H.x - o.x) * k, y: o.y + (H.y - o.y) * k }, far = Math.hypot(h.x - c.x, h.y - c.y) / T;
     // how far round the arms are, from the arms alone. Hands right on the chest point nowhere, so there the last direction counts for more
-    if (state === 'idle') { const raw = Math.atan2(h.x - c.x, h.y - c.y) / RAD * side; let a = raw + 360 * Math.round((S.th - raw) / 360); if (a > 260) a -= 360; if (a < -260) a += 360; S.th += (a - S.th) * clamp((far - .12) / .25, 0, 1); } else S.th = th; const arm = S.th, at = clamp((Math.abs(arm) - 8) / 32, 0, 1);
+    if (state === 'idle') { const raw = Math.atan2(h.x - c.x, h.y - c.y) / RAD * side; let a = raw + 360 * Math.round((S.th - raw) / 360); if (a > 260) a -= 360; if (a < -260) a += 360; S.th += (a - S.th) * clamp((far - .12) / .25, 0, 1); } else S.th = state === 'down' ? carry(th, far, dt) : th; if (state !== 'down') S.fall = S.coast = S.fell = 0; S.seen = th; const arm = S.th, at = clamp((Math.abs(arm) - 8) / 32, 0, 1);
     if (still && H.low && at < .2) {
       // the ball lies on the ground below your hands, a little to the side your arms lean
       const ground = Math.max(...[27, 28, 29, 30, 31, 32].map(i => p[i]).filter(see).map(v => v.y), h.y + T * .8) + T * .1, l = ground - h.y, x = h.x + Math.tan(clamp(Math.atan2(h.x - sh.x, h.y - sh.y), -.17, .17)) * l;

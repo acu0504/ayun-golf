@@ -115,7 +115,7 @@ const Input = (() => {
   const FIND = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .3, minTrackingConfidence: .3 }; let body = null, spare = null, turn = 0;
   function helper(model) {
     return new Promise((ok, no) => {
-      if (!window.Worker || !window.createImageBitmap || window.AYUN_DATA) return no('not here'); const w = new Worker(VENDOR + 'body_worker.js?v=2'), end = why => { clearTimeout(late); w.terminate(); no(why); }, late = setTimeout(() => end('too slow'), 20000);
+      if (!window.Worker || !window.createImageBitmap || window.AYUN_DATA) return no('not here'); const w = new Worker(VENDOR + 'body_worker.js?v=3'), end = why => { clearTimeout(late); w.terminate(); no(why); }, late = setTimeout(() => end('too slow'), 20000);
       w.onerror = e => end(e.message || 'error'); w.onmessage = e => { if (e.data.ready) { clearTimeout(late); w.onerror = null; ok(w); } else end(e.data.failed); }; const m = model.slice().buffer; w.postMessage({ base: VENDOR, model: m, options: FIND }, [m]);
     });
   }
@@ -126,11 +126,13 @@ const Input = (() => {
   }
   function stopCam() { turn++; cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ArcView.v.cam = null; }
   function touch() { stopCam(); Pad.close(); make('touch'); ArcView.touch({ get det() { return det; }, armed: () => armed, hint: m => h.hint(m), begin: () => { }, sample: s => { det.feed(s); if (det.state !== 'idle') h.live(s); }, end: () => { if (det.state === 'through') { const s = det.s; det.reset(); h.finish(s); } else if (det.state !== 'idle') det.cancel('lift'); } }); }
-  async function lock() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
-  document.addEventListener('visibilitychange', () => { if (mode && !document.hidden) lock(); });      // a browser drops the lock whenever the page is hidden
+  let watched = false; async function lock() { try { if (wake && !wake.released) return; wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
+  document.addEventListener('visibilitychange', () => { if ((mode || watched) && !document.hidden) lock(); });      // a browser drops the lock whenever the page is hidden
   return {
     on: x => h = x, start: (m, note = () => { }) => m === 'motion' ? motion() : m === 'pad' ? pad() : m === 'stick' ? stick(note) : m === 'camera' ? camera(note) : Promise.resolve(touch()),
-    stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); if (wake) wake.release().catch(() => { }); wake = null; },
+    stop() { armed = false; stopCam(); Pad.close(); mode = null; removeEventListener('devicemotion', onMotion); watched = false; if (wake) wake.release().catch(() => { }); wake = null; },
+    /* this screen is only being watched, while a phone somewhere else is the club: nobody touches it, so it must not go to sleep */
+    watch() { watched = true; lock(); },
     arm(v) { if (v && !armed && det) { det.reset(); trk && trk.clear(); } armed = v; },
     set(o) { if (o.putt != null) putt = o.putt; if (o.chip != null) chip = o.chip; if (o.part != null) part = o.part; if (o.left != null) left = o.left; if (det) { det.putt = putt; det.chip = chip; det.part = part; det.left = left; } if (trk) trk.left = left; },
     set gate(f) { gate = f; }, get samples() { return det ? det.s : null; },
