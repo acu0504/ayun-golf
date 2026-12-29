@@ -410,6 +410,9 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
       const P = i => p[i], mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
       const sh = mid(P(11), P(12)), hip = mid(P(23), P(24)), torso = Math.hypot(sh.x - hip.x, sh.y - hip.y), st = this.d.state, H = hands(p, this.grip, st === 'idle' ? 1 : st === 'address' ? .5 : 0, t);
       if (!H) return this.miss(t); this.seen = t;
+      /* both hands clearly seen and far apart: you let go of the club, so this is no swing */
+      const wide = Math.min(P(15).visibility ?? 1, P(16).visibility ?? 1) > .5 && Math.hypot(P(15).x - P(16).x, P(15).y - P(16).y) > torso * .95; this.open = wide ? this.open || t : 0;
+      if (this.open && t - this.open > .12 && (st === 'back' || st === 'down')) { this.d.reset(); this.ref = null; this.hist = []; this.open = 0; this.hint = 'Keep both hands together'; return; }
       const h = { x: H.x, y: H.y }; this.hands = h; this.hist.push({ h, t }); while (this.hist.length && t - this.hist[0].t > .5) this.hist.shift();
       /* walked up to the camera, or away from where you stood: that is not a swing */
       if (this.ref && (st === 'address' || st === 'back' && this.last.th < 50) && (Math.abs(Math.log(torso / this.ref.torso)) > .3 || Math.hypot(sh.x - this.ref.sh.x, sh.y - this.ref.sh.y) > this.ref.torso * .75)) { this.away = this.away ?? t; if (t - this.away > .15) { this.d.reset(); this.ref = null; this.hist = []; this.away = null; this.hint = 'Hold still at the ball'; return; } } else this.away = null;
