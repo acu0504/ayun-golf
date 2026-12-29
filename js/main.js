@@ -121,10 +121,11 @@
   const fwd = a => ({ x: Math.sin(a), z: -Math.cos(a) }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
   const beside = () => innerWidth >= 900 || (innerWidth > innerHeight && innerHeight <= 560);
+  let midY = 0, panelY = 0;      // on the screen: the middle of the picture, and where the panel starts
   function layout() {
     const w = innerWidth, h = innerHeight, side = beside(); R.setPixelRatio(ratio); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 62 : 50;
     let ox = 0, oy = 0; if (G.mode !== 'home') { const p = $('#panel').getBoundingClientRect(); if (side) ox = (w - p.left) / 2; else oy = (h - p.top) / 2 + (G.phase === 'address' ? Math.max(0, h * .262 + 12 - p.top / 2) : 0); }      // a tall panel must not hide the ball
-    cam.setViewOffset(w, h, ox, oy, w, h); cam.updateProjectionMatrix(); if (pals) unpeek();
+    midY = h / 2 - oy; panelY = side || G.mode === 'home' ? h : $('#panel').getBoundingClientRect().top; cam.setViewOffset(w, h, ox, oy, w, h); cam.updateProjectionMatrix(); if (pals) unpeek();
   }
   /* with the camera, its picture is big while you set up and swing, and steps aside while the ball flies */
   function dress() { const h = document.documentElement.classList; h.toggle('cam', Input.mode === 'camera' && G.mode !== 'home'); h.toggle('fly', G.phase !== 'address'); if (pals) unpeek(); }
@@ -135,7 +136,7 @@
     else ArcView.size(Math.min(pw, 440), Math.round(low ? clamp(room, 104, 300) : side ? clamp(h - 86 - (train ? 420 : 250), 170, 360) : clamp(h * .27, 150, Math.max(150, Math.min(300, room)))));
     const m = $('#club'), D = Math.min(2, devicePixelRatio || 1); if (m.clientWidth) { m.width = m.clientWidth * D; m.height = m.clientHeight * D; } layout();
   }
-  addEventListener('resize', () => { sizeArc(); layout(); });
+  addEventListener('resize', () => { sizeArc(); layout(); if (scene3 && G.phase === 'address' && (G.mode === 'play' || G.mode === 'train') && G.club) behind(); });
 
   /* ---------- courses ---------- */
   /* the website stamps every file with its version. If a newer one is out, the home screen loads it, so nobody plays an old saved copy */
@@ -352,16 +353,23 @@
     const pf = Object.assign({}, Swing.PROFILE[Input.mode || 'motion']); const ft = Input.mode === 'pad' ? cal().topPad : V.mode === 'motion' ? cal().top : 0; if (ft) { pf.full = ft; pf.half = ft * .5; } V.target = c.putt ? G.ideal : G.mode === 'train' && G.drill === 'half' ? pf.half : pf.full; if (V.last && V.last.putt !== V.putt) V.last = null;
     G.phase = 'address'; hitAt = 0; sizeArc(); $('#panel').scrollTop = 0; rearm(); hint(Input.mode === 'stick' ? (c.putt && G.tipP ? G.tipP + '. ' : '') + (c.putt ? 'Pull back to the mark, then push through' : 'Pull the stick back, then push through') : Input.mode === 'touch' ? c.putt ? (G.tipP ? G.tipP + '. ' : '') + 'Drag back to the mark, then through' : 'Drag from the ball, back round the ring, then through' : Swing.gyro(Input.mode) ? 'Hold still until it beeps' : Input.mode === 'camera' ? 'Stand back, hands low at the ball' : link ? 'Swing with the paired phone' : 'Choose how to swing');
     preview(); hud(); drawMini(); trail.visible = false; trailC = 0; sendCtx();
-    const f = fwd(G.aim), s = V.left ? -1 : 1; place3();
-    const tall = innerHeight > innerWidth, back = c.putt ? tall ? 3.9 : 3.1 : tall ? 7.2 : 5.4, h = c.putt ? tall ? 2.1 : 1.75 : tall ? 3.1 : 2.5, sx = tall ? -.45 * s : .45 * s; eyeT.set(b.x - f.x * back - f.z * sx, 0, b.z - f.z * back + f.x * sx); eyeT.y = Math.max(b.y + h, scene3.height(eyeT.x, eyeT.z) + 1.2); const far = c.putt ? Math.min(d, 9) : 34; lookT.set(b.x + f.x * far, b.y + (c.putt ? 0 : tall ? -1.4 : 1.6), b.z + f.z * far); if (fresh) { eye.copy(eyeT); look.copy(lookT); }
+    place3(); behind(); if (fresh) { eye.copy(eyeT); look.copy(lookT); }
+  }
+  /* the camera behind the ball */
+  function behind() {
+    const b = G.ball, c = G.club, d = dist(b, scene3.pin), f = fwd(G.aim), s = V.left ? -1 : 1;
+    const tall = innerHeight > innerWidth, back = c.putt ? tall ? 3.9 : 3.1 : tall ? 7.2 : 5.4, h = c.putt ? tall ? 2.1 : 1.75 : tall ? 3.1 : 2.5, sx = tall ? -.45 * s : .45 * s; eyeT.set(b.x - f.x * back - f.z * sx, 0, b.z - f.z * back + f.x * sx); eyeT.y = Math.max(b.y + h, scene3.height(eyeT.x, eyeT.z) + 1.2); 
+    let far = 34; if (c.putt) { if (!beside() && Math.abs($('#panel').getBoundingClientRect().top - panelY) > 1) layout(); const up = eyeT.y - b.y, low = panelY - Math.max(30, panelY * .14) - midY, tip = Math.atan2(up, back) - Math.atan(low / innerHeight * 2 * Math.tan(cam.fov * Math.PI / 360)); far = Math.min(d, 9, tip > .02 ? Math.max(.3, up / Math.tan(tip) - back) : 9); }      // a putt: look down enough to keep the ball clear of the panel
+    lookT.set(b.x + f.x * far, b.y + (c.putt ? 0 : tall ? -1.4 : 1.6), b.z + f.z * far);
   }
   /* a short chip: how hard to hit it so that it stops by the target, with the ground and the roll there taken into account */
   function chip(d) {
     let a = .03, z = .9; const e = Object.assign(env(), { wind: { x: 0, z: 0 } });
     for (let k = 0; k < 11; k++) { const m = (a + z) / 2, b = newBall(m, 0, 0); for (let i = 0; i < 1800 && !b.done; i++) P.step(b, 1 / 120, e); dist(b, G.ball) < d ? a = m : z = m; } return (a + z) / 2;
   }
+  const PUTTB = 2.4;      // a putted ball is drawn this much bigger (the hole is too), so it shows past the putter's head and on a phone
   function place3() {      // stand the golfer at the ball
-    const b = G.ball, c = G.club, f = fwd(G.aim), s = V.left ? -1 : 1, r = { x: -f.z * s, z: f.x * s }; man.userData.set(0, V.left); man.userData.club(c.id, !!c.putt); const [far, on] = man.userData.reach(), mx_ = b.x - r.x * far - f.x * on, mz_ = b.z - r.z * far - f.z * on;
+    const b = G.ball, c = G.club, f = fwd(G.aim), s = V.left ? -1 : 1, r = { x: -f.z * s, z: f.x * s }; man.userData.set(0, V.left); man.userData.club(c.id, !!c.putt); const [far, on_] = man.userData.reach(), on = on_ + (c.putt ? .0214 * (PUTTB - 1) + .05 : 0), mx_ = b.x - r.x * far - f.x * on, mz_ = b.z - r.z * far - f.z * on;
     man.position.set(mx_, scene3.height(mx_, mz_), mz_); man.rotation.y = Math.atan2(r.x, r.z); sun.target.position.copy(man.position); sun.position.copy(man.position).addScaledVector(Scenery.SUN, 40); manShade.position.set(man.position.x, man.position.y + .03, man.position.z);
   }
   /* read the green: find the aim and pace that drop a perfect stroke, so practice is about the stroke */
@@ -377,7 +385,7 @@
   function newBall(power, start, curve, loft = 1, spin = 1) { const b = Object.assign({ x: G.ball.x, y: G.ball.y + .02, z: G.ball.z }, P.launch(G.club, power * G.lp, G.aim, start, curve, loft, spin)); if (G.club.putt) { const f = fwd(G.aim + start * Math.PI / 180), v = G.puttV * power; b.vx = f.x * v; b.vz = f.z * v; b.vy = 0; } return b; }
   function preview() {       // a true, straight swing in still air
     const b = newBall(G.need, 0, 0), e = Object.assign(env(), { wind: { x: 0, z: 0 } }), pts = []; for (let i = 0; i < 2600 && !b.done && !(b.landed && !G.club.putt); i++) { P.step(b, 1 / 120, e); pts.push([b.x, b.y, b.z]); }
-    const n = G.club.putt && G.mode === 'play' ? Math.max(1, (k => k < 0 ? pts.length : k)(pts.findIndex(q => LV().line < 1 && Math.hypot(q[0] - G.ball.x, q[2] - G.ball.z) > G.toPin * LV().line))) : pts.length; for (let i = 0; i < DOTS; i++) { const p = pts[Math.min(n - 1, Math.floor((i + 1) / DOTS * n))], d = Math.hypot(p[0] - G.ball.x, p[2] - G.ball.z), s = G.club.putt ? .016 : .035 + d * .0022; m4.makeScale(s, s, s).setPosition(p[0], p[1] + (G.club.putt ? .03 : 0), p[2]); dots.setMatrixAt(i, m4); }
+    const n = G.club.putt && G.mode === 'play' ? Math.max(1, (k => k < 0 ? pts.length : k)(pts.findIndex(q => LV().line < 1 && Math.hypot(q[0] - G.ball.x, q[2] - G.ball.z) > G.toPin * LV().line))) : pts.length; for (let i = 0; i < DOTS; i++) { const p = pts[Math.min(n - 1, Math.floor((i + 1) / DOTS * n))], d = Math.hypot(p[0] - G.ball.x, p[2] - G.ball.z), s = G.club.putt ? d < .3 ? 0 : .016 : .035 + d * .0022; m4.makeScale(s, s, s).setPosition(p[0], p[1] + (G.club.putt ? .03 : 0), p[2]); dots.setMatrixAt(i, m4); }
     dots.instanceMatrix.needsUpdate = true; dots.visible = true; const p = pts[n - 1] || [G.ball.x, G.ball.y, G.ball.z]; ring.visible = !G.club.putt; ring.position.set(p[0], scene3.height(p[0], p[2]) + .3, p[2]); ring.scale.setScalar(clamp(dist(G.ball, { x: p[0], z: p[2] }) * .035, 1, 7)); G.land = { x: p[0], z: p[2] };
   }
   function hud() {
@@ -1045,7 +1053,7 @@
     else if (G.mode === 'control') { cam.position.set(scene3.tee.x, scene3.tee.y + 26, scene3.tee.z); cam.lookAt(scene3.pin.x, scene3.pin.y, scene3.pin.z); }
     else {
       const fly = G.phase === 'flight', q = rate(), k = 1 - Math.exp(-dt * q * (fly ? 5.5 : 4)); eye.lerp(eyeT, k); look.lerp(lookT, 1 - Math.exp(-dt * q * 7)); cam.position.copy(eye); cam.lookAt(look);
-      const b = fly || G.phase === 'wait' && G.live ? G.live : G.ball, d = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), r = Math.max(1, d * (G.club.putt ? .16 : .24)); ballM.position.set(b.x, b.y + .0214 * r, b.z); ballM.scale.setScalar(r); const gy = scene3.height(b.x, b.z); shade.position.set(b.x + .02 * r, gy + .02, b.z + .01 * r); shade.scale.setScalar(.03 * r);
+      const b = fly || G.phase === 'wait' && G.live ? G.live : G.ball, d = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), r = Math.max(G.club.putt ? PUTTB : 1, d * (G.club.putt ? .16 : .24)); ballM.position.set(b.x, b.y + .0214 * r, b.z); ballM.scale.setScalar(r); ballM.material.emissiveIntensity = G.club.putt ? 1.7 : 1; const gy = scene3.height(b.x, b.z); shade.position.set(b.x + .02 * r, gy + .02, b.z + .01 * r); shade.scale.setScalar(.03 * r);
       if (fly) { if (G.flyT < 1.1) man.userData.flow(Math.max(0, G.flyT - swungAt), t); swungAt = G.flyT; } else man.userData.flow(dt, t);      // slow motion slows the golfer too
       man.visible = manShade.visible = !(fly && G.flyT > 1) && G.phase !== 'wait';
       if (pals) pals.frame(dt * (them && still() ? mo.pace : 1), t, { ball: G.ball, aim: G.aim, left: V.left, putt: !!(G.club && G.club.putt), hold: !!V.live || !!Input.moving || dlg.open });
