@@ -44,6 +44,7 @@ window.Live = (() => {
   const effectOf = v => v.length === 10 && v.every((n, i) => Number.isFinite(n) && n >= FLOW[i] && n <= FTOP[i] && (cents(i) || n % 1 === 0)) ? v : null;
   const packEffect = l => Array.isArray(l) && l.length === 10 && l.every(Number.isFinite) ? effectOf(l.map((n, i) => +n.toFixed(cents(i) ? 2 : 0) || 0)) : null;
   const readEffects = s => { if (typeof s !== 'string' || s.length > 220 || !/^-?\d+(\.\d\d?)?([,;]-?\d+(\.\d\d?)?)*$/.test(s)) return []; const l = s.split(';').map(e => effectOf(e.split(',').map(Number))); return l.length < 4 && l.every(Boolean) ? l : []; };
+  const readLevel = s => typeof s === 'string' && /^(easy|real|tour|acu)$/.test(s) ? s : '';
   const readLook = s => typeof s === 'string' && s.length <= 160 && /^[0-9a-zA-Z,.]*$/.test(s) ? s : '';
 
   /* ---------- what everyone sees ---------- */
@@ -53,8 +54,8 @@ window.Live = (() => {
     const f = d.info, n = holes(f.l), l = seats(d), first = [...l].sort((a, b) => a[0].j - b[0].j), host = first.find(([s]) => here(s)) || first.find(([s]) => !s.z) || first[0];
     const names = {}, name = (s, i) => { const a = called(s.m, i), k = Board.same ? Board.same(a) : a; names[k] = (names[k] || 0) + 1; return names[k] > 1 ? `${a.slice(0, 10)} ${names[k]}` : a; };      // two players with one nickname
     return {
-      s: f.st, course: f.c, nine: f.k, long: !!f.l, level: f.v, open: !!f.o, seed: f.seed, startedAt: f.go || 0, hostId: host ? host[0].u : '',
-      players: l.filter(([s]) => f.st === 'play' || !s.z).map(([s, i]) => { const scores = nums(s.s).slice(0, n); return { id: s.u, i, name: name(s, i), me: s.u === mine, host: !!host && s === host[0], ready: s.r === f.e, here: here(s), left: !!s.z, ping: s.u === mine ? ping : s.g > 0 ? s.g : 0, scores, shot: s.h ? { h: s.h.h, k: s.h.k, x: s.h.x, z: s.h.z } : null, look: readLook(s.d), swing: readSwing(s.w), fx: readEffects(s.f), done: scores.length === n }; })
+      s: f.st, course: f.c, nine: f.k, long: !!f.l, level: f.v, free: f.v === 'free', open: !!f.o, seed: f.seed, startedAt: f.go || 0, hostId: host ? host[0].u : '',
+      players: l.filter(([s]) => f.st === 'play' || !s.z).map(([s, i]) => { const scores = nums(s.s).slice(0, n); return { id: s.u, i, name: name(s, i), me: s.u === mine, host: !!host && s === host[0], ready: s.r === f.e, here: here(s), left: !!s.z, ping: s.u === mine ? ping : s.g > 0 ? s.g : 0, scores, shot: s.h ? { h: s.h.h, k: s.h.k, x: s.h.x, z: s.h.z } : null, level: f.v === 'free' ? readLevel(s.v) || 'real' : f.v, look: readLook(s.d), swing: readSwing(s.w), fx: readEffects(s.f), done: scores.length === n }; })
     };
   }
 
@@ -115,9 +116,9 @@ window.Live = (() => {
     const on = {}, fire = (ev, x) => (on[ev] || []).slice().forEach(f => { try { f(x); } catch (e) { console.error(e); } });
     let ping = 0, n = mine.n, over = false, last = '', src = null, heard = Date.now(), lost = false, tries = 0, again = 0;
     const was = nums(mine.s), old = Array.isArray(kept) && kept.length > was.length ? kept : was;      // a hole that never reached the server is still on this device
-    const my = { m: mine.m, r: mine.r, z: false, s: old, h: mine.h || null, d: readLook(mine.d), w: readSwing(mine.w) ? mine.w : '', f: readEffects(mine.f) };
+    const my = { m: mine.m, r: mine.r, z: false, s: old, h: mine.h || null, d: readLook(mine.d), v: readLevel(mine.v), w: readSwing(mine.w) ? mine.w : '', f: readEffects(mine.f) };
     let rich = true;      // false: the database has older rules and refuses clothes, swings and effects, so this match goes on without them
-    const r = { code, me: me.u, state: view(data.v, me.u), on(ev, f) { (on[ev] = on[ev] || []).push(f); return r; }, off(ev, f) { on[ev] = (on[ev] || []).filter(x => x !== f); return r; }, ready: v => { my.r = v ? data.v.info.e : 0; return push(); }, set: o => ops(info => info.st !== 'wait' ? null : { ...info, ...clean(o), ...(same(info, clean(o)) ? {} : { e: info.e + 1 }) }), start: () => ops(info => info.st !== 'wait' ? null : { ...info, st: 'play', go: TS }), score, shot, swing, effect, look, leave };
+    const r = { code, me: me.u, state: view(data.v, me.u), on(ev, f) { (on[ev] = on[ev] || []).push(f); return r; }, off(ev, f) { on[ev] = (on[ev] || []).filter(x => x !== f); return r; }, ready: v => { my.r = v ? data.v.info.e : 0; return push(); }, set: o => ops(info => info.st !== 'wait' ? null : { ...info, ...clean(o), ...(same(info, clean(o)) ? {} : { e: info.e + 1 }) }), start: () => ops(info => info.st !== 'wait' ? null : { ...info, st: 'play', go: TS }), score, shot, swing, effect, look, level, leave };
     const clean = o => { const q = {}, s = shape({ ...o }); for (const [a, b] of [['course', 'c'], ['nine', 'k'], ['long', 'l'], ['level', 'v'], ['open', 'o']]) if (o[a] !== undefined) q[b] = s[b]; return q; };
     const same = (info, q) => ['c', 'k', 'l', 'v'].every(k => q[k] === undefined || q[k] === info[k]);      // a changed game asks everyone to be ready again; opening the room to all does not
     const save = () => put({ code, i, secret: me.secret, u: me.u, course: data.v.info.c, t: Date.now(), scores: my.s });
@@ -136,13 +137,14 @@ window.Live = (() => {
         dirty = false; const job = jobs[0], info = job && data.v && data.v.info; let next = info ? job.f(info) : null; if (job && !next) { jobs.shift(); job.no(fail('started')); dirty = true; continue; }
         const moved = next && next.e !== info.e; if (moved && my.r === info.e) my.r = next.e; const { go, ...rest } = next || {}, key = await own(me.secret, i, n + 1, true), play = data.v && data.v.info && data.v.info.st === 'play';
         dirty = dirty && !!next && next.st === 'play';      // what was called while the key was made goes out now, in this one write. Only the write that starts the match can't hold it yet
-        const body = { [`keys/${code}/${i}`]: key, [`rooms/${code}/seats/${i}`]: { n: n + 1, u: me.u, m: my.m, j: mine.j, b: TS, r: my.r, z: my.z, g: ping, s: play ? line(my.s) : '', h: play ? my.h : null, ...(rich && my.d ? { d: my.d } : {}), ...(rich && play && my.w ? { w: my.w } : {}), ...(rich && play && my.f.length ? { f: my.f.map(e => e.join(',')).join(';') } : {}) } };
+        const body = { [`keys/${code}/${i}`]: key, [`rooms/${code}/seats/${i}`]: { n: n + 1, u: me.u, m: my.m, j: mine.j, b: TS, r: my.r, z: my.z, g: ping, s: play ? line(my.s) : '', ...(my.v ? { v: my.v } : {}), h: play ? my.h : null, ...(rich && my.d ? { d: my.d } : {}), ...(rich && play && my.w ? { w: my.w } : {}), ...(rich && play && my.f.length ? { f: my.f.map(e => e.join(',')).join(';') } : {}) } };
         if (next) body[`rooms/${code}/info`] = { ...rest, ...(go ? { go } : {}), q: next.st === 'wait' && next.o ? next.t : 0, by: String(i) };
         const sent = body[`rooms/${code}/seats/${i}`], done = () => { bad = slow = 0; if (job) { data.v.info = { ...next, ...(next.go ? { go: now() } : {}) }; jobs.shift(); job.ok(); show(); } if (play && full() && sent.s === line(my.s) && (get() || {}).u === me.u) put(null); };
         try { await patch(body); n++; done(); const k = n, line_ = src; setTimeout(() => { const s = data.v && list4(data.v.seats)[i]; if (!over && line_ && src === line_ && s && s.u === me.u && s.n < k) drop(); }, 7000); } catch (e) {
           let d; try { d = await read(code); } catch (x) { dirty = true; await nap(Math.min(8000, 700 << slow++)); if (my.z && slow > 2) return; continue; }
           const s = d && d.info && list4(d.seats)[i]; if (!s || s.u !== me.u) { jobs.splice(0).forEach(j => j.no(fail('none'))); if (d) data.v = d; else data.v = null; end(); return; }
           data.v = d; if (s.n > n) { const landed = s.n === n + 1 && s.s === sent.s && s.z === sent.z && s.r === sent.r && (!next || d.info.st === next.st && ['c', 'k', 'l', 'v', 'o', 'e'].every(k => d.info[k] === next[k])); n = s.n; if (landed) done(); else dirty = true; show(); continue; }
+          if (d.info.st === 'play' && my.v !== readLevel(s.v)) { my.v = readLevel(s.v); if (refused(e)) { dirty = true; continue; } }      // picked just as the match began: the one that landed counts
           if (refused(e)) { if (rich && (sent.d || sent.w || sent.f) && !(job && d.info.st !== 'wait') && line(my.s).startsWith(s.s || '')) { rich = false; dirty = true; continue; } if (job && d.info.st !== 'wait') { jobs.shift(); job.no(fail('started')); } const told = nums(s.s); if (!line(my.s).startsWith(s.s)) { my.s = told.concat(my.s.slice(told.length)); save(); } if (++bad > 3) { if (job) { jobs.shift(); job.no(e); } console.warn('match', e.message); if (!jobs.length) { dirty = false; return; } bad = 0; } }
           dirty = true; await nap(Math.min(8000, 400 << slow++)); show();
         }
@@ -153,6 +155,8 @@ window.Live = (() => {
     let shotT = 0, shotAt = 0; const near = v => Math.max(-20000, Math.min(20000, Math.round((+v || 0) * 100) / 100));
     function shot(q) { my.h = { h: Math.max(0, Math.min(17, q.h | 0)), k: Math.max(0, Math.min(99, q.k | 0)), x: near(q.x), z: near(q.z) }; clearTimeout(shotT); const w = shotAt + 1000 - Date.now(), go = () => { shotAt = Date.now(); if (!over) push(); }; w > 0 ? shotT = setTimeout(go, w) : go(); }
     /* what my golfer wears (Wardrobe.pack), and each swing the moment the ball is hit. A shot still waiting its turn goes out with it */
+    /* my own swing level, in a match where everybody picks (level 'free'). Settled once the match is on */
+    function level(s) { s = readLevel(s); if (!s || s === my.v || data.v.info.st !== 'wait') return pump || Promise.resolve(); my.v = s; return push(); }
     function look(s) { s = readLook(s); if (s === my.d) return pump || Promise.resolve(); my.d = s; return rich ? push() : Promise.resolve(); }
     function swing(l) { const s = packSwing(l); if (!s || s === my.w) return pump || Promise.resolve(); my.w = s; if (!rich) return Promise.resolve(); clearTimeout(shotT); shotAt = Date.now(); return push(); }
     /* an effect on my screen, for the others to see. In the same moment as a swing it goes out in the same write */

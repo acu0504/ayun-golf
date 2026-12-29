@@ -100,7 +100,15 @@ gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(160
       u.t.value = main.texture; u.ok.value = 0; u.o.value = u.b.value = u.r.value = black; u.k.value.x = u.k.value.y = 0; R.getScissor(sv); R.getViewport(sp); const st = R.getScissorTest(); R.setScissor(x / r, y / r, w / r, h / r); R.setScissorTest(true); pass(fin, null); R.setScissor(sv); R.setViewport(sp); R.setScissorTest(st);
       u.k.value.copy(k); mirror.u.uMy.value.y = my; R.shadowMap.autoUpdate = sh;
     }
-    const API = { render, peek, set: S, exposure: 1.72, ok() { R.setRenderTarget(main); const g = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(null); return g; } }; return API;
+    /* the picture that stays keeps its own copy, so it need not be drawn again for every frame: again says when. It is smoothed like the big one */
+    let keep = null; function hold(scene, view, x, y, w, h, again) {
+      if (!main || w < 2 || h < 2 || x < 0 || y < 0 || x + w > W || y + h > H) return; const sh = R.shadowMap.autoUpdate, my = mirror.u.uMy.value.y, u = fin.uniforms, k = u.k.value.clone(), px = u.px.value.clone(), r = R.getPixelRatio(); R.shadowMap.autoUpdate = false; mirror.u.uMy.value.y = 0;
+      if (keep && (keep.width !== w || keep.height !== h || keep.samples !== S.samples)) { keep.dispose(); keep = null; } if (!keep) { keep = rt(w, h, { depthBuffer: true, samples: S.samples }); again = true; } if (again) { R.setRenderTarget(keep); R.render(scene, view); }
+      u.t.value = keep.texture; u.ok.value = 0; u.o.value = u.b.value = u.r.value = black; u.k.value.x = u.k.value.y = 0; u.px.value.set(1 / w, 1 / h); R.setRenderTarget(null); R.getScissor(sv); R.getViewport(sp); const st = R.getScissorTest(); R.setViewport(x / r, y / r, w / r, h / r); R.setScissor(x / r, y / r, w / r, h / r); R.setScissorTest(true); pass(fin, null); R.setScissor(sv); R.setViewport(sp); R.setScissorTest(st);
+      u.k.value.copy(k); u.px.value.copy(px); mirror.u.uMy.value.y = my; R.shadowMap.autoUpdate = sh;
+    }
+    const drop = () => { if (keep) keep.dispose(); keep = null; };
+    const API = { render, peek, hold, drop, set: S, exposure: 1.72, ok() { R.setRenderTarget(main); const g = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; R.setRenderTarget(null); return g; } }; return API;
   }
   /* late light from the side: long shadows, and leaves lit from behind. x and z point from the tee to the green */
   function aim(x, z, k) { const a = Math.atan2(x, -z) + k; const e = (Real.on ? Real.time.high : 33) / 57.2958; SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }
