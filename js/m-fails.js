@@ -129,7 +129,7 @@ if(uWd<.5&&uEat>0.){float h=smoothstep(.26,.03,e);c=mix(c,vec3(.02,.012,.01),h);
     if (K.ult.level === 'off' || document.hidden || K.ult.active) return false; const s = c.scene3; let b = null; for (let i = 0; i < 25; i++) { const r = i ? 1.6 + 1.5 * ((i - 1) / 8 | 0) : 0, a = i * .785, x = c.x + r * Math.cos(a), z = c.z + r * Math.sin(a); if (s.surface(x, z) !== 4) continue; const q = wetness(s, x, z, 2.6) + wetness(s, x, z, 1.3) - r * .5; if (!b || q > b.q) b = { x, z, q }; } if (!b) return false; const y = level(s, b.x, b.z); if (y == null) return false;
     end(false); const home = Math.atan2(c.from.x - b.x, c.from.z - b.z), far = cam.aspect < 1 ? 6.6 : 4.9; let v = null; for (let i = 0; i < 16; i++) { const a = home + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .3927; let q = -i * .22; for (const r of [2, 3.5, far]) q -= Math.max(0, s.height(b.x + Math.sin(a) * r, b.z + Math.cos(a) * r) - y - .1) * 5; if (!v || q > v.q) v = { a, q }; }
     g.position.set(b.x, y, b.z); g.rotation.y = v.a; g.updateMatrixWorld(true); const m = new V3(-.31, .37, -1).normalize().applyAxisAngle(new V3(0, 1, 0), v.a); u(night).uM.value.copy(m); carve(Math.max(1, Math.round(Math.hypot(c.x - c.from.x, c.z - c.from.z))));
-    look = K.look('grave', 3); if (look && !SETS[look]) SETS[look] = build[look](); uH.uY.value = y; run = { t: 0, done, y, a: v.a, far, next: 0, s, gone: 0 }; sunI = sun.intensity; P.on = true; el.hidden = false; document.body.classList.add('ulting'); return true;
+    look = K.look('grave', 3); if (look && !SETS[look]) SETS[look] = build[look](); uH.uY.value = y; run = { c, t: 0, done, y, a: v.a, far, next: 0, s, gone: 0 }; sunI = sun.intensity; P.on = true; el.hidden = false; document.body.classList.add('ulting'); return true;
   };
   function end(call) { if (!run) return; const r = run; run = null; P.on = false; ALL.forEach(m => m.visible = false); K.dim.visible = K.lens.visible = false; sun.intensity = sunI; K.glow.intensity = 0; el.hidden = true; document.body.classList.remove('ulting'); K.hush(.3); if (call && r.done) r.done(); }
   P.skip = () => end(true); P.stop = () => end(false);
@@ -152,9 +152,9 @@ if(uWd<.5&&uEat>0.){float h=smoothstep(.26,.03,e);c=mix(c,vec3(.02,.012,.01),h);
     if (look) { petals.visible = false; for (const m of heads) m.visible = false; } if (look === 1) { const f = sailing(r, k, calm); for (const i of [4, 5]) { wicks[i].a.visible = wicks[i].b.visible = false; list[i].set(SETS[1].hub.position.x + (i - 4.5) * 1.3, SETS[1].hub.position.z + .5, 3 * f); } } if (look === 2) parade(r, up, calm);
     const e = r.t - 2.35; soul.visible = e > 0; soul.position.set(1.22 + .12 * Math.sin(e * 1.3) + .1 * e, mix(-.15, 2.35, 1 - (1 - clamp(e / 2.6)) ** 1.6), .55); u(soul).uA2.value = ss(0, .9, e) * (1 - ss(1.7, 2.6, e)) * k; g.updateMatrixWorld(true);
     K.dim.visible = true; u(K.dim).uK.value = .62 * k; sun.intensity = sunI * (1 - .75 * k); K.lens.visible = true; Object.entries({ uK: 0, uVg: .3 * k, uFd: 0, uAs: cam.aspect }).forEach(([n, v]) => u(K.lens)[n].value = v); u(K.lens).uX.value.set(.5, .5);
-    for (const m of [s.man, s.ballM]) if (m && r.t < .1) r.gone = 1; if (s.ballM) s.ballM.visible = false;
+    const bm = r.c.ballM || !r.c.guest && s.ballM; if (bm) bm.visible = false;
   };
-  const was = P.frame; let hid = false; P.frame = (dt, t, s) => { was(dt, t, s); if (run) hid = true; else if (hid) { hid = false; if (s.ballM) s.ballM.visible = true; } };
+  const was = P.frame; let hid = false; P.frame = (dt, t, s) => { was(dt, t, s); if (run) hid = !run.c.guest; else if (hid) { hid = false; if (s.ballM) s.ballM.visible = true; } };
   return P;
 });
 
@@ -185,7 +185,7 @@ A*=uK;gl_FragColor=lit(C*uK,A);}`, { defines: { OCT: 2, ST: K.small ? 13 : 19, .
   /* thunder is torn air: a crack with a ragged edge when it is close, and a long uneven roll that loses its top as it goes away */
   const growl = (v, at = 0) => { if (K.clip('thunder-far', v, { at, rate: .95 + .15 * Math.random() })) return; for (let i = 0, t = at; i < 5; i++) { const d = .5 + .7 * Math.random(); K.air('lowpass', 210 - 26 * i, 60, d, v * (.95 - .16 * i) * (.6 + .5 * Math.random()), { at: t, atk: .09 + .1 * Math.random() }); t += .16 + .28 * Math.random(); } }, crack = v => { if (K.clip('thunder', v, { rate: 1.12 + .2 * Math.random(), d: 2.4, rel: 1 })) return; for (let i = 0; i < 4; i++) K.air('bandpass', 2900 - 500 * i, 700, .06 + .05 * Math.random(), v * (.55 - .1 * i), { at: i * (.022 + .03 * Math.random()), q: .5, atk: .0015 }); growl(v * .8, .06); },
     breeze = v => { if (!K.clip('wind-gust', v, { atk: .25, d: 2.6, rel: 1 })) { K.air('bandpass', 380, 820, 1.9, v * .38, { atk: .5, q: .6 }); K.air('highpass', 2400, 3400, 1.5, v * .07, { at: .15, atk: .6 }); } };
-  const bw = new V3(), mem = new WeakMap(), P = { on: false }; let k = 0, br = -1, bolt = 2, fl = 0, sw = 0, wet = 0, arr = 0, owner = null, lay = 0, seen = null, warm = Real.touch ? 1 : 2; const ALL = [puff, rain, shade, bow];
+  const bw = new V3(), mem = new WeakMap(), P = { on: false }; let k = 0, br = -1, bolt = 2, fl = 0, sw = 0, wet = 0, arr = 0, owner = null, lay = 0, seen = null, warm = K.guest ? 0 : Real.touch ? 1 : 2; const ALL = [puff, rain, shade, bow];
   P.force = v => { P.forced = v; if (v) owner = null; };      // for pictures and tests
   const off = () => { ALL.forEach(m => m.visible = false); k = 0; br = -1; arr = 0; P.on = false; }; P.stop = off;
   /* cursed when the last hole on this player's card was over par, until they strike one well */
