@@ -63,6 +63,10 @@ const Input = (() => {
     if (mode !== 'motion' || !navigator.vibrate || now < quiet || now - pulse < 110) return; pulse = now; navigator.vibrate(Math.round(35 + 85 * k));      // Android phones only change length, not strength; iPhones allow neither
   }
   function play(ms, strong, light = strong) { const c = (pads() || []).find(q => q.index === gp), v = c && c.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong / 255, weakMagnitude: light / 255 }); r && r.catch && r.catch(() => { }); } catch (e) { } }
+  /* can this browser make the controller vibrate? null while no controller has shown itself. Safari on iPhone and iPad has no such thing, so there it is false */
+  const motor = () => { const l = pads() || [], c = l.find(q => q.index === gp) || l[0]; return c ? c.vibrationActuator && c.vibrationActuator.playEffect ? c.vibrationActuator : false : null; };
+  /* one long shake at full strength, whatever the settings say. True if the browser took it */
+  async function shake() { if (mode === 'pad') { Pad.buzz(600, 255); return true; } const v = motor(); if (!v) return v; try { await v.playEffect('dual-rumble', { duration: 600, strongMagnitude: 1, weakMagnitude: 1 }); return true; } catch (e) { return false; } }
   let quiet = 0; function buzz(ms, strong, light = strong) { strong *= power; light *= power; if (!strong && !light) return; quiet = performance.now() + ms; if (mode === 'pad') Pad.buzz(ms, strong, light); else if (mode === 'stick') play(ms, strong, light); else if (mode === 'motion' && navigator.vibrate) navigator.vibrate(ms); }
   /* several hits in a row: on for the first number, off for the next, and so on, in milliseconds */
   function hits(list) { beats.forEach(clearTimeout); beats = []; let t = 0; list.forEach((ms, i) => { if (!(i % 2)) beats.push(setTimeout(() => buzz(ms, 255), t)); t += ms; }); }
@@ -134,6 +138,6 @@ const Input = (() => {
     /* the last secs seconds, with when each reading reached the page (last number, in tenths of a millisecond) */
     clip(secs) { const d = this.recording(); if (!d) return null; const end = tape[tape.length - 1][0], i = tape.findIndex(r => r[0] > end - secs), z = d.rows[i][0], n0 = tape[i][7]; d.kind = 'swing-feel'; d.v = 2; d.lead = this.lead; d.rows = d.rows.slice(i).map((r, j) => [r[0] - z, ...r.slice(1), Math.round((tape[i + j][7] - n0) * 10)]); d.t0 = tape[i][0]; return d; },
     get lead() { return mode === 'pad' ? echo ? echo.ms : 45 : mode === 'motion' ? GUESS.motion() : 0; }, listen() { if (mode === 'pad' && echo && power) echo.start(performance.now()); },
-    buzz, rumble, hits, steps, hush, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
+    buzz, rumble, hits, steps, hush, shake, get motor() { return mode === 'pad' ? true : motor() === null ? null : !!motor(); }, set power(v) { power = v; }, get mode() { return mode; }, /* the club face right now: {tilt, face, ok}, or null without a motion sensor */ get face() { return mode === 'motion' || mode === 'pad' ? face : null; }, get moving() { return (mode === 'motion' || mode === 'pad') && omega > 1.4; }, get sway() { return trk && trk.sway || 0; }, make, get det() { return det; }, get tracker() { return trk; }
   };
 })();
