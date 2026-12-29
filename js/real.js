@@ -9,7 +9,10 @@ const Real = (() => {
   };
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
   function best() { if (window.AYUN_REAL && !touch) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
-  const touch = matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+  /* a smart TV has a phone's chip and memory behind a big screen. Some browsers there pretend to be a computer, so the chip is asked too; ?tv at the end of the address says so by hand */
+  const tv = (() => { const u = navigator.userAgent, fingers = navigator.maxTouchPoints > 0; if (window.AYUN_REAL) return false; try { if (/[?&]tv\b/.test(location.search)) sessionStorage.setItem('truearc.tv', '1'); if (sessionStorage.getItem('truearc.tv')) return true; } catch (e) { }
+    return /Smart-?TV|SmartTvA|NETTV|TitanOS|WhaleTV|HbbTV|Google ?TV|Android ?TV|BRAVIA|Web0S|webOS\.TV|NetCast|Tizen.*TV|VIDAA|Hisense|Philips|AFT[A-Z]|CrKey|_TV_|\bTV\b/i.test(u) || !fingers && !/CrOS|Mac|Windows|iPhone|iPad/.test(u) && (/Android/.test(u) && !/Mobile/.test(u) || /arm|aarch/i.test(navigator.platform + u)); })();
+  const touch = tv || matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);      // touch means: little memory and a small chip. A TV counts
   /* graphics built into the processor, as in most laptops, can't keep the detailed course smooth: they start light, and a heavier choice made before this was known is put back to Auto once */
   let weak = false;
   function guess() {
@@ -33,6 +36,6 @@ const Real = (() => {
   const RUN = 'truearc.run', note = v => { try { v ? localStorage.setItem(RUN, '1') : localStorage.removeItem(RUN); } catch (e) { } }; let fell = false, running = false; try { fell = touch && !!localStorage.getItem(RUN); } catch (e) { } note(false);
   const run = v => { if (v === running) return; running = v; if (touch) note(v && !document.hidden); }; addEventListener('pagehide', () => note(false)); document.addEventListener('visibilitychange', () => { if (touch && running) note(!document.hidden); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
-  if (fell) { pick.safe = VER || ''; save(); }
-  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { const k = held || pick.time; return Worlds.light(k, TIMES[k]); }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, fell, run, get safe() { return touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
+  if (fell && tv) pick.bare = VER || '1'; if (fell) { pick.safe = VER || ''; save(); }
+  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { const k = held || pick.time; return Worlds.light(k, TIMES[k]); }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, tv, fell, run, get bare() { return tv && (fell || pick.bare === (VER || '1')); }, get safe() { return tv || touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
 })();

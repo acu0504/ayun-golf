@@ -133,7 +133,7 @@ const Pair = (() => {
     const done = (async () => {
       l = relay(rand(16), true);
       try { await l.start(); if (stop) return null; l.url = base + '#club=' + l.id; await draw(box, l.url); say('ready'); await new Promise(ok => { l.on('joined', ok); l.stop = ok; }); if (stop) return null; const r = l; l = null; return r; }
-      catch (e) { console.warn('pair', e); l && l.leave(); l = null; if (stop) return null; say('cam'); old = host(box, video, base, say); return old.done; }
+      catch (e) { console.warn('pair', e); l && l.leave(); l = null; if (stop) return null; if (Real.tv) throw e; say('cam'); old = host(box, video, base, say); return old.done; }
     })();
     return { done, cancel() { stop = true; if (l) { l.leave(); l.stop && l.stop(); } old && old.cancel(); } };
   }
@@ -143,5 +143,5 @@ const Pair = (() => {
     const done = (async () => { await l.start(); await new Promise((ok, fail) => { l.on('joined', ok); no = fail; setTimeout(() => fail(Object.assign(new Error('The big screen did not answer. Check it is online and still shows the code, then try again'), { friendly: true })), 20000); }); const r = l; l = null; return stop ? null : r; })().catch(e => { l && l.leave(); l = null; if (stop) return null; throw e; });
     return { done, cancel() { stop = true; no && no(new Error('stopped')); l && l.leave(); } };
   }
-  return { screen, join, host, guest, draw, any: c => ID.test(c), valid: c => { try { return !!unpack(c, 'offer'); } catch (e) { return false; } }, get can() { return !!(window.RTCPeerConnection && window.isSecureContext && location.protocol !== 'file:'); } };
+  return { screen, join, host, guest, draw, any: c => ID.test(c), valid: c => { try { return !!unpack(c, 'offer'); } catch (e) { return false; } }, get can() { return !!((window.RTCPeerConnection || Real.tv) && window.isSecureContext && location.protocol !== 'file:'); } };
 })();
