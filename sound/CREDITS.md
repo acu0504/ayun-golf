@@ -2,10 +2,12 @@
 
 All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and levelled.
 
+- kitten10, by Department64: https://freesound.org/s/64005/
 - Lions two, by Bidone: https://freesound.org/s/69571/
 - Golf 12, by zolopher: https://freesound.org/s/75206/
 - Golf 14, by zolopher: https://freesound.org/s/75208/
 - Golf 3, by zolopher: https://freesound.org/s/75212/
+- meow cat, by sagetyrtle: https://freesound.org/s/97892/
 - leafpilehit, by j1987: https://freesound.org/s/106130/
 - asian night sounds 1, by Selector: https://freesound.org/s/109440/
 - Golf Ball Putt, by lmbubec: https://freesound.org/s/119451/
@@ -14,6 +16,7 @@ All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and 
 - ApplesDroppingThudinaForest, by kvgarlic: https://freesound.org/s/149418/
 - rcok falls in to sand, by SoundCollectah: https://freesound.org/s/158466/
 - fireworks impact11, by schafferdavid: https://freesound.org/s/198327/
+- Cat trilling, by jsbarrett: https://freesound.org/s/200336/
 - Bass Drum Hit single, by jcdecha: https://freesound.org/s/235453/
 - Birds and Jungle (imperfect cause near movie set), by Cymeon: https://freesound.org/s/245404/
 - morning bell2, by barkenov: https://freesound.org/s/251231/
@@ -25,6 +28,7 @@ All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and 
 - Crowd gasp, by deleted_user_2104797: https://freesound.org/s/324895/
 - BottleRocket05, by kingsrow: https://freesound.org/s/349792/
 - NYE Single Boom, by LOVEBURD: https://freesound.org/s/376660/
+- Cat Hissing, by ken788: https://freesound.org/s/386738/
 - flag flap 3, by RichieMcMullen: https://freesound.org/s/386796/
 - Heartbeat V2, by morganpurkis: https://freesound.org/s/390429/
 - Flamethrower Weapon Long Bursts, by AslakHostaker: https://freesound.org/s/395039/
@@ -36,6 +40,7 @@ All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and 
 - Swinging staff whoosh (strong) 10, by Nightflame: https://freesound.org/s/422512/
 - G12-21-Monkey Chattering, by craigsmith: https://freesound.org/s/437953/
 - G26-04-Bricks Fall, by craigsmith: https://freesound.org/s/438321/
+- Cat Annoyed Meow / Wail, by jbierfeldt: https://freesound.org/s/440735/
 - Flies buzzing, by Mafon2: https://freesound.org/s/443047/
 - Splash 4, by lurpsis: https://freesound.org/s/444018/
 - Koel-01-44k, by ramblinglibrarian: https://freesound.org/s/460466/
@@ -48,6 +53,7 @@ All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and 
 - R26-27-Sword Whooshes, by craigsmith: https://freesound.org/s/481950/
 - Rock Hitting Log 1 19, by Joao_Janz: https://freesound.org/s/504402/
 - Rock Dropped on Forest Ground 1 3, by Joao_Janz: https://freesound.org/s/504435/
+- SND CatPurring Loop 01, by megrez7274: https://freesound.org/s/508688/
 - Minigolf putt, right into the hole!, by pfranzen: https://freesound.org/s/512505/
 - POOL CANONBALL DIVE 4, by tbsounddesigns: https://freesound.org/s/530152/
 - thunder sharp dry crack, by cognito perceptu: https://freesound.org/s/536900/
@@ -58,8 +64,10 @@ All from freesound.org, all released under CC0 1.0 (public domain). Trimmed and 
 - Wind bright trees med white noise slow variability Saint John 190928, by TRP: https://freesound.org/s/574550/
 - Wind in Cottonwood Trees Utah MP3, by Danjocross: https://freesound.org/s/579250/
 - big log on dirt throwing, by krypaw: https://freesound.org/s/584891/
+- Cat Meows 7x, by Kinoton: https://freesound.org/s/584895/
 - Driver hitting golf ball, by Scottrex05: https://freesound.org/s/593483/
 - Rock Splash 8, by deadrobotmusic: https://freesound.org/s/609953/
 - Tropical Rain - moderate, by nyoz: https://freesound.org/s/614203/
+- mew, by Ayana225: https://freesound.org/s/615893/
 - golf ball hits, by fluctuating_frequency: https://freesound.org/s/622414/
 - golf ball hits stereo, by fluctuating_frequency: https://freesound.org/s/622415/
