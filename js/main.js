@@ -389,7 +389,7 @@
     if (G.mode !== 'train' || dlg.open) return; planned = true; if (G.phase === 'address') { G.phase = 'wait'; Input.arm(false); V.live = null; V.ready = false; }
     Plan.open({ sheet, log: G.log, src: link ? 'remote' : Input.mode, done, close() { dlg.close(); }, go(id, side, src) { audio(); Plan.start(id, side, src); $('#card').hidden = true; drill(Plan.mode()); runStrip(); dlg.close(); } }); dlg.scrollTop = 0;
   }
-  dlg.addEventListener('close', () => { if (!planned) return; planned = false; if (G.mode === 'train' && G.phase === 'wait') { clearTimeout(G.timer); teeUp(); } });
+  dlg.addEventListener('close', () => { if (!planned) { if (G.mode === 'train' && G.phase === 'address' && !dlg.open && Plan.over()) teeUp(); return; } planned = false; if (G.mode === 'train' && G.phase === 'wait') { clearTimeout(G.timer); teeUp(); } });
   const planBtn = b => { audio(); if (b.dataset.p === 'open') plan(); else { Plan.stop(); drill('full'); runStrip(); if (G.phase === 'address') stance(); } };
   $('#card').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) planBtn(b); });
   $('#drills').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) return planBtn(b); audio(); drill(b.dataset.d); if (G.phase === 'address') stance(); };
