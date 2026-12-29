@@ -10,6 +10,8 @@ const CatFace = (() => {
     koyee: { name: 'Koyee', line: 'Keeps an eye on the snacks.', back: '#b9d6a2', coat: { base: '#7b7775', mark: '#4f4a49', stripes: .35, rings: .25, long: 1, eye: '#eda22f', nose: '#54433f', ear: '#bd9b92', collar: '#96553f', thin: 1, tag: '#e3b956', bell: '' } },
     becky: { name: 'Becky', line: 'Finds the ball in the dark.', back: '#bcaee6', coat: { base: '#362d2a', mark: '#15100f', stripes: .12, rings: 0, long: 1, eye: '#f6cb3f', nose: '#4a3a38', ear: '#7d5c56', collar: '#54545b', thin: 1, tag: '', bell: '#d3d8de' } }
   }, ids = Object.keys(LIST);
+  /* the champion's coat: the same cat in gold. Its stripes, fur and collar stay, so you still know who it is */
+  const golden = c => ({ ...c, base: '#f2bd2c', mark: '#a86c08', stripes: Math.max(c.stripes, .3), eye: '#3fa873', nose: '#7a4312', ear: '#f3cd7e', gold: 1 }), coatOf = (id, gold) => gold ? golden(LIST[id].coat) : LIST[id].coat;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, t) => { a = rgb(a); b = rgb(b); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   const up = (c, t) => mix(c, '#fff4e6', t), down = (c, t) => mix(c, '#17111a', t), f1 = n => +n.toFixed(2), at = (x, y) => `${f1(x)} ${f1(y)}`;
   let made = 0;
@@ -56,8 +58,8 @@ const CatFace = (() => {
   const FUR = COAT.map(hairs), DOWN = CHEST.map(hairs), LETTER = { D: 'M-1-1.5v3h.5c2.2 0 2.2-3 0-3Z', M: 'M-1.5 1.5v-3l1.5 2l1.5-2v3', K: 'M-.9-1.5v3M1.2-1.5l-2 1.7l2.1 1.3' };
   const WHISK = hairs([[41.5, 41.2, 50, 38, 61, 38.7, .32], [41.5, 42.5, 51, 41.5, 61.5, 45.2, .32], [41, 43.8, 49, 45.5, 57.5, 51, .3], [39.5, 26, 41, 19, 46, 14.5, .22], [41, 26, 43.5, 20.5, 49, 17.8, .2]]);
 
-  function face(id, mood = 'calm') {
-    const cat = ids.includes(id) && LIST[id]; if (!cat) return ''; const m = POSE[mood] ? mood : 'calm', c = cat.coat, k = 'cf' + ++made, [turn, size, tilt] = POSE[m], url = n => `url(#${k}${n})`, S = SHAPE[c.long ? 1 : 0];
+  function face(id, mood = 'calm', gold) {
+    const cat = ids.includes(id) && LIST[id]; if (!cat) return ''; const m = POSE[mood] ? mood : 'calm', c = coatOf(id, gold), k = 'cf' + ++made, [turn, size, tilt] = POSE[m], url = n => `url(#${k}${n})`, S = SHAPE[c.long ? 1 : 0];
     const v = rgb(c.base), black = v[0] + v[1] + v[2] < 210, ink = down(c.mark, black ? .62 : .58), lit = up(c.base, black ? .2 : .26), glow = up(c.base, black ? .32 : .5), dim = down(c.base, black ? .42 : .3), pad = up(c.base, black ? .13 : .27), edge = `stroke="${ink}" stroke-width=".6"`;
     const grad = (n, a, l) => `<${a.length > 4 ? 'linear' : 'radial'}Gradient id="${k}${n}" ${a.length > 4 ? 'x1="0" y1="0" x2="0" y2="1"' : `cx="${a[0]}" cy="${a[1]}" r="${a[2]}"`}>${l.map(([o, s, q = 1]) => `<stop offset="${o}" stop-color="${s}" stop-opacity="${q}"/>`).join('')}</${a.length > 4 ? 'linear' : 'radial'}Gradient>`, V = [0, 0, 0, 0, 1];
     const defs = grad('b', [.4, .3, .8], [[0, up(cat.back, .62)], [1, cat.back]]) + grad('h', [.42, .2, .85], [[0, lit], [.5, c.base], [1, dim]]) + grad('u', V, [[0, dim], [.45, c.base], [1, dim]]) + grad('e', V, [[0, c.base], [.6, dim]]) + grad('n', V, [[0, up(c.ear, .12)], [1, down(c.ear, .35)]]) + grad('i', V, [[0, mix(c.eye, '#8a3d10', .5)], [.45, c.eye], [1, mix(c.eye, '#fff3a8', .55)]]) + grad('p', [.5, .4, .6], [[0, pad], [.6, pad, .8], [1, pad, 0]]) + (c.tag ? grad('t', [.35, .3, .8], [[0, up(c.tag, .6)], [.5, c.tag], [1, down(c.tag, .3)]]) : '') + (c.bell ? grad('g', [.35, .3, .8], [[0, up(c.bell, .75)], [.5, c.bell], [1, down(c.bell, .45)]]) : '') + `<clipPath id="${k}d"><circle cx="32" cy="34" r="30"/></clipPath><clipPath id="${k}f"><path d="${S.head}"/></clipPath><clipPath id="${k}q"><path d="${S.body}"/></clipPath>${EYE[m] ? `<clipPath id="${k}c"><path d="${EYE[m]}"/></clipPath>` : ''}`;
@@ -78,9 +80,9 @@ const CatFace = (() => {
   /* how the caddie takes a score: d strokes against par, over so many holes */
   const mood = (d, holes = 1, ace) => { const r = d / Math.max(1, holes); return ace ? 'wow' : r <= 0 ? 'happy' : r <= 1 ? 'calm' : r <= 2 ? 'grumpy' : 'sleepy'; };
   const nobody = '<svg class="catf" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="34" r="28.500" stroke-width="2.500" stroke-dasharray="5 6"/><path stroke-width="3" d="M23 50V20l19 7.500L23 35M17 50h14"/></svg>';
-  function row(current, { tv } = {}) {
+  function row(current, { tv, gold } = {}) {      // gold: true or false for the champion, nothing for everyone else
     const on = ids.includes(current) ? current : 'none';
-    return `<div class="cats${tv ? ' far' : ''}"><b class="cats-t">Caddie</b><div class="cats-g" role="group" aria-label="Caddie">${[...ids, 'none'].map(k => `<button data-a="cat" data-v="${k}" class="${k === on ? 'on' : ''}" aria-pressed="${k === on}">${k === 'none' ? nobody : face(k, k === on ? 'happy' : 'calm')}<span>${k === 'none' ? 'No caddie' : LIST[k].name}</span></button>`).join('')}</div><p class="cats-l">${on === 'none' ? 'You carry your own bag.' : LIST[on].line}</p></div>`;
+    return `<div class="cats${tv ? ' far' : ''}"><b class="cats-t">Caddie</b><div class="cats-g" role="group" aria-label="Caddie">${[...ids, 'none'].map(k => `<button data-a="cat" data-v="${k}" class="${k === on ? 'on' : ''}" aria-pressed="${k === on}">${k === 'none' ? nobody : face(k, k === on ? 'happy' : 'calm', gold)}<span>${k === 'none' ? 'No caddie' : LIST[k].name}</span></button>`).join('')}</div><p class="cats-l">${on === 'none' ? 'You carry your own bag.' : LIST[on].line}</p>${gold == null ? '' : `<button class="cats-au" data-a="gold" data-v="${gold ? 0 : 1}" aria-pressed="${!!gold}">${window.Champ ? Champ.CROWN : ''}<span>Champion's golden coat</span><b>${gold ? 'On' : 'Off'}</b></button>`}</div>`;
   }
-  return { LIST, ids, face, row, mood };
+  return { LIST, ids, face, row, mood, coatOf };
 })();

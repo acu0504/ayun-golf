@@ -52,7 +52,8 @@ window.Champ = (() => {
   /* x: { sheet, dlg, pic, cat (whose golden portrait to show), play } */
   function open(x) {
     const mark = window.Mark && Mark.open ? '<button class="btn" data-a="mark">Champion\'s prize</button>' : '';
-    x.sheet(`<div class="lbh hof"><img src="${x.pic}" alt=""><h2 tabindex="-1" autofocus>Hall of Fame</h2><p>The champion of every month</p></div><div class="lbx hofx"><div id="hof" aria-live="polite" aria-busy="true"><p class="wait">Loading champions...</p></div></div><div class="lbf">${mark}<button class="btn hot" data-a="play">This week's tournament</button><button class="btn" data-a="x">Close</button></div>`, { x: () => x.dlg.close(), play: () => x.play(), mark: () => Mark.open() });
+    x.sheet(`<div class="lbh hof"><img src="${x.pic}" alt=""><h2 tabindex="-1" autofocus>Hall of Fame</h2><p>The champion of every month</p></div><div class="lbx hofx"><div id="hof" aria-live="polite" aria-busy="true"><p class="wait">Loading champions...</p></div></div><div class="lbf">${mark}<button class="btn hot" data-a="play">This week's tournament</button><button class="btn" data-a="x">Close</button></div>`, { x: () => x.dlg.close(), play: () => { x.play(); x.dlg.scrollTop = 0; }, mark: () => Mark.open() });
+    x.dlg.scrollTop = 0;
     const box = x.dlg.querySelector('#hof'), id = monthOf(Week.n());
     Promise.all([past(), count(weeks(id).filter(w => w <= Week.n())), Promise.all(seasons().map(season))]).then(([l, race, ss]) => {
       if (!box.isConnected) return; box.removeAttribute('aria-busy'); const top = l[0], rest = l.slice(1), you = top && me; check();

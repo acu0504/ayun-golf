@@ -3,14 +3,14 @@
 Moments.part('caddie', (K, api) => {
   const T = K.T, V3 = K.V3, { scene, sun, cam, small } = K, { ss, cl, mix, POSES: Q, blend, walk, run, leap, SCALE: S, J } = Cats, lite = Real.touch || Real.lite, P = { pace: 0, on: false }, PI = Math.PI;
   const VOICE = { dobby: ['cat-meow2', 1], mylo: ['cat-meow3', 1.05], koyaa: ['cat-meow4', 1.06], koyee: ['cat-meow1', 1], becky: ['cat-meow1', .84] }, CLIPS = ['cat-chirp', 'cat-purr', 'cat-yowl', 'cat-hiss'];
-  let id = 'none', cat = null, dull = null, made = '', now = null, from = null, fade = 1, len = .3, last = null;
+  let id = 'none', gold = false, cat = null, dull = null, made = '', now = null, from = null, fade = 1, len = .3, last = null;
   const at = { x: 0, z: 0, yaw: 0, on: false }, home = { x: 0, z: 0, yaw: 0, ok: false }, gaze = { y: 0, p: 0 }, eye = { lid: .66, low: -.8, pup: .45, blink: 2 }; let key = '', act = null, idle = null, next = 6, still = 0, clock = 0, hitT = -1, job = null, thief = null, mute = false, purr = null;
-  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, b, k) => a + wrap(b - a) * k, coat = k => { if (made !== k) { made = k; cat.wear(CatFace.LIST[k].coat); } };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, b, k) => a + wrap(b - a) * k, coat = k => { const g = gold && k === id, n = k + (g ? '+' : ''); if (made !== n) { made = n; cat.wear(CatFace.coatOf(k, g)); } };
   const play = (n, o) => { if (mute) return null; const s = Sounds.play(n, o); if (!s) Sounds.need([n]); return s; }, meow = (who, v = .5) => { const [n, r] = VOICE[who]; play(n, { gain: v, rate: r * (.97 + .06 * Math.random()) }); }, hush = () => { if (purr) { purr.stop(.4); purr = null; } };
   /* a new pose fades in from wherever the cat is */
   const to = (f, d = .3) => { if (now) { from = last; fade = 0; len = d; } now = f; };
   P.wear = (k, hello) => { id = CatFace.LIST[k] ? k : 'none'; if (id === 'none') { hide(); key = ''; act = null; } else if (hello) Sounds.need([VOICE[id][0]]).then(ok => ok && !P.on && meow(id, .4)); };
-  P.quiet = v => { mute = v; if (v) hush(); }; P.mesh = () => cat && cat.mesh;
+  P.gild = v => { gold = !!v; }; P.quiet = v => { mute = v; if (v) hush(); }; P.mesh = () => cat && cat.mesh;
   const hide = () => { at.on = false; hush(); if (cat) cat.root.visible = false; if (dull) dull.visible = false; };
   function ready(ms) {      // made a little at a time while the first hole is on screen
     if (!cat) { const tv = Real.tv; cat = Cats.build({ layers: tv ? 1 : Real.touch ? 5 : lite ? 6 : 11, fine: !lite }); K.root.add(cat.root); cat.root.rotation.order = 'YXZ'; dull = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false })); dull.visible = false; K.root.add(dull); } return cat.work(ms);
@@ -69,9 +69,10 @@ Moments.part('caddie', (K, api) => {
     const port = cam.aspect < .8 ? 1.5 : 1, g = ss(OUT, OUT + .7, q), d = mix(mix(2.3, 1.75, ss(.5, 1.6, q)), 2.3, g) * port, side = .35 * Math.sin(q * .5), c = f([side, d]), y0 = K.height(r.x, r.z), tx = f([p[0] * g * .8, 0]); cam.position.set(c[0], Math.max(K.height(c[0], c[1]) + .25, y0 + mix(.75, 1.05, g)), c[1]); cam.lookAt(tx[0], y0 + mix(.33, .25, g), tx[1]);
   };
   /* ---------- every frame ---------- */
-  const qv = new V3(), wp = new V3();
+  const qv = new V3(), wp = new V3(), mute2 = () => !api.on(); let shine = 0;
   function put(o, dt, s) {
     if (from) { fade += dt / len; if (fade >= 1) from = null; else o = blend(from, o, ss(0, 1, fade)); } last = o; cat.set(o); const y = K.height(at.x, at.z), h = .25, sx = Math.sin(at.yaw), sz = Math.cos(at.yaw), up = K.height(at.x + sx * h, at.z + sz * h), dn = K.height(at.x - sx * h, at.z - sz * h); cat.root.position.set(at.x, y, at.z); cat.root.rotation.set(-Math.atan2(up - dn, 2 * h) * .9, at.yaw, 0); cat.root.scale.setScalar(S); cat.root.visible = true; dull.visible = true; dull.position.set(at.x, y + .025, at.z); dull.rotation.set(0, at.yaw, 0); dull.scale.set(.62, 1, .95);
+    if (gold && made.endsWith('+')) { cat.U.uN.value = clock; if (!mute2() && (shine -= dt) < 0) { shine = .22 + .35 * Math.random(); K.grit(1, at.x, y, at.z, (r, a, q) => ({ x: Math.cos(a) * .22, z: Math.sin(a) * .22, y: .1 + .45 * r, vy: .10 + .08 * q, life: .9 + .5 * q, size: .012 + .012 * r, g: 0, drag: .5, kind: 4, c: [1.5, 1.0, .35] })); } }
     eye.blink -= dt; if (eye.blink < -.13) eye.blink = 1.6 + 4 * Math.random(); const b = eye.blink < 0 ? Math.sin(-eye.blink / .13 * PI) : 0, U = cat.U; U.uLid.value.set(mix(eye.lid, -.25, b), mix(eye.low, -.28, b)); U.uPup.value += (eye.pup - U.uPup.value) * Math.min(1, dt * 9);
     /* hairs never thinner than about a pixel, or they would sparkle */
     const px = cam.position.distanceTo(cat.root.position) * 2 * Math.tan(cam.fov * .00873) / Math.max(300, innerHeight) / S; U.uFq.value = 420 / Math.pow(2, Math.max(0, Math.ceil(Math.log2(px * 420 * 1.15) * 2) / 2));
