@@ -84,7 +84,7 @@ Moments.part('caddie', (K, api) => {
   P.frame = (dt, t, s) => {
     const G = s.G, m = G.mode; dt = Math.min(dt, .1); if (thief) return steal(dt, s); if (id === 'none' || !s.scene3 || m !== 'play' && m !== 'train') { if (at.on) hide(); key = ''; act = null; return; }
     if (!ready(Real.touch ? 2.5 : 4)) return; if (!P.warm) { P.warm = true; Sounds.need([...CLIPS, VOICE[id][0]]); } coat(id);
-    const other = s.busy || Object.keys(api.part).some(n => n !== 'caddie' && (api.part[n].on === true || n !== 'trail' && n !== 'predator' && n !== 'whisper' && n !== 'ghostlight' && api.part[n].active === true)); if (other) { if (at.on) hide(); if (act) act = null; key = ''; return; }
+    const other = s.busy || Object.keys(api.part).some(n => n !== 'caddie' && (api.part[n].on === true || n !== 'trail' && n !== 'predator' && n !== 'wild' && n !== 'whisper' && n !== 'ghostlight' && api.part[n].active === true)); if (other) { if (at.on) hide(); if (act) act = null; key = ''; return; }
     clock += dt;
     /* the shot is over: up to the ball, and an opinion */
     if (act) {

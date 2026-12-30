@@ -41,8 +41,8 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     }
     function give(n) { const f = lent.get(n); if (f) { lent.delete(n); f(); } }
     /* What they do on the course itself: impacts, trail, aura and curse each get a second copy, made when it is first needed and never in a round alone. The copies throw half as many bits. The one lamp is theirs only while mine is out; of two dusks the darker one counts.
-       The tiger and the close call exist once: while s.lead is on they follow the other player. A call holds for one frame, so a missing one is the same as null */
-    const LEAD = ['predator', 'close']; let lamp_ = null, told = null, now = null, theirs = null, last = null, gone = 0, lead = null, sw = [], sc = [];
+       The tiger, the animals and the close call exist once: while s.lead is on they follow the other player. A call holds for one frame, so a missing one is the same as null */
+    const LEAD = ['predator', 'wild', 'close']; let lamp_ = null, told = null, now = null, theirs = null, last = null, gone = 0, lead = null, sw = [], sc = [];
     api.guest = (s, looks) => { told = s && s.G && s.man && s.scene3 && api.on() ? { s, looks: looks || {} } : null; };
     function copies() {
       const lamp = lamp_ = { position: new V3(), color: new T.Color(), intensity: 0 }, dud = { uB: K.val(new V3()), uC: K.val(new V3()) }, K2 = Object.create(K), own = { guest: true, glow: lamp, grit: (n, ...a) => K.grit(Math.ceil(n * .5), ...a), paint: k => { if (!o.ult.hot()) K.paint(k); } };
