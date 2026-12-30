@@ -17,7 +17,7 @@ const Course3D = (() => {
       for (let q = 0; q + 1 < xs.length; q += 2) for (let i = Math.max(0, Math.ceil((xs[q] - x0) / s - .5)); i <= Math.min(w - 1, (xs[q + 1] - x0) / s - .5); i++) fn(i, j);
     }
   }
-  const segd = (x, y, path) => { let m = 1e9; for (let i = 1; i < path.length; i++) { const [ax, ay] = path[i - 1], [bx, by] = path[i], l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)); m = Math.min(m, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))); } return m; };
+  const segd = (x, y, path) => { let m = 1e18; for (let i = 1; i < path.length; i++) { const p = path[i - 1], q = path[i], ax = p[0], ay = p[1], ux = q[0] - ax, uy = q[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy || 1))), ex = x - ax - t * ux, ey = y - ay - t * uy, d = ex * ex + ey * ey; if (d < m) m = d; } return Math.sqrt(m); };
 
   function prep(raw) {                         // decimetres to metres, once
     if (raw.ready) return raw;
@@ -156,9 +156,9 @@ const Course3D = (() => {
     }
     if (WD) for (const t of trees.splice(0)) if (WD.clear(t)) { t.kind = WD.kinds(R(), t); trees.push(t); }
     // paint
-    const px = Math.min(quality ? 6 : 3, (quality ? 4096 : 2048) / Math.max(x1 - x0, z1 - z0)), c = canvas((x1 - x0) * px | 0, (z1 - z0) * px | 0), g = c.getContext('2d');
+    const px = Math.min(quality ? 6 : 3, (quality ? 4096 : Real.tv ? 1400 : 2048) / Math.max(x1 - x0, z1 - z0)), c = canvas((x1 - x0) * px | 0, (z1 - z0) * px | 0), g = c.getContext('2d');
     const soil = k => { g.fillStyle = WD ? WD[k] || WD.base : '#46562a'; g.fillRect(0, 0, c.width, c.height); }; soil('map');      // the little map shows the land in its own colour; the ground itself needs the dark green that means rough
-    for (let i = 0; i < 1500; i++) { const q = R() < .5 ? '40,58,24' : '104,112,52', X = R() * c.width, Y_ = R() * c.height, r = (2 + R() * 9) * px, f = g.createRadialGradient(X, Y_, 0, X, Y_, r); f.addColorStop(0, `rgba(${q},.22)`); f.addColorStop(1, `rgba(${q},0)`); g.fillStyle = f; g.fillRect(X - r, Y_ - r, 2 * r, 2 * r); }
+    for (let i = 0; i < (Real.tv ? 400 : 1500); i++) { const q = R() < .5 ? '40,58,24' : '104,112,52', X = R() * c.width, Y_ = R() * c.height, r = (2 + R() * 9) * px, f = g.createRadialGradient(X, Y_, 0, X, Y_, r); f.addColorStop(0, `rgba(${q},.22)`); f.addColorStop(1, `rgba(${q},0)`); g.fillStyle = f; g.fillRect(X - r, Y_ - r, 2 * r, 2 * r); }
     paint(g, feats, x0, z0, px, true);
     const mini = canvas(c.width >> 1, c.height >> 1); if (WD && WD.sea) { g.fillStyle = '#2f7486'; for (let j = 0; j < sh; j += 2) for (let i = 0; i < sw; i += 2) if (surf[j * sw + i] === S.w) g.fillRect(i * px, j * px, 2 * px + 1, 2 * px + 1); } { const q = mini.getContext('2d'), o = canvas(mini.width, mini.height), e = o.getContext('2d'), k = px / 2; e.fillStyle = 'rgba(12,22,12,.55)'; e.fillRect(0, 0, o.width, o.height); e.globalCompositeOperation = 'destination-out'; e.lineWidth = OB * 2 * k; e.lineCap = e.lineJoin = 'round'; e.beginPath(); for (const [x, z] of h.path) e.lineTo((x - x0) * k, (z - z0) * k); e.stroke(); q.drawImage(c, 0, 0, mini.width, mini.height); q.drawImage(o, 0, 0); }
     if (WD && WD.map) { soil('base'); paint(g, feats, x0, z0, px, true); }
@@ -177,7 +177,7 @@ const Course3D = (() => {
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = TV ? 2 : 8;
     const land = gridMesh(w, d, x0, z0, STEP, bed, null, TV ? Y.flat.ground(tex) : Y.ground(new T.MeshLambertMaterial({ map: tex }), false, shade), 14, TV); land.receiveShadow = true; group.add(land);
     // the rest of the course around it
-    const M = raw.grid, mw = (M.w - 1) * M.s, md = (M.h - 1) * M.s, mp = Math.min(1, 1600 / Math.max(mw, md)), mc = canvas(mw * mp | 0, md * mp | 0), mg = mc.getContext('2d');
+    const M = raw.grid, mw = (M.w - 1) * M.s, md = (M.h - 1) * M.s, mp = Math.min(1, (TV ? 900 : 1600) / Math.max(mw, md)), mc = canvas(mw * mp | 0, md * mp | 0), mg = mc.getContext('2d');
     mg.fillStyle = WD ? WD.base : '#46562a'; mg.fillRect(0, 0, mc.width, mc.height); paint(mg, raw.feats, M.x, M.y, mp, false);
     const mt = new T.CanvasTexture(mc); mt.colorSpace = T.SRGBColorSpace; mt.anisotropy = 4;
     const cut = (x, z, m) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m, F = raw.far;

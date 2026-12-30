@@ -118,7 +118,7 @@ if(uWd<.5&&uEat>0.){float h=smoothstep(.26,.03,e);c=mix(c,vec3(.02,.012,.01),h);
   }
 
   /* how high the sheet of water stands here, and the best open spot near the splash */
-  const ray = new T.Raycaster(), dn = new V3(0, -1, 0), level = (s, x, z) => { let y = null; ray.set(new V3(x, 900, z), dn); ray.far = 2000; for (const m of s.group.children) if (m.isMesh && m.material.isShaderMaterial && m.material.uniforms.uT && m.material.uniforms.uSun) { const h = ray.intersectObject(m)[0]; if (h && (y == null || h.point.y > y)) y = h.point.y; } return y; };
+  const ray = new T.Raycaster(); ray.layers.enable(1); const dn = new V3(0, -1, 0), level = (s, x, z) => { let y = null; ray.set(new V3(x, 900, z), dn); ray.far = 2000; for (const m of s.group.children) if (m.isMesh && m.material.isShaderMaterial && m.material.uniforms.uT && m.material.uniforms.uSun) { const h = ray.intersectObject(m)[0]; if (h && (y == null || h.point.y > y)) y = h.point.y; } return y; };
   const wetness = (s, x, z, r) => { let n = 0; for (let i = 0; i < 10; i++) n += s.surface(x + r * Math.cos(i * .6283), z + r * Math.sin(i * .6283)) === 4; return n; };
   let run = null, sunI = 0; const cv3 = new V3(), P = { pace: 0, on: false };
   const css = document.createElement('style'); css.textContent = '#grave{position:fixed;inset:0;z-index:7}#grave[hidden]{display:none}#grave button{position:absolute;right:max(14px,env(safe-area-inset-right));top:14px;min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif}#grave button:focus-visible{outline:3px solid #fff;outline-offset:2px}'; document.head.append(css);

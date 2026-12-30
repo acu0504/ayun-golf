@@ -13,6 +13,8 @@ const Real = (() => {
   const tv = (() => { const u = navigator.userAgent, fingers = navigator.maxTouchPoints > 0; if (window.AYUN_REAL) return false; try { if (/[?&]tv\b/.test(location.search)) sessionStorage.setItem('truearc.tv', '1'); if (sessionStorage.getItem('truearc.tv')) return true; } catch (e) { }
     return /Smart-?TV|SmartTvA|NETTV|TitanOS|WhaleTV|HbbTV|Google ?TV|Android ?TV|BRAVIA|Web0S|webOS\.TV|NetCast|Tizen.*TV|VIDAA|Hisense|Philips|AFT[A-Z]|CrKey|_TV_|\bTV\b/i.test(u) || !fingers && !/CrOS|Mac|Windows|iPhone|iPad/.test(u) && (/Android/.test(u) && !/Mobile/.test(u) || /arm|aarch/i.test(navigator.platform + u)); })();
   if (tv) document.documentElement.classList.add('tv');
+  /* on a TV everything shiny is drawn with the simplest light: far smaller programs for the chip to prepare and to run */
+  if (tv) T.MeshStandardMaterial = class extends T.MeshLambertMaterial { constructor(o = {}) { const q = { ...o }; for (const k of ['roughness', 'metalness', 'roughnessMap', 'metalnessMap', 'envMapIntensity', 'normalMap', 'normalScale']) delete q[k]; super(q); if (!q.emissive) this.emissive.set('#0a0b0d'); } };      // a little light of its own, so black clothes keep their folds
   const touch = tv || matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);      // touch means: little memory and a small chip. A TV counts
   /* graphics built into the processor, as in most laptops, can't keep the detailed course smooth: they start light, and a heavier choice made before this was known is put back to Auto once */
   let weak = false;

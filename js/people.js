@@ -316,7 +316,7 @@ transformed=vec3(p.x*sg,p.yz);}`;
   const load = who => ready[who] ? Promise.resolve(ready[who]) : busy[who] = busy[who] || fetchOne(who).finally(() => { delete busy[who]; });
   async function fetchOne(who) {
     const [c, n, r, a] = SIZE[Real.level], P = 'people/' + who + '_', from = q => who === 'hijab' && q === 'body' ? 'people/woman_' : P, maps = {}, col = { flipY: false, colorSpace: T.SRGBColorSpace }, raw = { flipY: false }, get = async (k, f, o) => { maps[k] = await Real.texture(from(f.slice(0, 4)) + f, o); };      // the hijab golfer has the woman's hands, trousers and shoes
-    const jobs = [Real.bytes(P.slice(0, -1) + '.bin')]; for (const q of ['body', 'head']) { jobs.push(get(q + '_color', `${q}_c${c}`, col), get(q + '_normal', `${q}_n${n}`, raw)); if (r) jobs.push(get(q + '_roughness', q + '_r', raw)); }
+    const jobs = [Real.bytes(P.slice(0, -1) + '.bin')]; for (const q of ['body', 'head']) { jobs.push(get(q + '_color', `${q}_c${c}`, col), ...Real.tv ? [] : [get(q + '_normal', `${q}_n${n}`, raw)]); if (r && !Real.tv) jobs.push(get(q + '_roughness', q + '_r', raw)); }
     jobs.push(get('body_mask', 'body_m', raw)); if (who === 'hijab') jobs.push(get('head_mask', 'head_m', raw)); if (who !== 'man') jobs.push(get('opacity_color', 'opacity_c' + a, col));
     const [buf] = await Promise.all(jobs), data = { ...read(buf), maps, who, scarf: who === 'hijab' }, man = make(data); man.userData.data = data; man.userData.free = () => { if (twins[who]) return; delete ready[who]; for (const k in maps) maps[k].dispose(); man.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }; return ready[who] = man;
   }
