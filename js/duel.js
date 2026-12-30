@@ -62,7 +62,7 @@ window.Duel = (() => {
   const invite = (q, v) => `<div class="su-h"><img src="${v.pic}" alt=""><h2 tabindex="-1" autofocus>${q.own ? 'Your own challenge' : `${esc(q.n || 'A friend')} challenges you`}</h2><p><b>${esc(v.title)}</b>${esc(v.place)}</p></div>
     <div class="su-b"><div class="du-t"><span>${q.own ? 'Beat yourself' : 'Beat'}</span><b>${q.k}</b><span>stroke${q.k === 1 ? '' : 's'} on a par&nbsp;${v.par}</span></div>
     <div class="set">Hole <b>${esc(v.hole)}, ${v.len} m</b></div><div class="set">Wind <b>${(q.s * 3.6).toFixed(0)} km/h</b></div><div class="set">Level <b>${esc(v.level)}, forgives ${v.off}%</b></div>
-    <p class="su-l">${q.l === 'acu' ? 'Trainer Acu swears when you make a mistake. You can turn the coach voice off in the settings. ' : ''}You both get the same hole, wind and level. Fewest strokes wins.</p></div>
+    <p class="su-l">${q.l === 'acu' ? 'Pro Golfer swears when you make a mistake. You can turn the coach voice off in the settings. ' : ''}You both get the same hole, wind and level. Fewest strokes wins.</p></div>
     <div class="su-f"><button class="btn" data-a="x">Not now</button><button class="btn hot" data-a="go">Accept</button></div>`;
 
   /* the end of a challenge. k: this player's strokes, tries: how many times they have played it since opening the link */

@@ -17,7 +17,7 @@
     easy: { name: 'Beginner', off: 80, text: 'Forgives 80% of a mistake.', tight: 1.5, hand: 1, show: .2, pull: .8, strike: .8, wind: [1.2, 3.6], line: 1, cup: .13, fast: 2.4, gimme: .45 },
     real: { name: 'Intermediate', off: 60, text: 'Forgives 60% of a mistake.', tight: 1, hand: 1, show: .4, pull: .6, strike: 1, wind: [1.5, 4.8], line: .45, cup: .1, fast: 1.75, gimme: .3 },
     tour: { name: 'Expert', off: 40, text: 'Forgives 40% of a mistake.', tight: .75, hand: 1.3, show: .6, pull: .4, strike: 1.3, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 },
-    acu: { name: 'Trainer Acu', off: 25, text: 'Forgives only 25%. Swears at every mistake.', tight: .65, hand: 1.6, show: .75, pull: .25, strike: 1.35, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 }
+    acu: { name: 'Pro Golfer', off: 25, text: 'Forgives only 25%. Swears at every mistake.', tight: .65, hand: 1.6, show: .75, pull: .25, strike: 1.35, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 }
   };
   /* the weekly tournament: one level for everyone. It stays out of the lists, so nobody can pick it or change it. set.was keeps the player's own level, course and holes until the tournament is left */
   Object.defineProperty(LEVEL, 'cup', { value: { name: 'Tournament', off: 20, tight: .65, hand: 1.6, show: .8, pull: .2, strike: 1.4, wind: [2.2, 6.4], line: .22, cup: .08, fast: 1.55, gimme: 0 } });
@@ -212,7 +212,7 @@
   const dlg = $('#dlg'); function sheet(html, on = {}, stay) { dlg.innerHTML = html; dlg.onclick = e => { const b = e.target.closest('[data-a]'); if (b && on[b.dataset.a]) on[b.dataset.a](b); }; dlg.oncancel = e => { if (stay) e.preventDefault(); }; if (!dlg.open) dlg.showModal(); }
   const ico = { stick: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M10.500 6l1.500-1.500L13.500 6M10.500 18l1.500 1.500 1.500-1.500"/></svg>', pad: '<svg viewBox="0 0 24 24"><path d="M7 7h10c2 0 3 1.500 3.500 4l1 5c.4 2.300-2 3-3.300 1.200L16 15H8l-2.200 2.200C4.500 19 2.100 18.300 2.500 16l1-5C4 8.500 5 7 7 7z"/><path d="M7.500 9.500v3M6 11h3M15.500 10v0M17.500 12v0"/></svg>', motion: '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="15" rx="2" transform="rotate(18 12 11)"/><path d="M3 9c-1 3-1 6 1 9M21 6c1 3 1 6-1 9"/></svg>', camera: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7v7M12 9l-5 4M12 9l5 4M12 14l-4 7M12 14l4 7"/></svg>', touch: '<svg viewBox="0 0 24 24"><path d="M9 12V5.5a1.6 1.6 0 013.2 0V11l5 1.2a2 2 0 011.5 2.3L18 19a3 3 0 01-3 2.4h-2.4a3 3 0 01-2.3-1.1L6 15"/><path d="M5 7a6 6 0 0111 0"/></svg>' };
   const LM = 'If a launch monitor or radar measured the same swing, type its reading here and every speed after it will be matched.';
-  const LVTXT = { easy: 'Beginner forgives 80% of a mistake: a slice bends only a fifth as much, and putts are lined up for you.', real: 'Intermediate forgives 60% of a mistake. You line up your own putts.', tour: 'Expert forgives 40% of a mistake and wants a tighter arc, with more wind and no help on the greens.', acu: 'Trainer Acu forgives only 25% of a mistake, and swears at you every time you make a mistake.' };
+  const LVTXT = { easy: 'Beginner forgives 80% of a mistake: a slice bends only a fifth as much, and putts are lined up for you.', real: 'Intermediate forgives 60% of a mistake. You line up your own putts.', tour: 'Expert forgives 40% of a mistake and wants a tighter arc, with more wind and no help on the greens.', acu: 'Pro Golfer forgives only 25% of a mistake, and swears at you every time you make a mistake.' };
   const GOLF = 'Your ball goes as far as your swing speed sends it. The full swing you made in practice is 100%, so a slower swing falls short. Quiet on the way down, one hard knock at the ball, and a whoosh that follows your speed. For phone and PlayStation controller swings.';
   const strictness = () => Object.entries(LEVEL).map(([k, v]) => [k, `${v.name} <small>${v.off}%</small>`]);
   /* open the dressing room for player i, then go back to the screen it came from */
@@ -283,7 +283,7 @@
   /* two practice swings teach the game how big and fast your full swing is */
   /* Calibration happens in the practice pop-up, never in the settings: the first time each player picks a motion control on a visit, and for anyone whose saved swing is from before strikes were learned */
   const warm = new Set(), who_ = m => `${me() ? me().i : 0} ${m}`, skipped = new Set(), tuned = m => skipped.has(who_(m)) || warm.has(who_(m)) && cal().gain[m] && Object.keys(cal().habit || {}).some(k => k.startsWith(m));
-  /* Expert, Trainer Acu and the tournament forgive little, so there the chip and the putt are learned too, each in its own stance: the first time one comes up, or with
+  /* Expert, Pro Golfer and the tournament forgive little, so there the chip and the putt are learned too, each in its own stance: the first time one comes up, or with
      "Practise again". Beginner and Intermediate go by the full swing alone */
   const NEAR = 15, FAR = 3, AT15 = .37, AT3 = 56.2;      // a 15 m chip takes .37 of a full swing on level ground, a level 3 m putt 56 degrees a second
   const shorts = () => pro() && Swing.gyro(Input.mode), learned = kind => { const q = cal().short, m = q && q[Input.mode]; return m && m[kind]; }, passed = new Set();
@@ -553,7 +553,7 @@
   /* how hard a putt was hit against what it needed. With a motion sensor that is the speed of the putter head at the ball, about 1.3 m from
      the point it turns about, and a ball leaves a putter about 1.6 times as fast as the head is moving. */
   const pace = r => clamp(r.stroke ? r.stroke / 57.3 * 1.3 * 1.6 / G.puttV : r.topTh / G.ideal, .2, 2.4);
-  /* Real Golf mode, on Trainer Acu: the ball goes as far as the swing speed sends it, against the player's own full swing from practice. A phone or controller
+  /* Real Golf mode, on Pro Golfer: the ball goes as far as the swing speed sends it, against the player's own full swing from practice. A phone or controller
      without a real club turns far slower than a 94 mph driver, so that speed (FULL) is only another way to get there, never what a player needs. */
   const ownMph = (m, id) => Swing.headSpeed(Swing.PROFILE[m].ref / (cal().gain[m] || 1), id) * 2.23694 * (set.speedK[m] || 1);
   const FULL = 94 / Swing.headSpeed(1, 'D') / 2.23694, golf = src => set.level === 'acu' && set.golf && (src === 'remote' || Swing.gyro(src));

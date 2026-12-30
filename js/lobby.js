@@ -17,7 +17,7 @@ window.Lobby = (() => {
 
   /* ping, measured by each player's own device: under 150 ms is green, under 350 yellow */
   const ping = (p, mine) => (!p.here && !mine) || p.left ? '' : `<i class="pg ${!p.ping ? 'p0' : p.ping < 150 ? 'p1' : p.ping < 350 ? 'p2' : 'p3'}" title="Ping">${p.ping ? `${p.ping} ms` : '...'}</i>`;
-  /* Trainer Acu swears, so it is only for friends: a match that anyone can join doesn't offer it */
+  /* Pro Golfer swears, so it is only for friends: a match that anyone can join doesn't offer it */
   const levels = open => Object.entries(X.LEVEL).filter(([k]) => !open || k !== 'acu').map(([k, v]) => [k, v.name]);
 
   /* changes part of a screen only when it is different, and gives the keyboard focus back to the same button */

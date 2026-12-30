@@ -4,7 +4,7 @@
 window.Badges = (() => {
   const KEY = 'ayun.badges', DAY = 864e5, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-  const LEVEL = { easy: 'Beginner', real: 'Intermediate', tour: 'Expert', acu: 'Trainer Acu', cup: 'Tournament' };
+  const LEVEL = { easy: 'Beginner', real: 'Intermediate', tour: 'Expert', acu: 'Pro Golfer', cup: 'Tournament' };
 
   /* ---------- the medals: [id, name, how, rim (1 bronze, 2 silver, 3 gold), picture, counted (what, how many)] ---------- */
   const GROUPS = [

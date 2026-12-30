@@ -4,7 +4,7 @@
 window.Handicap = (() => {
   const KEY = 'ayun.handicap', KEEP = 80, LAST = 20, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   /* what a score is worth on Intermediate: over par * [0] + [1], for 18 holes. Measured with 270 played-out test rounds by made-up players, so good guesses, not facts */
-  const RATE = { easy: [2.7, 21], real: [1, 0], tour: [.6, -9], acu: [.5, -12], cup: [.48, -13] }, NAME = { easy: 'Beginner', real: 'Intermediate', tour: 'Expert', acu: 'Trainer Acu', cup: 'Tournament' };
+  const RATE = { easy: [2.7, 21], real: [1, 0], tour: [.6, -9], acu: [.5, -12], cup: [.48, -13] }, NAME = { easy: 'Beginner', real: 'Intermediate', tour: 'Expert', acu: 'Pro Golfer', cup: 'Tournament' };
   const USE = [0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8];      // how many of the best count, by how many rounds there are
   const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, clean = r => r && typeof r === 'object' && whole(r.t, 1, 9e15) && RATE[r.l] && (r.h === 9 || r.h === 18) && whole(r.n, r.h, 400) && whole(r.p, 27, 90) ? { t: r.t, c: String(r.c || '').slice(0, 40), l: r.l, h: r.h, n: r.n, p: r.p, ...(r.two ? { two: 1 } : {}) } : null;
   /* c course, l level, h holes, n strokes, p par, two: the 9 holes that completed a pair */

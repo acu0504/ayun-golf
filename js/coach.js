@@ -1,4 +1,4 @@
-/* The coaches: two original characters. The coach is calm and intense, with few words and high standards. Trainer Acu is the top level's trainer: loud, blunt and
+/* The coaches: two original characters. The coach is calm and intense, with few words and high standards. Pro Golfer is the top level's trainer: loud, blunt and
    foul-mouthed about the swing. Every line is written for this game, and both voices are recorded from a voice model, not from a real person. */
 const Coach = (() => {
   /* how the coach talks: whole, everyday sentences, the way a person beside you on the range would say them */
@@ -26,15 +26,15 @@ const Coach = (() => {
     end: ['Good work today. Same time tomorrow?', 'Now go and practise the shot you hated most.'],
     hello: ['Hey, I\'m your coach. Let\'s see one good swing.'], again: ['Got it. Give me one more.'], ready: ['There we go, that\'s your full swing set.'], ace: ['Hole in one! Ha, go on, enjoy that. Briefly.']
   };
-  /* Trainer Acu, the level above Expert: swears at every mistake. Always about the swing, never about the person. */
-  /* Trainer Acu talks like a Malaysian uncle at the range: Manglish, blunt, and swearing at the swing */
+  /* Pro Golfer, the level above Expert: swears at every mistake. Always about the swing, never about the person. */
+  /* Pro Golfer talks like a Malaysian uncle at the range: Manglish, blunt, and swearing at the swing */
   const ACU = {
     metre: ['One bloody metre! A blind chicken would\'ve sunk that shit!'],
     three: ['Three putts? Take off your shoes and go home, bodoh!'],
     water2: ['Another ball drowned. You\'re a bloody serial killer!'],
     bin: ['Give me the controller. Actually no, throw yourself in the bin!'],
     top: ['Wah, cantik! Now that is a bloody swing!', 'Power lah! Who the hell are you today?', 'Fuyoh! Do that every damn time, can or not?', 'Syok! Again, before you forget.', 'Holy shit, that one is good lah. Don\'t be action already.', 'Holy shit, you actually hit it! Who are you and where\'s the idiot from just now?', 'Fuck me, that was beautiful! Do it again or it doesn\'t count!', 'Finally! I almost quit this shit job because of you!'],
-    good: ['Okay lah. Not bad. Not Acu, but not bad.', 'Can lah. My hope for you was damn low.', 'Boleh lah. Don\'t you dare smile first.', 'Not bad ah. I have seen worse. From you, just now.'],
+    good: ['Okay lah. Not bad. Not Pro Golfer, but not bad.', 'Can lah. My hope for you was damn low.', 'Boleh lah. Don\'t you dare smile first.', 'Not bad ah. I have seen worse. From you, just now.'],
     'Coming over the top': ['Aduh! Over the top again! What the hell, bro!', 'You want to chop tree or play golf? Hips first lah!', 'Shoulder, shoulder, shoulder! Cut that shit out lah!'],
     'Dropping too far inside': ['Too inside lah! What the hell are you hiding from?', 'Alamak, stuck again! Turn your damn chest!'],
     'Arc got too wide': ['Too wide lah! You want to stop a bus, is it?', 'Don\'t reach lah! The bloody ball is right there!'],
@@ -71,7 +71,7 @@ const Coach = (() => {
     over: ['Bogey lagi? Bullshit golf lah this one.', 'You give it away for free, damn it! You think this one charity?', 'Over par. Aduh, my heart. Shit.'],
     bad: ['What the fuck was that hole, bro?', 'Habis. Burn the scorecard. Next damn tee.', 'After that shit, I need a teh tarik.', 'I\'ve seen potholes with a better score than you!'],
     end: ['Go home and practise lah. Seriously. What the hell.', 'Tomorrow, same time. Bring a proper swing lah, damn it.'],
-    hello: ['I am Trainer Acu. Don\'t waste my damn time, ya.'], again: ['Again. Harder lah, damn it!'], ready: ['Okay. Now I know your power.'], ace: ['Hole in one! Holy shit! Tonight you belanja everybody, ya!']
+    hello: ['I am Pro Golfer. Don\'t waste my damn time, ya.'], again: ['Again. Harder lah, damn it!'], ready: ['Okay. Now I know your power.'], ace: ['Hole in one! Holy shit! Tonight you belanja everybody, ya!']
   };
   /* short calls that help you hold the phone or controller right before each swing */
   const AIM = {
@@ -83,7 +83,7 @@ const Coach = (() => {
     /* the other two looks of each: the names must be those in NAMES in js/ultimate.js */
     drive1: 'Bolt from the Blue!', drive2: 'Deep Freeze!', par1: 'Stone Fist!', par2: 'Crystal Crusher!', birdie1: 'Wings of Light!', birdie2: 'Icicle Ambush!', eagle1: 'Golden Talon!', eagle2: 'Eagle Eruption!', albatross1: 'Tidal Titan!', albatross2: 'Aurora Ascension!', ace1: 'Meteor Mayhem!', ace2: 'Total Eclipse!', bunker1: 'Sand Twister!', bunker2: 'Glass Cannon!', tiger1: 'Snow Phantom!', tiger2: 'Midnight Hunter!', dragon1: 'Ice Cold Finish!', dragon2: 'Lava Drop!', cyclone1: 'Rip Tide!', cyclone2: 'Firestorm!', heist1: 'The Golden Getaway!', heist2: 'The Masked Bandit!', stink1: 'The Big Cheese!', stink2: 'Rotten Luck!', skybreaker1: 'Lantern Rise!', skybreaker2: 'Up and Away!', merdeka1: 'Gold Rush!', merdeka2: 'Grand Finale!', showdown1: 'Moonlight Duel!', showdown2: 'Sunset Standoff!', ghost1: 'Stardust Drift!', ghost2: 'Spirit Glow!', whisper1: 'Autumn Rush!', whisper2: 'Dandelion Drift!' };
   for (const L of [LINES, ACU]) for (const k in MOVES) L['ult_' + k] = [MOVES[k]];
-  const VOICES = { coach: { name: 'Coach', lines: LINES }, acu: { name: 'Trainer Acu', lines: ACU } }; let who = 'coach';
+  const VOICES = { coach: { name: 'Coach', lines: LINES }, acu: { name: 'Pro Golfer', lines: ACU } }; let who = 'coach';
   const used = {};
   function line(k, special) { const L = VOICES[who].lines, l = special && L[special] ? [].concat(L[special], L[k] || []) : L[k]; if (!l) return ''; const u = who + k; if (special && L[special] && Math.random() < .5) return L[special][0]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === used[u]) i = (i + 1) % l.length; used[u] = i; return l[i]; }
   /* recorded lines, one file for each voice: every phrase and number it can say. If it can't load, the words still show on screen. */
