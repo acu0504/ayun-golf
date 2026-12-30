@@ -390,3 +390,5 @@ button.rv{border:0;margin:0;font:inherit;font-size:14px;text-align:left;cursor:p
 #lvp b:has(small){flex:none;min-width:78px;max-width:46%}
 @media(max-width:359px){#lvp li{gap:6px}#lvp b:has(small){min-width:70px}#lvp li em{font-size:13px}#lvp li .you,#lvp li i:not(:first-child){padding-inline:5px}}
 @media(max-width:359px){#lvp li em:last-child:not(.yes){width:46px;text-align:right;line-height:1.15}}
+/* Chrome can leave the course out when a tall panel covers most of a small screen: a panel that is not quite solid keeps it drawn */
+@media(max-width:360px) and (max-height:600px){#panel{opacity:.999}}
