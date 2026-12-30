@@ -730,7 +730,9 @@
   /* seeing each other swing (js/mates.js): the golfers of the others stand on the course and copy every swing their players make. Each device sends its golfer's looks, and with each shot
      how it was swung and how the ball left, so the same flight can be drawn here */
   let swung = {}, peekBad = 0, peeked = false, crewed = ''; const num_ = (v, d) => Math.round((+v || 0) * d) / d;
-  function lookOut() { const s = Wardrobe.pack(set.who, V.left, set.fit); if (s !== dressed) { dressed = s; match.look(s); } }
+  /* what the others see of me: golfer, side, clothes and caddie */
+  const looks = () => Wardrobe.pack(set.who, V.left, set.fit, set.cat, set.gold ? Champ.rank() : 0);
+  function lookOut() { const s = looks(); if (s !== dressed) { dressed = s; match.look(s); } }
   const swingOf = (r, b) => [G.hole, G.strokes, P.CLUBS.indexOf(G.club), num_(b.x, 100), num_(b.z, 100), num_(G.aim, 1e4), num_(r.topTh, 1), num_(r.bt, 100), num_(r.dt, 100), V.left ? 1 : 0, num_(b.vx, 1e3), num_(b.vy, 1e3), num_(b.vz, 1e3), num_(b.w, 10), num_(b.ax, 1e4), num_(b.ay, 1e4), num_(b.az, 1e4)];
   /* the swings that came in since the last look, on the hole being played here */
   function fresh_() { const l = []; for (const p of match.state.players) { if (p.id === match.me || !p.swing) continue; const k = p.swing.v.join(); if (swung[p.id] !== k) { swung[p.id] = k; if (!p.left && (p.swing.h === G.hole || p.id === watchId())) l.push(p); } } return l; }
@@ -740,10 +742,10 @@
     if (!match || !fx || set.watch !== 'all') return null; const l = match.state.players.filter(p => p.id !== match.me && !p.left); const p = l.find(p => p.id === watchP) || l.find(p => !p.done && p.here !== false) || l[0]; return p ? p.id : null;
   };
   function crew(got = []) {
-    if (!live() || !scene3) return; if (!pals) pals = Mates.make({ scene, P, height: () => scene3.height, env: putt => ({ height: scene3.height, surf: scene3.surface, wind: putt ? { x: 0, z: 0 } : G.wind, out: null }), bump: () => scene3.bump, pin: () => scene3.pin, cup: id => levelOf(id).cup, blob: Scenery.soft(), max: Real.lite || Real.touch ? 1 : 3, own: () => at.who || 'man', share: Real.safe, hit: lit, ended() { mates(); crewed = ''; crew(); } });
+    if (!live() || !scene3) return; if (!pals) pals = Mates.make({ scene, P, height: () => scene3.height, env: putt => ({ height: scene3.height, surf: scene3.surface, wind: putt ? { x: 0, z: 0 } : G.wind, out: null }), bump: () => scene3.bump, pin: () => scene3.pin, cup: id => levelOf(id).cup, wet: (x, z) => scene3.surface(x, z) === 4, blob: Scenery.soft(), max: Real.lite || Real.touch ? 1 : 3, own: () => at.who || 'man', share: Real.safe, hit: lit, ended() { mates(); crewed = ''; crew(); } });
     const w = watchId(), l = got.filter(p => p.swing.h === G.hole); pals.watch(w);
-    const now = match.state.players.filter(p => p.id !== match.me && !p.left && (p.scores.length === G.hole || p.scores.length < G.hole && p.shot && p.shot.h === G.hole || l.includes(p) || pals.busy(p.id) || showing && showing.id === p.id || big.some(q => q.id === p.id))).map(p => { const i = p.i % LOOK.length, o = p.look && Wardrobe.unpack(p.look) || {}, b = p.shot && p.shot.h === G.hole; return { id: p.id, i, name: p.name, color: LOOK[i][2], look: { who: People.WHO[o.who] ? o.who : 'man', left: !!o.left, kit: Wardrobe.kit(o.fit, i, o.who) }, ball: b ? { x: p.shot.x, z: p.shot.z } : { x: scene3.tee.x, z: scene3.tee.z }, strokes: b ? p.shot.k : 0 }; });
-    if (w !== null && !now.some(p => p.id === w)) { const p = match.state.players.find(p => p.id === w), i = p.i % LOOK.length, o = p.look && Wardrobe.unpack(p.look) || {}; now.push({ id: w, i, name: p.name, color: LOOK[i][2], away: true, look: { who: People.WHO[o.who] ? o.who : 'man', left: !!o.left, kit: Wardrobe.kit(o.fit, i, o.who) }, ball: { x: scene3.tee.x, z: scene3.tee.z }, strokes: 0 }); const s = got.find(p => p.id === w); if (s && s.swing.h !== G.hole) l.push(s); }
+    const now = match.state.players.filter(p => p.id !== match.me && !p.left && (p.scores.length === G.hole || p.scores.length < G.hole && p.shot && p.shot.h === G.hole || l.includes(p) || pals.busy(p.id) || showing && showing.id === p.id || big.some(q => q.id === p.id))).map(p => { const i = p.i % LOOK.length, o = p.look && Wardrobe.unpack(p.look) || {}, b = p.shot && p.shot.h === G.hole; return { id: p.id, i, name: p.name, color: LOOK[i][2], look: { who: People.WHO[o.who] ? o.who : 'man', left: !!o.left, kit: Wardrobe.kit(o.fit, i, o.who), cat: o.cat || '', gold: o.gold || 0 }, ball: b ? { x: p.shot.x, z: p.shot.z } : { x: scene3.tee.x, z: scene3.tee.z }, strokes: b ? p.shot.k : 0 }; });
+    if (w !== null && !now.some(p => p.id === w)) { const p = match.state.players.find(p => p.id === w), i = p.i % LOOK.length, o = p.look && Wardrobe.unpack(p.look) || {}; now.push({ id: w, i, name: p.name, color: LOOK[i][2], away: true, look: { who: People.WHO[o.who] ? o.who : 'man', left: !!o.left, kit: Wardrobe.kit(o.fit, i, o.who), cat: o.cat || '', gold: o.gold || 0 }, ball: { x: scene3.tee.x, z: scene3.tee.z }, strokes: 0 }); const s = got.find(p => p.id === w); if (s && s.swing.h !== G.hole) l.push(s); }
     const k = JSON.stringify(now); if (k !== crewed) { crewed = k; pals.crew(now); } for (const p of l) pals.play(p.id, p.swing.v); if (l.length) mates();
   }
   /* and each other's effects. My device tells which effect started, where, and which of its looks came up. The others on the same hole see that very one:
@@ -864,7 +866,9 @@
   function quitMatch() { if (!match) return; endBig(); mo.guest(null); big = []; known = {}; shots = {}; them = null; const r = match; match = null; G.match = false; unpeek(); if (pals) pals.dispose(); pals = null; swung = {}; crewed = ''; watchP = null; peekBad = 0; peeked = false; for (const [k, f] of Object.entries(EV)) r.off(k, f); try { store.set('match', {}); Promise.resolve(r.leave()).catch(() => { }); } catch (e) { console.warn('match', e); } strip(); }
   /* the first screen's button, and links that carry a match's code */
   function online() {
-    Lobby.init({ sheet, dlg, esc, pic, info, list, LEVEL, nines, set, save, sfx, play: playMatch, pars: parsOf, look: LOOK.map(l => l[2]) }); const seat = Live.shared && Live.seat(); $('#bLive span').textContent = seat ? 'Back to match' : 'Play online';
+    Lobby.init({ sheet, dlg, esc, pic, info, list, LEVEL, nines, set, save, sfx, play: playMatch, pars: parsOf, look: LOOK.map(l => l[2]), looks,
+      /* the dressing room, from the waiting room. shut: the match starts without waiting for it */
+      dress: back => dressUp(0, { who: set.who, fit: set.fit }, back), shut() { if (fitting) fitting.shut(true); return !fitting; }, dressing: () => !!fitting }); const seat = Live.shared && Live.seat(); $('#bLive span').textContent = seat ? 'Back to match' : 'Play online';
     const q = new URLSearchParams(location.search), code = q.get('join'); if (!code) return; q.delete('join'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); if (!dlg.open) Lobby.open(Live.tidyCode(code));
   }
 

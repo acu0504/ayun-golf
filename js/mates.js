@@ -3,7 +3,9 @@
 const Mates = (() => {
   const T = THREE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OLD = 15, STEP = 1 / 240, SET = .35, TOP = .06, HOLD = 3.7, SOON = 1.75, SHOW = 1.6, WAIT = 12, TRAIL = 150, FAR = 45, GONE = 220;
 
-  function make({ scene, P, height, env, bump, pin, cup, blob, max = 3, own = () => 'man', share = false, ended = () => { }, hit = null }) {
+  const PETS = [], PI_ = Math.PI;      // cats left over from the last match
+
+  function make({ scene, P, height, env, bump, pin, cup, blob, max = 3, own = () => 'man', share = false, ended = () => { }, hit = null, wet = null }) {
     const men = [], all = new Map(), queue = [], balls = new Map(), cam = new T.PerspectiveCamera(36, 4 / 3, .3, 24000), told = { id: null, name: '', color: '', cam }, box = new T.SphereGeometry(.0214, 16, 12), flat = new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2);
     let want = null; const eyeW = new T.PerspectiveCamera(36, 4 / 3, .3, 24000); let act = null, tick = 0, dead = false, line = Promise.resolve(), my = null; const seen = { x: 1e9, z: 1e9, a: 0 };
     const kindOf = p => share ? own() : People.WHO[p.look && p.look.who] ? p.look.who : 'man';
@@ -64,6 +66,27 @@ const Mates = (() => {
     function facing(m) {
       const h = height(), q = m.box.position, a = m.box.rotation.y + .42, x = q.x + Math.sin(a) * 3.9, z = q.z + Math.cos(a) * 3.9; let top = q.y + 1.35; for (let i = 1; i <= 4; i++) top = Math.max(top, h(q.x + (x - q.x) * i / 4, q.z + (z - q.z) * i / 4) + .5);
       eyeW.position.set(x, top, z); eyeW.lookAt(q.x, q.y + .95, q.z); eyeW.updateMatrixWorld();
+    }
+
+    /* ---------- their caddies: the same cats as your own (js/cats.js), one by each golfer. The cat is part of the golfer's box, so it shows and hides with them ---------- */
+    const S = Cats.SCALE, POSE = Cats.POSES;
+    function pet(m, p, t, dt, d, busy) {
+      const id = p && p.look && p.look.cat, c = m.cat; if (!id || m.lent) { if (c) c.root.visible = false; return; }
+      if (!c) { if (tick % 2) return; const n = m.cat = PETS.pop() || Cats.build({ layers: Real.tv ? 1 : Real.touch || Real.lite ? 3 : 5, fine: !(Real.touch || Real.lite) }); n.root.rotation.order = 'YXZ'; n.root.visible = false; m.box.add(n.root); m.paw = { coat: '', key: '', y: 0, p: 0, blink: 2, up: 0, joy: -1, t: 0 }; return; }
+      if (!c.mesh) { if (!c.work(Real.touch ? 2 : 3)) return; c.mesh.castShadow = false; }
+      const w = m.paw, coat = id + p.look.gold; if (w.coat !== coat) { w.coat = coat; c.wear(CatFace.coatOf(id, p.look.gold)); }
+      /* across the ball from a golfer who swings, else by the feet, on the side away from your own ball */
+      const h = height(), B = m.box.position, a = m.box.rotation.y, on = !!(act && act.m === m) || m.stay, key = [B.x.toFixed(2), B.z.toFixed(2), a.toFixed(2), on].join(), world = (x, z) => [B.x + Math.cos(a) * x + Math.sin(a) * z, B.z - Math.sin(a) * x + Math.cos(a) * z];
+      if (w.key !== key) {
+        w.key = key; let x, z; if (on) { const s = m.left ? 1 : -1; x = -s * .45; z = m.man.userData.reach() + .75; } else { const [l, r] = [-.62, .62].map(x => world(x, .2)), far = q => my ? Math.hypot(q[0] - my.ball.x, q[1] - my.ball.z) : 0; x = far(l) > far(r) ? -.62 : .62; z = .2; }
+        const [gx, gz] = world(x, z); w.x = gx; w.z = gz; w.yaw = on ? PI_ + (x > 0 ? .35 : -.35) : x > 0 ? -.25 : .25; const y = h(gx, gz), q = a + w.yaw, sx = Math.sin(q) * .25, sz = Math.cos(q) * .25; w.gy = y; w.ok = Math.abs(y - B.y) < .8 && !(wet && wet(gx, gz)); c.root.position.set(x, y - B.y, z); c.root.rotation.set(-Math.atan2(h(gx + sx, gz + sz) - h(gx - sx, gz - sz), .5) * .9, w.yaw, 0); c.root.scale.setScalar(S);
+      }
+      c.root.visible = w.ok; if (!w.ok || !m.box.visible && m.id !== want) return; const each = busy ? 1 : d < 14 ? 2 : 6; if ((w.t += dt) && (tick + p.n) % each) return; const step = Math.min(.25, w.t); w.t = 0;
+      /* it follows its player's ball, gets up when that is hit, and jumps for joy when it drops */
+      const b = balls.get(m.id), fly = b && b.fly && !b.live.done; w.up += ((fly ? 1 : 0) - w.up) * Math.min(1, step * 6); if (b && b.live.done === 'cup' && w.won !== b) { w.won = b; w.joy = 0; } if (w.joy >= 0 && (w.joy += step) > 2.4) w.joy = -1;
+      const v = t + p.n * 2.3; let o = w.joy >= 0 ? w.joy < 1.26 ? Cats.leap(w.joy / .42 % 1, .28) : POSE.cheer(v) : Cats.blend(POSE.sit(v), POSE.stand(v), Cats.ss(0, 1, w.up));
+      const e = b ? b.mesh.position : my && !on && d < 14 ? my.ball : p.ball, k = 1 - Math.exp(-step * 7); let yaw = 0, nod = 0; if (e && w.joy < 0) { const q = Math.atan2(e.x - w.x, e.z - w.z) - a - w.yaw; yaw = clamp(Math.atan2(Math.sin(q), Math.cos(q)), -1.25, 1.25); nod = clamp(Math.atan2(w.gy + .33 * S - (e.y || h(e.x, e.z)), Math.hypot(e.x - w.x, e.z - w.z)), -.7, .6); } w.y += (yaw - w.y) * k; w.p += (nod - w.p) * k; o.hd = [o.hd[0] + w.p, o.hd[1] + w.y, o.hd[2] + w.y * .12]; c.set(o);
+      if ((w.blink -= step) < -.13) w.blink = 1.6 + 4 * Math.random(); const lid = w.blink < 0 ? 1 : 0; c.U.uLid.value.set(lid ? -.25 : .66, lid ? -.28 : -.8); c.U.uPup.value = fly ? 1 : .45; c.U.uN.value = v; const px = Math.max(1.5, d) * .0011 / S; c.U.uFq.value = 420 / Math.pow(2, Math.max(0, Math.ceil(Math.log2(px * 420 * 1.15) * 2) / 2)); c.mesh.geometry.instanceCount = d < 14 || m.id === want ? c.layers : Math.min(2, c.layers);
     }
 
     /* ---------- a swing ---------- */
@@ -132,10 +155,10 @@ const Mates = (() => {
       /* you moved to another ball or turned: those standing near you step aside again */
       const still = my && Math.hypot(my.ball.x - seen.x, my.ball.z - seen.z) < .5 && Math.abs(my.aim - seen.a) < .12 && my.putt === seen.p; if (my && !still) { seen.x = my.ball.x; seen.z = my.ball.z; seen.a = my.aim; seen.p = my.putt; }
       for (let i = 0; i < men.length; i++) {
-        const m = men[i], p = all.get(m.id), on = act && act.m === m; if (m.lent) continue; if (on) { m.shade.visible = m.box.visible = !act.away; continue; } if (!m.ready || !p) { m.box.visible = m.shade.visible = false; continue; }
+        const m = men[i], p = all.get(m.id), on = act && act.m === m; if (m.lent) { pet(m); continue; } if (on) { m.shade.visible = m.box.visible = !act.away; pet(m, p, t, dt, my ? Math.hypot(m.box.position.x - my.ball.x, m.box.position.z - my.ball.z) : 0, true); continue; } if (!m.ready || !p) { m.box.visible = m.shade.visible = false; continue; }
         if (balls.has(m.id)) { if (!m.stay) m.home = false; }      // the finish is held until the ball has stopped
         else if (!m.home || my && !still) { m.stay = false; rest(m, p); }
-        const d = my ? Math.hypot(m.box.position.x - my.ball.x, m.box.position.z - my.ball.z) : 0; m.box.visible = m.shade.visible = (!!p.ball || m.stay) && !(my && my.putt) && d < GONE && !p.away;
+        const d = my ? Math.hypot(m.box.position.x - my.ball.x, m.box.position.z - my.ball.z) : 0; m.box.visible = m.shade.visible = (!!p.ball || m.stay) && !(my && my.putt) && d < GONE && !p.away; if (m.box.visible || m.id === want) pet(m, p, t, dt, d, balls.has(m.id));
         if ((m.box.visible && d < FAR || m.id === want) && m.home && (tick + i) % 3 === 0) m.man.userData.idle(t + p.n * 1.7);
       }
     }
@@ -165,7 +188,7 @@ const Mates = (() => {
       try { draw(); } finally { for (let i = was.length - 1; i >= 0; i--) was[i][0].visible = was[i][1]; }
     }
     function clear() { queue.length = 0; act = null; for (const id of [...balls.keys()]) drop(id); for (const m of men) { if (m.lent) continue; m.home = m.stay = false; m.box.visible = m.shade.visible = false; } for (const p of all.values()) p.ball = null; seen.x = 1e9; }
-    function dispose() { if (dead) return; clear(); for (const m of men) returned(m); dead = true; for (const m of men) { m.turn++; if (m.man) m.man.userData.dispose(); scene.remove(m.box, m.shade); m.shade.material.dispose(); } men.length = 0; all.clear(); box.dispose(); flat.dispose(); if (blob) blob.dispose(); }
+    function dispose() { if (dead) return; clear(); for (const m of men) returned(m); dead = true; for (const m of men) { m.turn++; if (m.cat) { m.box.remove(m.cat.root); PETS.push(m.cat); m.cat = null; } if (m.man) m.man.userData.dispose(); scene.remove(m.box, m.shade); m.shade.material.dispose(); } men.length = 0; all.clear(); box.dispose(); flat.dispose(); if (blob) blob.dispose(); }
     return { crew, play, frame, acting, watch, view, pose, get want() { return want; }, lend, back, state, busy: id => queue.some(q => q.id === id) || balls.has(id) || !!act && act.id === id, clear, dispose, get men() { return men; }, get act() { return act; }, get balls() { return balls; }, get queue() { return queue; } };
   }
   return { make };

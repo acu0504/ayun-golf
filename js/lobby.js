@@ -65,17 +65,21 @@ window.Lobby = (() => {
   }
 
   /* ---------- the waiting room ---------- */
-  function room(r) {
-    stop(); let live = true, chosen = false, lost = false, gone = false, before = null; const root = 'lvw' + Math.random().toString(36).slice(2), S = () => r.state, on = () => live && X.dlg.open && !!document.getElementById(root);
+  /* a player as the others will see them: golfer, clothes and caddie, with their colour */
+  const figure = p => { const o = p.look && Wardrobe.unpack(p.look); return o ? `<span class="lv-d" aria-hidden="true">${Wardrobe.doll(Wardrobe.kit(o.fit, p.i, o.who), o.who)}${o.cat ? `<i>${CatFace.face(o.cat, 'calm', o.gold)}</i>` : ''}${chip(p)}</span>` : chip(p); };
+
+  /* kept: what the room knew before a visit to the dressing room */
+  function room(r, kept) {
+    stop(); let live = true, chosen = !!kept, lost = false, gone = false, before = kept ? kept.before : null; const root = 'lvw' + Math.random().toString(36).slice(2), S = () => r.state, on = () => live && X.dlg.open && !!document.getElementById(root);
     const off = () => { live = false; r.off('change', draw); r.off('lost', drop); r.off('back', back); r.off('end', end); }; stop = off;
     const start = () => { off(); beep('go'); X.dlg.close(); X.play(r); };
     if (S().s === 'play') return start();
     const link = `${location.origin}${location.pathname}?join=${encodeURIComponent(r.code)}`, spelled = [...r.code].join(' ');
     X.sheet(`<div class="su-h lv-h lv-w" id="${root}"><img alt=""><p id="lvk">Match code</p><h2 tabindex="-1" autofocus aria-label="Match code ${esc(spelled)}">${esc(r.code)}</h2><div class="lv-i"><button data-a="share">Invite a friend</button></div><p id="lvs" role="status"></p></div>
-      <div class="su-b lv-b"><p id="lvm" role="alert"></p><h3 id="lvh">Players</h3><ul id="lvp" aria-labelledby="lvh"></ul><div id="lvq"></div></div><div class="su-f" id="lvf"></div>`, {
+      <div class="su-b lv-b"><p id="lvm" role="alert"></p><h3 id="lvh">Players</h3><ul id="lvp" aria-labelledby="lvh"></ul><button class="fit lv-c" data-a="dress">Change clothes</button><div id="lvq"></div></div><div class="su-f" id="lvf"></div>`, {
       share, async ready() { r.ready(!(me() || {}).ready); }, async start() { const b = $('[data-a=start]'); if (!b || b.disabled) return; b.disabled = true; try { await r.start(); } catch (e) { if (on()) { tell($('#lvm'), why(e), true); b.disabled = false; } } },
       long: b => change({ long: b.dataset.v === '1' }), nine: b => change({ nine: +b.dataset.v }), level: b => change({ level: b.dataset.v }), mode: b => change({ level: b.dataset.v === 'free' ? 'free' : (me() || {}).level || 'real' }), mine: b => r.level(b.dataset.v), open: b => change(b.dataset.v === '1' ? { open: true, ...(S().level === 'acu' ? { level: 'tour' } : {}) } : { open: false }),
-      leave() { off(); r.leave(); X.dlg.close(); }
+      dress, leave() { off(); r.leave(); X.dlg.close(); }
     }, true);
     X.dlg.scrollTop = 0; X.dlg.addEventListener('change', pick);
     const me = () => S().players.find(p => p.id === r.me), host = () => S().hostId === r.me, here = () => S().players.filter(p => !p.left);
@@ -85,6 +89,13 @@ window.Lobby = (() => {
       const text = `Play golf with me on TrueArc. Match code: ${r.code}`, b = $('[data-a=share]'), say = t => { b.textContent = t; clearTimeout(share.t); share.t = setTimeout(() => { if (b.isConnected) b.textContent = 'Invite a friend'; }, 2600); };
       if (navigator.share && matchMedia('(pointer:coarse)').matches) try { await navigator.share({ title: 'TrueArc', text, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
       try { await navigator.clipboard.writeText(`${text}\n${link}`); say('Invite copied'); } catch (e) { const s = $('#lvs'); s.textContent = `Send this link: ${link}`; s.classList.add('link'); }
+    }
+    /* the seat stays taken meanwhile. A match that starts closes the dressing room and keeps the outfit chosen so far */
+    async function dress() {
+      const kept = { before }; let ended = false, out = false; off();
+      const leave = () => { out = true; r.off('change', turn); r.off('end', over); }, turn = () => { if (!out && S().s === 'play') X.shut(); }, over = () => { ended = true; X.shut(); };
+      const home = () => { if (out) return; leave(); if (ended) return open('', 'That match has ended. You can make a new one.'); room(r, kept); const b = $('[data-a=dress]'); if (b) b.focus({ preventScroll: true }); };
+      stop = leave; r.on('change', turn); r.on('end', over); await X.dress(home); if (out) return; if (!X.dressing()) return home(); if (ended) over(); else turn();
     }
     function news() {
       const s = S(), was = before; before = { host: s.hostId, l: here().map(p => ({ id: p.id, name: p.name, ready: p.ready })) }; if (!was) return;
@@ -98,7 +109,7 @@ window.Lobby = (() => {
       const which = n.length < 2 ? '' : s.long ? `, ${q[0].name} then ${q[1].name}` : `, ${q[0].name}`;
       const mine_ = (me() || {}).level; if (s.free) { const own = X.LEVEL[X.set.level] ? X.set.level : 'real'; if (!chosen) { chosen = true; if (own !== mine_ && !(s.open && own === 'acu')) r.level(own); } if (s.open && mine_ === 'acu') r.level('tour'); }
       const pick_ = `<div class="set lv-l">Your swing level ${seg('mine', mine_, levels(s.open))}</div><p class="lv-x">${esc((X.LEVEL[mine_] || {}).text || '')} Yours alone. The others see which level you play.</p>`;
-      put($('#lvp'), l.map(p => `<li>${chip(p)}<b>${esc(p.name)}${s.free ? `<small>${esc(level(p.level))}</small>` : ''}</b>${p.id === r.me ? '<u>You</u>' : ''}${p.id === s.hostId ? '<u>Host</u>' : ''}<span class="sp"></span>${ping(p, p.id === r.me)}<em${p.ready && (p.here || p.id === r.me) && p.id !== s.hostId ? ' class="yes"' : ''}>${!p.here && p.id !== r.me ? 'Away' : p.id === s.hostId ? '' : p.ready ? 'Ready' : 'Not ready'}</em></li>`).join('') + (l.length < MAX() ? `<li class="free"><i class="chip"></i>${l.length < 2 ? 'Nobody else here yet. Send your code to a friend.' : `Room for ${MAX() - l.length} more`}</li>` : ''));
+      put($('#lvp'), l.map(p => `<li>${figure(p)}<b>${esc(p.name)}${s.free ? `<small>${esc(level(p.level))}</small>` : ''}</b>${p.id === r.me ? '<u>You</u>' : ''}${p.id === s.hostId ? '<u>Host</u>' : ''}<span class="sp"></span>${ping(p, p.id === r.me)}<em${p.ready && (p.here || p.id === r.me) && p.id !== s.hostId ? ' class="yes"' : ''}>${!p.here && p.id !== r.me ? 'Away' : p.id === s.hostId ? '' : p.ready ? 'Ready' : 'Not ready'}</em></li>`).join('') + (l.length < MAX() ? `<li class="free"><i class="chip"></i>${l.length < 2 ? 'Nobody else here yet. Send your code to a friend.' : `Room for ${MAX() - l.length} more`}</li>` : ''));
       put($('#lvq'), h ? `<h3>The match</h3>${pickCourse(s.course)}<div class="set">Holes ${seg('long', s.long ? '1' : '0', [['0', '9'], ['1', '18']])}</div>${n.length < 2 ? '' : `<div class="set lv-n">${s.long ? 'Start on' : 'Which nine'} ${seg('nine', String(s.nine || 0), n.map((x, i) => [String(i), x.name]))}</div>`}
         <div class="set lv-l">Difficulty ${seg('mode', s.free ? 'free' : 'same', [['same', 'Same for everyone'], ['free', 'Free, each picks']])}</div>${s.free ? pick_ : `<div class="set lv-l">Swing level ${seg('level', s.level, levels(s.open))}</div><p class="lv-x">${esc((X.LEVEL[s.level] || {}).text || '')} The same for everyone.</p>`}<div class="set lv-l">Who can join ${seg('open', s.open ? '1' : '0', [['0', 'Friends with the code'], ['1', 'Anyone']])}</div>`
         : `<h3>The match</h3><dl><dt>Course</dt><dd>${esc(c.title || '')}</dd><dt>Holes</dt><dd>${holes(s)}${esc(which)}</dd><dt>Swing level</dt><dd>${esc(level(s.level))}<small>${esc((X.LEVEL[s.level] || {}).text || '')}</small></dd></dl>${s.free ? pick_ : ''}`);
@@ -109,7 +120,7 @@ window.Lobby = (() => {
     function drop() { if (!on()) return; lost = true; tell($('#lvm'), 'Connection lost. Trying to get back in...', true); draw(); }
     function back() { if (!on()) return; lost = false; tell($('#lvm'), ''); draw(); }
     function end() { if (gone) return; gone = true; const was = on(); off(); if (was) open('', 'That match has ended. You can make a new one.'); }
-    r.on('change', draw); r.on('lost', drop); r.on('back', back); r.on('end', end); draw();
+    r.on('change', draw); r.on('lost', drop); r.on('back', back); r.on('end', end); r.look(X.looks()); draw();
   }
 
   /* ---------- while playing ---------- */
