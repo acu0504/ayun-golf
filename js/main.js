@@ -261,6 +261,10 @@
   }
   /* the same screen on the caddie's side. Each animal keeps its own look; the one you dress last comes along */
   const dressCat = back => { const p = me(); return p ? dressUp(p.i, p, back, 'caddie') : dressUp(0, { who: set.who, fit: set.fit }, back, 'caddie'); };
+  const dollOf = (p, i) => Wardrobe.doll(Wardrobe.kit(p.fit, i, p.who), p.who);
+  const NOSHAKE = 'This browser does not let games vibrate a controller. Safari on iPhone and iPad never does. You can still play with it.';
+  addEventListener('gamepadconnected', () => { if (!Input.mode && !Real.tv && matchMedia('(pointer:coarse)').matches) toast('Controller connected. Choose Controller thumbstick to play with it'); });
+  /* an iPad or other tablet: a fine screen to watch, too big and heavy to swing. So a phone is the club there, or the camera */
   const tablet = !Real.tv && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) >= 700;
   function choose(then) {
     if (link && then) { V.mode = 'motion'; return taught('motion') ? then() : lesson('motion', true, then); }       // the paired phone is already the club

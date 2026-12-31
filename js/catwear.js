@@ -100,7 +100,7 @@ const CatWear = (() => {
   const own = l => { for (const k in mine) delete mine[k]; if (l && typeof l === 'object') for (const k of CatFace.ids) if (!bare(l[k])) mine[k] = code(read(l[k])); };
   /* one piece drawn on its own, for a tile. i: which, from 0. c: which colour, or the one it comes in */
   const first = (k, i) => FIRST[PIECES[k][1][i][0]], tile = (k, i, c = first(k, i)) => `<svg viewBox="${BOX[k]}" aria-hidden="true">${ART[k][PIECES[k][1][i][0]](COLOURS[c][1])}</svg>`;
-  /* the way into the cats' dressing room (js/catroom.js) */
+  /* the way into the cats' dressing room (js/wardrobe.js) */
   const panel = id => `<button class="cw-o" data-a="cw"><span>Dress ${CatFace.LIST[id].name}</span><b>Coat, hat, glasses, collar</b></button>`;
   return { COLOURS, PIECES, KINDS, MORE, read, code, bare, svg, fit, mine, own, first, tile, panel };
 })();
