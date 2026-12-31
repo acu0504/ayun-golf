@@ -1,11 +1,11 @@
 /* Photographs for the course: sky, grass, sand, leaves and bark, in three sizes to suit the device. If they can't be loaded, everything is drawn in code instead. */
 const Real = (() => {
-  const T = THREE, KEY = 'truearc.look', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })(), pick = { level: 'auto', time: 'day', ...saved };
+  const T = THREE, KEY = 'truearc.look', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })(), pick = { level: 'auto', time: 'eve', ...saved }; if (saved.time === 'day' && !saved.gold) { pick.time = 'eve'; } if (!saved.gold) { pick.gold = 1; try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } }      // golden hour is the main light since 2026-12-31; whoever picks Morning after that keeps it
   const LEVELS = { light: { name: 'Light', sky: 2048, ground: 512, leaf: 1024, people: 512 }, standard: { name: 'Standard', sky: 8192, ground: 1024, leaf: 2048, people: 1024 }, ultra: { name: '4K', sky: 8192, ground: 1024, leaf: 2048, people: 1024 } };
   /* where the sun stands in each picture (share of the way round), how high it shines on the course, and the colours that go with it */
   const TIMES = {
-    day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: 1.32 },
-    eve: { name: 'Evening', at: .6375, high: 17, sun: '#ffb469', power: 3.3, above: '#c6bda9', below: '#6e5a3c', fill: 1.95, haze: [.72, .58, .45], gain: 1.1, warm: [1.7, 1.2, .72], exposure: 1.62 }
+    day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: .92 },
+    eve: { name: 'Golden hour', at: .6375, high: 18, sun: '#ffb468', power: 6.6, above: '#aebcd6', below: '#77663c', fill: 2.5, haze: [.56, .46, .375], gain: .8, warm: [1.7, 1.2, .72], exposure: 1.36 }
   };
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */
   function best() { if (window.AYUN_REAL && !touch) return 'standard'; const b = guess(); return pick.slow && b !== 'light' ? 'light' : b; }      // it was too slow here last time
