@@ -4,7 +4,7 @@ const Real = (() => {
   const LEVELS = { light: { name: 'Light', sky: 2048, ground: 512, leaf: 1024, people: 512 }, standard: { name: 'Standard', sky: 8192, ground: 1024, leaf: 2048, people: 1024 }, ultra: { name: '4K', sky: 8192, ground: 1024, leaf: 2048, people: 1024 } };
   /* where the sun stands in each picture (share of the way round), how high it shines on the course, and the colours that go with it */
   const TIMES = {
-    day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: .92 },
+    day: { name: 'Morning', at: .6015, high: 41, sun: '#fff0da', power: 4.6, above: '#b5cdf0', below: '#6d6a45', fill: 1.5, haze: [.5, .62, .76], gain: 1.15, warm: [1.35, 1.2, 1.02], exposure: 1.04 },
     eve: { name: 'Golden hour', at: .6375, high: 18, sun: '#ffb468', power: 6.6, above: '#b3c0da', below: '#7f6f45', fill: 2.8, haze: [.56, .46, .375], gain: .8, warm: [1.7, 1.2, .72], exposure: 1.36 }
   };
   /* Phones, tablets and small-memory computers start light. 4K is only chosen by itself on a big screen with a strong graphics chip */

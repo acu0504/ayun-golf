@@ -91,21 +91,23 @@ const Trees = (() => {
   }
 
   /* ---------- the pictures ---------- */
-  const PX = Real.ultra ? 512 : LITE ? Real.touch ? 160 : 256 : 448;
+  const PX = Real.ultra ? 512 : LITE ? Real.touch ? 128 : 256 : 448;
   function bake(R, geos, own, size) {
-    const n = geos.length, w = PX * VIEWS, h = PX * n, mk = () => new T.WebGLRenderTarget(w, h, { samples: Real.touch ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: LITE ? 1 : 4 }), a = mk(), b = mk(), box = [];
+    const n = geos.length, w = PX * VIEWS, h = PX * n, mk = () => new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: LITE ? 1 : 4 }), tile = new T.WebGLRenderTarget(PX, PX, { samples: Real.touch ? 0 : 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), a = mk(), b = mk(), box = [];
     const vs = 'attribute vec3 color;varying vec2 u;varying vec3 c,n;void main(){u=uv;c=color;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', head = `uniform sampler2D m;varying vec2 u;varying vec3 c,n;void main(){vec4 t=texture2D(m,u);if(t.a<.42)discard;float bk=step(.5,u.x)*step(u.x,.63)*step(u.y,.5);`;
     const mat = f => new T.ShaderMaterial({ uniforms: { m: { value: Y.atlas() } }, vertexShader: vs, fragmentShader: head + f, side: T.DoubleSide, toneMapped: false });
     const col = mat(own ? 'vec3 q=vec3(dot(t.rgb*c,vec3(.3,.6,.1))*mix(5.2,3.4,bk));gl_FragColor=vec4(sqrt(clamp(q,0.,1.)),1.);}' : 'gl_FragColor=vec4(sqrt(clamp(t.rgb*c,0.,1.)),1.);}'), nor = mat('gl_FragColor=vec4(normalize(n)*.5+.5,mix(clamp(c.g*1.3-.3,.04,1.),0.,bk));}');
+    /* each view is drawn on one small smoothed tile and then laid into the sheet: smoothing the whole sheet at once would hold 200 MB */
+    const lay = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { t: { value: tile.texture } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=texture2D(t,u);}', depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false })), ls = new T.Scene(); lay.frustumCulled = false; ls.add(lay);
     const sc = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 200), o = new T.Mesh(new T.BufferGeometry(), col); sc.add(o); o.frustumCulled = false;
     const keep = [R.getRenderTarget(), R.autoClear, R.getClearColor(new T.Color()), R.getClearAlpha(), R.shadowMap.autoUpdate]; R.autoClear = false; R.shadowMap.autoUpdate = false;
     geos.forEach(g => { let r = 0, lo = 0, hi = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } box.push([r * 1.03, lo - (hi - lo) * .012, hi + (hi - lo) * .035 + .1]); });
     for (const [rt, m, clear, al] of [[a, col, own ? '#777777' : '#7c8a4e', 0], [b, nor, '#80ff80', .7]]) {
-      R.setRenderTarget(rt); R.setClearColor(new T.Color().setStyle(clear, T.LinearSRGBColorSpace), al); R.clear(); o.material = m;
-      geos.forEach((g, k) => { o.geometry = g; const [r, lo, hi] = box[k]; for (let v = 0; v < VIEWS; v++) { const s = v / VIEWS * 6.28319; Object.assign(cam, { left: -r, right: r, top: hi, bottom: lo }); cam.updateProjectionMatrix(); cam.position.set(Math.sin(s) * 60, 7, Math.cos(s) * 60); cam.lookAt(0, 0, 0); cam.position.y = 0; cam.rotation.set(0, s, 0); cam.updateMatrixWorld(); rt.viewport.set(v * PX, (n - 1 - k) * PX, PX, PX); rt.scissor.set(v * PX, (n - 1 - k) * PX, PX, PX); rt.scissorTest = true; R.setRenderTarget(rt); R.render(sc, cam); } });
+      R.setClearColor(new T.Color().setStyle(clear, T.LinearSRGBColorSpace), al); o.material = m;
+      geos.forEach((g, k) => { o.geometry = g; const [r, lo, hi] = box[k]; for (let v = 0; v < VIEWS; v++) { const s = v / VIEWS * 6.28319; Object.assign(cam, { left: -r, right: r, top: hi, bottom: lo }); cam.updateProjectionMatrix(); cam.position.set(Math.sin(s) * 60, 7, Math.cos(s) * 60); cam.lookAt(0, 0, 0); cam.position.y = 0; cam.rotation.set(0, s, 0); cam.updateMatrixWorld(); R.setRenderTarget(tile); R.clear(); R.render(sc, cam); rt.viewport.set(v * PX, (n - 1 - k) * PX, PX, PX); rt.scissor.set(v * PX, (n - 1 - k) * PX, PX, PX); rt.scissorTest = true; R.setRenderTarget(rt); R.render(ls, cam); } });
       rt.viewport.set(0, 0, w, h); rt.scissorTest = false;
     }
-    R.setRenderTarget(keep[0]); R.autoClear = keep[1]; R.setClearColor(keep[2], keep[3]); R.shadowMap.autoUpdate = keep[4]; col.dispose(); nor.dispose();
+    R.setRenderTarget(keep[0]); R.autoClear = keep[1]; R.setClearColor(keep[2], keep[3]); R.shadowMap.autoUpdate = keep[4]; col.dispose(); nor.dispose(); tile.dispose(); lay.geometry.dispose(); lay.material.dispose();
     return { geos, a, b, box, n, own, dispose() { a.dispose(); b.dispose(); geos.forEach(g => g.dispose()); } };
   }
 
@@ -131,9 +133,9 @@ const Trees = (() => {
       sh.fragmentShader = 'uniform sampler2D uA,uB;uniform float uT;varying vec4 vU;varying vec2 vR;varying float vF,vD;varying vec3 vI;\n' + Y.NOISE + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 wv=vec2(sin(uT*2.1+vU.w*31.+vI.x),sin(uT*2.7+vU.x*170.+vI.z))*vec2(.00022,.0011)*vU.w;
         float hs=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));${NEAR > 0 ? `if(vD<${NEAR}.+3.&&hs>(vD-${NEAR}.)/3.)discard;` : ''}
-        vec2 p0=vec2(vU.x,vU.z)+wv,p1=vec2(vU.y,vU.z)+wv;float fm=smoothstep(.3,.7,vF);
-        ${LITE ? 'if(hs<fm)p0=p1;vec4 ca=texture2D(uA,p0),cb=texture2D(uB,p0);' : 'vec4 ca=mix(texture2D(uA,p0),texture2D(uA,p1),fm),cb=mix(texture2D(uB,p0),texture2D(uB,p1),fm);'}
-        vec2 dl=dFdx(p0)*${px},dm=dFdy(p0)*${px};float ll=max(0.,.5*log2(max(max(dot(dl,dl),dot(dm,dm)),1e-6)));ca.a*=1.+${LITE ? '.22' : '.11'}*min(ll,5.);
+        vec2 p0=vec2(vU.x,vU.z)+wv,p1=vec2(vU.y,vU.z)+wv;float fm=smoothstep(.3,.7,vF);vec2 gx=dFdx(p0),gy=dFdy(p0);
+        ${LITE ? 'if(hs<fm)p0=p1;vec4 ca=textureGrad(uA,p0,gx,gy),cb=textureGrad(uB,p0,gx,gy);' : 'vec4 ca=mix(texture2D(uA,p0),texture2D(uA,p1),fm),cb=mix(texture2D(uB,p0),texture2D(uB,p1),fm);'}
+        vec2 dl=gx*${px},dm=gy*${px};float ll=max(0.,.5*log2(max(max(dot(dl,dl),dot(dm,dm)),1e-6)));ca.a*=1.+${LITE ? '.22' : '.11'}*min(ll,5.);
         diffuseColor.rgb*=ca.rgb*ca.rgb${B.own || LITE ? '' : '*vec3(.90,1.05,1.02)'};diffuseColor.a=ca.a;vec3 bn=cb.xyz*2.-1.;float open_=cb.a;`)
         .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(bn.x*vR.x+bn.z*vR.y,bn.y,-bn.x*vR.y+bn.z*vR.x,0.)).xyz);vec3 nonPerturbedNormal=normal;`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=.45+.75*open_;\n' + Y.THRU(B.own ? .5 : 1.7, 'open_*.6'));
