@@ -8,6 +8,6 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Used here: Male_Adult_14, Female_Adult_01, Female_Adult_06 from Microsoft Rocketbox, by way of rocketbox-threejs (MIT). Clothes, hair and skin tones were changed for this game.
+Used here: Business_Male_06, Sports_Male_04, Pilot_Female_01, Sports_Female_02, Female_Adult_06 from Microsoft Rocketbox (MIT), parts joined together. Clothes, hair and skin tones were changed for this game.
 
 Motion (the golf swing in js/people.js): The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
