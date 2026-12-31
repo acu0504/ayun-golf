@@ -148,13 +148,13 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
     return r;
   }
-  /* how pure a swing was, by one hard ruler that is the same on every level: the animals of js/n-wild.js are earned with it. The score itself is not touched, and this is never better than the score */
+  /* which animal of js/n-wild.js a swing has earned: halfway between its score and one hard ruler that is the same on every level, but every swing of 60 or more earns at least 60. The score itself is not touched */
   function pure(r) {
-    const p = PROFILE[r.src] || PROFILE.motion, real = gyro(r.src), k = real ? .18 : .4, want = real ? 3.3 : 3, ease = real ? .25 : .1, f = r.release;
+    const p = PROFILE[r.src] || PROFILE.motion, real = gyro(r.src), k = real ? .18 : .8, want = real ? 3.3 : 3, ease = real ? .25 : .1, f = r.release;
     let n = fall(r.rms, p.free * k, p.bad * k) * .42 + fall(r.over, p.free * .8 * k, p.bad * .9 * k) * .2 + 26 * clamp(1 - (Math.abs(Math.log(r.ratio / want)) - ease * k) / (.85 * k), 0, 1) + 12 * clamp(1 - (f - .3) / (.5 * k), 0, 1);
     if (r.sway) n = Math.min(n, 30 + .7 * Math.min(fall(r.sway[0], p.free * 1.3 * k, p.bad * 1.1 * k), fall(r.sway[1], p.free * 2.6 * k, p.bad * 2.2 * k)));
     if (r.turn != null) { const z = slack(r), zl = z * (r.room || 1); n *= .35 + .4 * clamp(1 - (Math.abs(r.turn) - 4 * k * z) / (32 * k * z), 0, 1) + .25 * clamp(1 - (Math.abs(r.z) - 4 * k * zl) / (16 * k * zl), 0, 1); }
-    return clamp(Math.round(Math.min(n, r.score)) || 0, 0, 99);
+    return r.score >= 60 ? clamp(Math.round((r.score + Math.min(n || 0, r.score)) / 2), 60, 99) : 0;
   }
   /* A sensor can't see the ground, so how the club met the ball is worked out from its height and from when it was fastest. Everybody has their own habit there:
      hands that come back higher, a swing that slows before the ball. What counts as a miss is a swing unlike the player's own last few, never the habit itself. */
