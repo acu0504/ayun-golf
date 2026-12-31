@@ -25,6 +25,7 @@ const Physics = (() => {
   }
   /* one fixed step. env: height(x,z), surf(x,z), wind{x,z} */
   function step(b, dt, env) {
+    if (env.step) return env.step(b, dt);      // Kampung Mini Golf has walls and moving things of its own (js/mini.js)
     if (b.air) {
       const rx = b.vx - env.wind.x, ry = b.vy, rz = b.vz - env.wind.z, v = Math.hypot(rx, ry, rz) || .01;
       const sr = Math.min(.45, b.w * .02135 / v), cd = .22 + .28 * sr, cl = Math.min(.29, 1.25 * sr);
