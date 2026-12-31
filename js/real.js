@@ -25,13 +25,13 @@ const Real = (() => {
     return /RTX|GTX 1[0-9]|Radeon.*RX|Arc.*A[57]|Apple M\d/i.test(chip) && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2500 ? 'ultra' : 'standard';
   }
   const auto = best(); if (weak && !pick.eased) { pick.eased = true; if (pick.level !== 'auto') pick.level = 'auto'; try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } }
-  const level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null;
+  const level = LEVELS[pick.level] && !window.AYUN_REAL && !touch ? pick.level : auto, size = LEVELS[level], tex = {}; let on = false, held = null, over = null;
   const VER = (document.querySelector('meta[name=version]') || {}).content, kin = n => { const k = n.replace(/\d+$/, ''); return Object.keys(AYUN_REAL).find(q => q.replace(/\d+$/, '') === k); }, src = n => window.AYUN_REAL ? AYUN_REAL[n] || AYUN_REAL[kin(n)] : `real/${n}${/\.bin$/.test(n) ? '' : '.webp'}${VER ? '?v=' + VER : ''}`;
   async function bytes(n) { const u = src(n); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('no file ' + n); return r.arrayBuffer(); }
   async function picture(n) { const i = new Image(); i.decoding = 'async'; const u = src(n); if (!u) throw new Error('no picture ' + n); i.src = u; await i.decode(); return i; }
   async function texture(n, o = {}) { const t = new T.Texture(await picture(n)); Object.assign(t, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: level === 'light' ? 4 : 8 }, o); t.onUpdate = () => { t.source.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; }      // once the graphics chip has it, the copy in memory can go
-  async function load(tick = () => { }) {
-    let max = 4096; try { max = document.createElement('canvas').getContext('webgl2').getParameter(3379); } catch (e) { } const s = Math.min(window.AYUN_REAL ? 4096 : size.sky, max), time = pick.time;
+  async function load(tick = () => { }, when = pick.time) {
+    let max = 4096; try { max = document.createElement('canvas').getContext('webgl2').getParameter(3379); } catch (e) { } const s = Math.min(window.AYUN_REAL ? 4096 : size.sky, max), time = when;
     const jobs = [['sky', `${time}_${s}`, { generateMipmaps: false, minFilter: T.LinearFilter, wrapT: T.ClampToEdgeWrapping, colorSpace: T.SRGBColorSpace, anisotropy: 1 }]]; if (!tex.leaf) jobs.push(...['mown', 'rough', 'sand', 'wild'].map(n => [n, `${n}_${size.ground}`]), ['leaf', `leaf_${size.leaf}`, { colorSpace: T.SRGBColorSpace, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping }]);
     let n = 0; const got = await Promise.all(jobs.map(async ([k, f, o]) => { const t = await texture(f, o); tick(++n / jobs.length); return [k, t]; })); for (const [k, t] of got) { if (tex[k]) tex[k].dispose(); tex[k] = t; } on = true; held = time;
   }
@@ -40,5 +40,5 @@ const Real = (() => {
   const run = v => { if (v === running) return; running = v; if (touch) note(v && !document.hidden); }; addEventListener('pagehide', () => note(false)); document.addEventListener('visibilitychange', () => { if (touch && running) note(!document.hidden); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { } };
   if (fell && tv) pick.bare = VER || '1'; if (fell) { pick.safe = VER || ''; save(); }
-  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get time() { const k = held || pick.time; return Worlds.light(k, TIMES[k]); }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, tv, fell, run, get bare() { return tv && (fell || pick.bare === (VER || '1')); }, get safe() { return tv || touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
+  return { weak, load, texture, bytes, tex, level, auto, size, LEVELS, TIMES, get on() { return on; }, get held() { return held; }, get over() { return over; }, set over(v) { over = v; }, get time() { if (over) return over; const k = held || pick.time; return Worlds.light(k, TIMES[k]); }, get pick() { return pick; }, set(k, v) { pick[k] = v; save(); }, touch, tv, fell, run, get bare() { return tv && (fell || pick.bare === (VER || '1')); }, get safe() { return tv || touch && (fell || !!VER && pick.safe === VER); }, lite: level === 'light', ultra: level === 'ultra' };
 })();
