@@ -1,8 +1,7 @@
 /* Kampung Mini Golf (js/kampung.js) */
-#now #bPin,#now #bMini{grid-column:auto;flex-wrap:wrap;column-gap:7px;row-gap:0;line-height:1.15;padding:6px 8px}#now #bPin small,#now #bMini small{flex-basis:100%;text-align:center;font-size:13px;font-weight:600;color:var(--lime)}
+
 #hud.kmg .wind{display:none}#hud.kmg .seg small{white-space:nowrap}
 #bChip{flex:none;min-width:64px;height:48px;padding:0 10px;border-radius:14px;background:#e9b429;color:#1b2a12;font-size:16px;font-weight:800}#bChip[hidden]{display:none}
 @media(max-width:899px) and (max-height:560px) and (orientation:landscape),(max-width:350px){#tools #bChip{grid-area:3/1/4/3;height:44px}}
-@media(orientation:landscape) and (max-height:560px){#now .go{grid-template-columns:repeat(4,minmax(0,1fr))}#now #bPin small,#now #bMini small{display:none}#home #now #bPin,#home #now #bMini{padding:0 4px}#home #now .go svg{display:none}}
-@media(max-width:560px){#now #bPin svg,#now #bMini svg{display:none}}
+
 @media(max-width:389px) and (min-width:351px){#bChip{min-width:50px;padding:0 6px;font-size:14px}#hud.kmg #tools:has(#bChip:not([hidden])) .seg button{width:32px}#hud.kmg #tools:has(#bChip:not([hidden])){gap:4px}}

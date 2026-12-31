@@ -96,20 +96,11 @@ const CatWear = (() => {
 
   /* ---------- choosing ----------
      mine: this player's own outfits, one for each cat */
-  const mine = {}, FIRST = { cap: 0, visor: 9, bucket: 4, beanie: 6, straw: 0, band: 5, sun: 8, round: 2, star: 2, sport: 5, bow: 0, bandana: 0, scarf: 3, tie: 5 }, BOX = { h: '9 -4 46 32', g: '11 18 42 29', n: '10 39 44 30' }; let open = false, tab = 'h';
+  const mine = {}, FIRST = { cap: 0, visor: 9, bucket: 4, beanie: 6, straw: 0, band: 5, sun: 8, round: 2, star: 2, sport: 5, bow: 0, bandana: 0, scarf: 3, tie: 5 }, BOX = { h: '9 -4 46 32', g: '11 18 42 29', n: '10 39 44 30' };
   const own = l => { for (const k in mine) delete mine[k]; if (l && typeof l === 'object') for (const k of CatFace.ids) if (!bare(l[k])) mine[k] = code(read(l[k])); };
-  /* v: "open", "tab:h", "h3" (that hat, 0 for none), "hc4" (that colour), "bare". Says whether the outfit changed */
-  function press(v, id) {
-    if (v === 'open') { open = !open; return false; } if (v.startsWith('tab:')) { tab = KINDS.includes(v[4]) ? v[4] : 'h'; return false; }
-    const o = read(mine[id]), m = /^([hgn])(c?)(\d)$/.exec(v); if (v === 'bare') KINDS.forEach(k => { o[k] = o[k + 'c'] = 0; }); else if (!m) return false; else if (m[2]) o[m[1] + 'c'] = +m[3]; else { if (+m[3] && !o[m[1]]) o[m[1] + 'c'] = FIRST[PIECES[m[1]][1][m[3] - 1][0]]; o[m[1]] = +m[3]; }
-    if (bare(code(o))) delete mine[id]; else mine[id] = code(o); return true;
-  }
-  function panel(id, s, gold) {
-    const o = read(s), name = CatFace.LIST[id].name, b = (v, on, cls, inner, label) => `<button data-a="cw" data-v="${v}" class="${cls}${on ? ' on' : ''}" aria-pressed="${!!on}"${label ? ` aria-label="${label}"` : ''}>${inner}</button>`, list = PIECES[tab][1], c = COLOURS[o[tab + 'c']][1];
-    const top = `<button class="cw-o" data-a="cw" data-v="open" aria-expanded="${open}"><span>Dress ${name}</span><b>${open ? 'Close' : 'Open'}</b></button>`; if (!open) return top;
-    return `${top}<div class="cw"><div class="cw-h"><i>${CatFace.face(id, 'calm', gold, s)}</i><div class="cw-t" role="group" aria-label="What to wear">${KINDS.map(k => b('tab:' + k, k === tab, '', PIECES[k][0])).join('')}</div></div>
-<div class="cw-g" role="group" aria-label="${PIECES[tab][0]}">${b(tab + '0', !o[tab], '', '<svg viewBox="0 0 46 32" aria-hidden="true"><circle cx="23" cy="16" r="10"/><path d="M16 23L30 9"/></svg><span>None</span>')}${list.map(([k, n], i) => b(`${tab}${i + 1}`, o[tab] === i + 1, '', `<svg viewBox="${BOX[tab]}" aria-hidden="true">${ART[tab][k](o[tab] ? c : COLOURS[FIRST[k]][1])}</svg><span>${n}</span>`)).join('')}</div>
-${o[tab] ? `<div class="cw-c" role="group" aria-label="Colour">${COLOURS.map(([n, h], i) => b(`${tab}c${i}`, o[tab + 'c'] === i, '', `<i style="background:${h}"></i>`, n)).join('')}</div>` : ''}${bare(s) ? '' : `<button class="cw-x" data-a="cw" data-v="bare">Take everything off</button>`}</div>`;
-  }
-  return { COLOURS, PIECES, KINDS, read, code, bare, svg, fit, mine, own, press, panel };
+  /* one piece drawn on its own, for a tile. i: which, from 0. c: which colour, or the one it comes in */
+  const first = (k, i) => FIRST[PIECES[k][1][i][0]], tile = (k, i, c = first(k, i)) => `<svg viewBox="${BOX[k]}" aria-hidden="true">${ART[k][PIECES[k][1][i][0]](COLOURS[c][1])}</svg>`;
+  /* the way into the cats' dressing room (js/catroom.js) */
+  const panel = id => `<button class="cw-o" data-a="cw"><span>Dress ${CatFace.LIST[id].name}</span><b>Hat, glasses, neck</b></button>`;
+  return { COLOURS, PIECES, KINDS, read, code, bare, svg, fit, mine, own, first, tile, panel };
 })();
