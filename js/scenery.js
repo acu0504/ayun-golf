@@ -88,6 +88,8 @@ vec3 air(vec3 d){d=normalize(d);float u=(atan(d.x,-d.z)-atan(uSun.x,-uSun.z))/6.
     sh.fragmentShader = 'varying vec3 vW;varying float vNy;\n' + NOISE + w.ground + 'float hB(vec3 p){return fbm(vec2(p.x+p.y*.7,p.z-p.y*.6)*' + w.bumpAt + ');}\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=wildC(vW,vNy,length(vW-cameraPosition));')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n{float e=.144/${w.bumpAt},h0=hB(vW);vec3 wn=vec3(h0-hB(vW+vec3(e,0.,0.)),0.,h0-hB(vW+vec3(0.,0.,e)))*${w.bump}/e*1.6;normal=normalize(normal+(viewMatrix*vec4(wn,0.)).xyz);}`);
   }
+  /* where shoes, paws and the ball rest, the grass and the ground under them darken together: x, z, reach in metres, how dark */
+  const press = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 1, 0)), PRESS = 'uniform vec4 uPr[8];float pressed(vec2 p){float k=1.;for(int i=0;i<8;i++){vec2 d=(p-uPr[i].xy)/uPr[i].z;k*=1.-uPr[i].w*exp(-dot(d,d)*2.);}return k;}\n', pressing = () => Real.on && !LITE && !Real.tv;
   function photo(sh, shade, w) {
     for (const k of ['mown', 'rough', 'sand', 'wild']) sh.uniforms['u_' + k] = { value: Real.tex[k] }; sh.uniforms.uS = { value: shade || white() };
     sh.vertexShader = 'varying vec3 vW;varying float vNy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vNy=normal.y;');
@@ -117,6 +119,7 @@ vec3 lay(sampler2D s,vec2 p,float m){return ${LITE ? 'ph(s,p)' : 'mix(ph(s,p),ph
         ps=mix(ps,1.,inWide());
         #endif
         diffuseColor*=vec4(mc.rgb,1.);`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse*=ps;\n#if NUM_DIR_LIGHTS > 0\n{vec3 L=directionalLights[0].direction,V=normalize(vViewPosition),H=normalize(L+V);float gz=pow(1.-max(dot(normal,V),0.),3.),bl=(1.-sand)*(.35+.65*hgt),sh=pow(max(dot(normal,H),0.),18.)*(.25+gz);\nfloat wsh=ps;\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1\nwsh*=wideShade();\n#endif\nreflectedLight.directDiffuse+=directionalLights[0].color*vec3(.9,1.,.62)*sh*bl*.030*wsh;}\n#endif\nreflectedLight.indirectDiffuse*=mix(.55,1.05,hgt);\n' + THRU(.34, 'ps*(1.-sand)*(.4+.6*hgt)')).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(normal+(viewMatrix*vec4(bmp.x,0.,bmp.y,0.)).xyz);');
+    if (pressing()) { sh.uniforms.uPr = { value: press }; sh.fragmentShader = PRESS + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight*=pressed(vW.xz);\n#include <opaque_fragment>'); }
   }
 
   /* ---------- trees made of leaf cards ---------- */
@@ -195,7 +198,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.02,1.15,.5)*directionalLig
     const P = [], N = [], C = [], R = rng(77); for (let k = 0; k < 13; k++) { const x = (R() - .5) * .105, z = (R() - .5) * .105, a = R() * 6.283, h = .020 + R() * .020, w = .0019 + R() * .0013, l = .006 + R() * .018, dx = Math.cos(a), dz = Math.sin(a), v = .75 + R() * .5; P.push(x - dz * w, 0, z + dx * w, x + dz * w, 0, z - dx * w, x + dx * l, h, z + dz * l); for (let i = 0; i < 3; i++) N.push(dx * .3, 1, dz * .3); C.push(.040 * v, .070 * v, .018 * v, .040 * v, .070 * v, .018 * v, .20 * v, .28 * v, .08 * v); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g;
   }
-  function bladeMat() { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.onBeforeCompile = sh => { sh.uniforms.uT = clock; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 ip=instanceMatrix[3].xz;float sw=position.y*position.y*1.9;transformed.x+=sw*(sin(uT*1.9+ip.x*.55+ip.y*.2)+.4*sin(uT*4.3+ip.y*2.));transformed.z+=sw*.7*sin(uT*1.6+ip.y*.6);'); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', oneSided).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + THRU(1., 'clamp(vColor.g*3.5,.2,1.)')); }; m.customProgramCacheKey = () => 'blade'; return m; }
+  function bladeMat() { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.onBeforeCompile = sh => { sh.uniforms.uT = clock; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 ip=instanceMatrix[3].xz;float sw=position.y*position.y*1.9;transformed.x+=sw*(sin(uT*1.9+ip.x*.55+ip.y*.2)+.4*sin(uT*4.3+ip.y*2.));transformed.z+=sw*.7*sin(uT*1.6+ip.y*.6);'); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', oneSided).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + THRU(1., 'clamp(vColor.g*3.5,.2,1.)')); if (pressing()) { sh.uniforms.uPr = { value: press }; sh.vertexShader = 'varying vec2 vPr;\n' + sh.vertexShader.replace('vec2 ip=instanceMatrix[3].xz;', 'vec2 ip=instanceMatrix[3].xz;vPr=ip;'); sh.fragmentShader = 'varying vec2 vPr;\n' + PRESS + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight*=pressed(vPr);\n#include <opaque_fragment>'); } }; m.customProgramCacheKey = () => 'blade' + pressing(); return m; }
 
   /* ---------- water and sky ---------- */
   /* shore: a picture of how far each spot is from the bank, so shallow water shows its bed and the edge is soft */
@@ -289,5 +292,5 @@ gl_FragColor=vec4(c,1.);
     const m = new T.MeshBasicMaterial({ map: tex, alphaTest: .35, side: T.DoubleSide }); m.color.setScalar(.62);
     m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'vec4 at=instanceMatrix*vec4(0.,0.,0.,1.);vec2 to=normalize(cameraPosition.xz-at.xz+vec2(.0001));vec3 wp=at.xyz+vec3(to.y,0.,-to.x)*position.x*length(instanceMatrix[0].xyz)+vec3(0.,position.y*length(instanceMatrix[1].xyz),0.);vec4 mvPosition=viewMatrix*vec4(wp,1.);gl_Position=projectionMatrix*mvPosition;'); }; m.customProgramCacheKey = () => 'tvcard'; return m;
   }
-  return { atlas, NOISE, THRU, flat, cards, cardMat, maker, CELL, soft, canopy, canopyMat, bladeMat, SUN, clock, rng, ground, trees, leafMat, tuft, turfPatch, water, sky, golfer, SPREAD, TALL };
+  return { press, pressing, atlas, NOISE, THRU, flat, cards, cardMat, maker, CELL, soft, canopy, canopyMat, bladeMat, SUN, clock, rng, ground, trees, leafMat, tuft, turfPatch, water, sky, golfer, SPREAD, TALL };
 })();

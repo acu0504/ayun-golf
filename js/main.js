@@ -89,9 +89,10 @@
   /* motion blur: a fast ball leaves a short soft smear, and on strong computers the course smears a little as the camera flies along */
   const smear = new T.Mesh(new T.SphereGeometry(.0214, 10, 8), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .34, depthWrite: false })), sb = new T.Vector3(), sc = new T.Vector3(), sv = new T.Vector3(); smear.visible = false; scene.add(smear); let st = 0;
   /* the golfer's shoes and the ball press a soft dark patch into the grass */
-  const feet = new T.Group(); { const m = new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false }), g = new T.PlaneGeometry(.30, .46).rotateX(-Math.PI / 2); for (const x of [-.21, .21]) for (const k of [1, .72]) { const p = new T.Mesh(g, m); p.position.set(x, .022 + (1 - k) * .01, .05); p.scale.setScalar(k); feet.add(p); } } feet.visible = false; scene.add(feet);
+  const pr = Scenery.press, PW = [[-.21, .10, .17, .62], [-.21, -.05, .16, .62], [.21, .10, .17, .62], [.21, -.05, .16, .62], [0, .06, .62, .30]];
   function streaked() {
-    feet.visible = manShade.visible; if (feet.visible) { feet.position.set(manShade.position.x, manShade.position.y - .03, manShade.position.z); feet.rotation.y = man.rotation.y; }
+    if (Scenery.pressing()) { const on = manShade.visible, c = Math.cos(man.rotation.y), n = Math.sin(man.rotation.y), b = ballM.position; PW.forEach(([x, z, r, k], i) => pr[i].set(manShade.position.x + x * c + z * n, manShade.position.z - x * n + z * c, r, on ? k : 0));
+      pr[5].set(b.x, b.z, .045, ballM.visible && scene3 && b.y - scene3.height(b.x, b.z) < .06 ? .75 : 0); if (!mo.part.caddie || !mo.part.caddie.rests) pr[6].w = pr[7].w = 0; else mo.part.caddie.rests(pr[6], pr[7]); }
     if (Real.tv) return; const t = performance.now(), k = Math.min(1.5, 16.7 / Math.max(1, t - st)), fly = G.phase === 'flight' && ballM.visible && !G.club.putt && t - st < 90; st = t; if (fx) fx.blur = fly ? ballM.position : null; sv.copy(ballM.position).sub(sb).sub(cam.position).add(sc); sb.copy(ballM.position); sc.copy(cam.position);
     const s = ballM.scale.x, l = sv.length() * k * .5; smear.visible = fly && l > .0214 * s * .8 && l < 6; if (smear.visible) { smear.position.copy(ballM.position).addScaledVector(sv, -k * .25); smear.scale.set(s * .86, s * .86, l / .0428 + s * .5); smear.lookAt(ballM.position); }
   }

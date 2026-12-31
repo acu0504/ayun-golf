@@ -115,5 +115,6 @@ Moments.part('caddie', (K, api) => {
     if (!idle && !at.nap) { const b = flying && live ? live : G.ball, c = Math.floor(clock / 3.1) % 4 === 2 && !awake; c ? look(o, cam.position.x, cam.position.y, cam.position.z, dt) : look(o, b.x, (b.y || 0) + .02, b.z, dt); } else { gaze.y *= 1 - Math.min(1, dt * 5); gaze.p *= 1 - Math.min(1, dt * 5); }
     put(o, dt, s);
   };
+  P.rests = (a, b) => { const on = !!(cat && cat.root.visible && dull.visible && (!act || !act.up)); if (!on) return a.w = b.w = 0; const x = at.x, z = at.z, f = Math.sin(at.yaw), g = Math.cos(at.yaw); a.set(x - f * .05 * S, z - g * .05 * S, .30 * S, .62); b.set(x + f * .10 * S, z + g * .10 * S, .17 * S, .55); };
   P.state = () => ({ on: at.on, act: act && act.m, home, at, thief: !!thief, id }); return P;
 });
