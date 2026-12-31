@@ -30,7 +30,7 @@
   const shape = () => { if (!ratio) for (const [q, r] of SHAPES) document.querySelectorAll(q).forEach(e => { const w = e.clientWidth; if (w) { const h = Math.round(w / (typeof r === 'function' ? r() : r)) + 'px'; if (e.style.height !== h) e.style.height = h; } }); };
   let due = 0; const soon = () => { if (!due) due = requestAnimationFrame(() => { due = 0; mark(); shape(); }); };
   const redo = s => { if (s.dataset.old) return; s.dataset.old = 1; const t = fix(s.textContent); if (t !== s.textContent) s.textContent = t; };
-  const sheets = [...document.querySelectorAll('link[rel=stylesheet][href*="css/"]')].filter(l => /css\/(game|duel)/.test(l.href));
+  const sheets = [...document.querySelectorAll('link[rel=stylesheet][href*="css/"]')].filter(l => /css\/(game|duel|glass|home)/.test(l.href));
   sheets.forEach(async l => { try { const t = await (await fetch(l.href)).text(), s = document.createElement('style'); s.dataset.old = 1; s.textContent = (inset ? '' : 'dialog{position:fixed;top:0;bottom:0}') + (fix(t) + (gap ? '' : '.btn>svg,.more button>svg,#courses em>svg{margin-right:7px}')).replace(/url\((['"]?)(?!data:|\/|https?:)([^)'"]+)\1\)/g, (m, q, u) => `url(${new URL(u, l.href)})`); l.replaceWith(s); soon(); } catch (e) { } });
   new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.nodeName === 'STYLE') redo(n); soon(); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   addEventListener('resize', soon); addEventListener('DOMContentLoaded', soon);

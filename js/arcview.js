@@ -16,14 +16,16 @@ const ArcView = (() => {
     if (!W) return; g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     if (v.cam) return camera();
     const G = geo(), top = v.putt ? Math.max(30, (v.target || 25) * 1.7) : v.target || 250, tol = v.putt ? 5 : 9;
-    arc(G, -115, top, 0); g.strokeStyle = 'rgba(200,240,122,.17)'; g.lineWidth = G.R * tol / 40; g.stroke();
+    arc(G, -115, top, 0); g.strokeStyle = 'rgba(176,255,212,.2)'; g.lineWidth = G.R * tol / 40; g.stroke();
     arc(G, -115, top, 0); g.strokeStyle = 'rgba(255,253,246,.55)'; g.setLineDash([2, 8]); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
-    if (v.target) { const a = at(v.target, -13, G), b = at(v.target, 13, G); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = '#fffdf6'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fffdf6'; g.font = '700 13px Archivo,sans-serif'; g.textAlign = 'center'; const c = at(v.target, v.putt ? -30 : 20, G); g.textAlign = v.putt ? 'center' : v.left ? 'right' : 'left'; g.fillText(v.putt ? 'Back to here' : 'Top', c[0], c[1] + 4); }
+    if (v.target) { const a = at(v.target, -13, G), b = at(v.target, 13, G); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = '#fffdf6'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fffdf6'; g.font = '700 13px Archivo,sans-serif'; g.textAlign = 'center'; const c = at(v.target, v.putt ? -30 : 20, G); g.textAlign = v.left ? 'right' : 'left'; const w = g.measureText('Top').width; g.fillText(v.putt ? 'Back to here' : 'Top', v.putt ? G.cx + G.R * (v.left ? -.3 : .3) : v.left ? Math.max(w + 2, c[0]) : Math.min(W - w - 2, c[0]), c[1] + 4); }
+    if (!v.putt && !(v.last && v.trail.length < 2)) { g.font = `650 ${clamp(G.R * .15, 11, 15)}px Archivo,sans-serif`; g.fillStyle = 'rgba(230,245,235,.85)'; const e = G.R * .36, y = G.cy + G.R * 1.2, m = v.left ? 1 : -1; g.textAlign = 'center'; if (y + 3 < H) { g.fillText('Back', G.cx + m * e * 1.7, y); g.fillText('Through', G.cx - m * e * 1.7, y); } }
     const live = v.trail.length > 1, still = !live || !v.live || Math.abs(v.live.th) < 6, face = v.face && (v.face.at || still) ? v.face : null, dial = face && face.a != null;
     // in the middle: where the club face points, or a quiet figure when nothing can tell
     if (dial) Grip.dial(g, G.cx, G.cy - G.R * .1, G.R * .5, face.a, v.left, face.at ? 'at the ball' : '');
     else {
-    g.strokeStyle = 'rgba(255,253,246,.32)'; g.lineWidth = G.R * .1; g.beginPath(); g.arc(G.cx, G.cy - G.R * .42, G.R * .08, 0, 7); g.moveTo(G.cx, G.cy - G.R * .18); g.lineTo(G.cx, G.cy + G.R * .18); g.moveTo(G.cx, G.cy + G.R * .18); g.lineTo(G.cx - G.R * .17, G.cy + G.R * .72); g.moveTo(G.cx, G.cy + G.R * .18); g.lineTo(G.cx + G.R * .17, G.cy + G.R * .72); g.stroke();
+    const F = golfer(G); g.globalAlpha = face ? .3 : .92; g.drawImage(F, G.cx - G.R, G.cy - G.R, G.R * 2, G.R * 2); g.globalAlpha = 1;
+    if (!v.live && !live && !face) { const b = at(0, 0, G); g.beginPath(); g.moveTo(G.cx, G.cy + G.R * .08); g.lineTo(b[0], b[1] - 6); g.strokeStyle = '#e9fff2'; g.lineWidth = 2.5; g.stroke(); }
     if (face) { g.fillStyle = 'rgba(255,253,246,.85)'; g.font = '600 13px Archivo,sans-serif'; g.textAlign = 'center'; g.fillText(face.pad ? 'Far handle down, buttons sideways,' : 'Top edge down, screen sideways,', G.cx, G.cy + G.R * .44); g.fillText('looking at the target', G.cx, G.cy + G.R * .44 + 17); }
     }
     if (!live && v.last) { trace(G, v.last.trace.slice(0, v.last.split), 3, 'rgba(120,205,235,.95)'); trace(G, v.last.trace.slice(v.last.split - 1), 6); }
@@ -59,6 +61,18 @@ const ArcView = (() => {
       }
     }
     g.restore();
+  }
+  /* a golfer at address, drawn once for each size. hold: where the hands are, for the club that reaches down to the ball */
+  let fig = null; function golfer(G) {
+    const s = Math.ceil(G.R * 2), k = `${s}|${D}|${v.left}`; if (!fig || fig.k !== k) {
+      const c = document.createElement('canvas'); c.width = c.height = s * D; c.k = k; fig = c; const f = c.getContext('2d'), m = v.left ? -1 : 1; f.setTransform(D * G.R * m, 0, 0, D * G.R, s * D / 2, s * D / 2); f.lineCap = f.lineJoin = 'round'; f.fillStyle = f.strokeStyle = '#d9f7e5'; f.shadowColor = 'rgba(140,255,195,.75)'; f.shadowBlur = 9 * D;
+      const limb = (w, ...q) => { f.lineWidth = w; f.beginPath(); q.forEach(p => f.lineTo(...p)); f.stroke(); };
+      f.beginPath();
+      f.moveTo(-.17, -.4); f.quadraticCurveTo(0, -.47, .17, -.4); f.lineTo(.115, .1); f.lineTo(-.115, .1); f.closePath(); f.fill(); f.lineWidth = .05; f.stroke();
+      limb(.125, [-.075, .1], [-.13, .4], [-.17, .72]); limb(.125, [.075, .1], [.13, .4], [.17, .72]); limb(.07, [-.18, .75], [-.25, .765]); limb(.07, [.18, .75], [.25, .765]);
+      limb(.085, [-.17, -.36], [-.15, -.12], [0, .08]); limb(.085, [.17, -.36], [.15, -.12], [0, .08]);
+      f.shadowBlur = 0; f.beginPath(); f.arc(0, -.6, .115, 0, 7); f.fill(); f.beginPath(); f.moveTo(-.12, -.63); f.quadraticCurveTo(0, -.8, .12, -.63); f.lineTo(.2, -.61); f.lineTo(.12, -.6); f.closePath(); f.fillStyle = '#8fe9b8'; f.fill();
+    } return fig;
   }
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), camera = () => mirror(g, W, H);
   /* finger swing: drag the club head from the ball, back round the ring, then through */

@@ -60,5 +60,5 @@ window.Handicap = (() => {
   const cell = () => { const w = work(load().r), v = show(w.v); return `<button data-hc aria-label="Handicap: ${w.v == null ? 'none yet' : v}. Open">Handicap<b>${v}</b></button>`; };
   /* the best round of h holes kept for a course, for a player who finished without adding it to the leaderboard */
   const best = (c, h) => load().r.filter(r => r.h === h && r.c === c).sort((a, b) => a.n - b.n)[0] || null;
-  return { round, strip, open, cell, best, get now() { return work(load().r).v; } };
+  return { round, strip, open, cell, best, get text() { const v = work(load().r).v; return v == null ? '' : show(v); }, get now() { return work(load().r).v; } };
 })();
