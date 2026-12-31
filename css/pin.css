@@ -1,0 +1,8 @@
+/* Nearest the Pin (js/pin.js) */
+#now #bPin{grid-column:1/-1}#bPin small{font-size:14px;font-weight:600;color:var(--lime)}
+.su-b .pin-r{margin:0 0 8px;font-size:15px;line-height:1.4}
+.pin-h{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.pin-h button{min-height:56px;padding:6px 10px;border-radius:12px;background:#eef2e4;color:var(--mute);font-size:14px;line-height:1.25;text-align:left}.pin-h b{display:block;font-size:16px;font-weight:780;color:var(--ink)}.pin-h .on{background:var(--deep);color:#d5e3cb}.pin-h .on b{color:#fff}
+.fin .sum .pin-t{font-size:46px}.paper.pin tr>:last-child{width:52px}.paper.pin td{font-variant-numeric:tabular-nums}.paper.pin .x{color:#b01822}.paper.pin .n{font-weight:800}
+@media(orientation:landscape) and (max-height:560px){#now .go{grid-template-columns:repeat(3,minmax(0,1fr))}#now #bPin{grid-column:auto}#bPin small{display:none}#home #now .btn{font-size:14px;line-height:1.15;white-space:normal;padding:0 4px;gap:5px}.fin .sum .pin-t{font-size:40px}}
+@media(max-width:480px){.paper.many.pin .you td{font-size:13.5px;letter-spacing:-.02em}.paper.many.pin tr>:first-child{width:72px}.paper.many.pin tr>:last-child{width:46px}}
+@media(max-width:350px){.paper.many.pin .you td{font-size:12px}.paper.many.pin tr>:first-child{width:56px}.paper.many.pin tr>:last-child{width:38px}}
