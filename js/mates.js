@@ -156,7 +156,7 @@ const Mates = (() => {
           if (back > 0) u.go(down < 0 ? a.top * (.5 - .5 * Math.cos(Math.PI * clamp(back / a.back, 0, 1))) : a.top * Math.max(0, 1 - clamp(down / a.down, 0, 1) ** 1.7), a.left);
           if (down >= a.down) { a.hit = true; u.swing(); const b = balls.get(a.id); if (b) { b.fly = true; b.debt = clamp((now - a.recv) / 1000 + a.lag, 0, OLD); if (hit) try { hit(a.id, b.seen, b.mesh, b.trail, a); } catch (e) { console.error('mates hit', e); } } }
         }
-        const after = a.t - a.at; const hold = queue.length ? SOON : HOLD; if (after < hold) u.flow(dt, t); if (after > hold + .45) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } } }
+        const after = a.t - a.at; const hold = queue.some(q => !q.pre) && all.size > 2 ? .3 : queue.length ? SOON : HOLD; /* several at once: the next one doesn't wait for a long finish */ if (after < hold) u.flow(dt, t); if (after > hold + (hold < 1 ? 0 : .45)) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } } }
       }
       for (const [id, b] of balls) {
         if (!b.fly) continue; if (!b.live.done) { fly(b, dt); if (!b.live.done) continue; } b.idle += dt; if (!(act && act.id === id) && !(b.mesh.userData.zoom && b.idle < WAIT) && (b.sure && b.idle > .25 || b.live.done === 'cup' && b.idle > 1 || !all.has(id) || b.idle > WAIT)) finish(id);

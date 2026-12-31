@@ -4,7 +4,7 @@ window.Lobby = (() => {
   let X = null, stop = () => { };      // X: what main.js handed over. stop: leaves the screen that is showing now
   const COLOR = ['#d8202c', '#a87800', '#c2470f', '#156b9f'], colour = p => (X.look || COLOR)[p.i] || COLOR[p.i % COLOR.length];
   const $ = s => X.dlg.querySelector(s), esc = s => X.esc(s), chip = p => `<i class="chip" style="background:${colour(p)}"></i>`;
-  const MAX = () => Live.MAX || 4, info = id => X.info(id) || {}, level = k => k === 'free' ? FREE : (X.LEVEL[k] || {}).name || '';
+  const MAX = () => Live.MAX || 6, info = id => X.info(id) || {}, level = k => k === 'free' ? FREE : (X.LEVEL[k] || {}).name || '';
   const beep = n => { try { X.sfx && X.sfx(n); } catch (e) { } };
   const vs = v => v === 0 ? 'E' : v > 0 ? '+' + v : '\u2212' + -v, said = v => v === 0 ? 'level par' : v > 0 ? `${v} over par` : `${-v} under par`, holes = q => q.long ? 18 : 9;
   const FREE = 'Free, each player picks';

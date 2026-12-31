@@ -1,8 +1,8 @@
-/* Online matches: up to four people, each on their own device, playing the same holes at the same time. The room lives in Boss's free Realtime Database.
+/* Online matches: up to six people, each on their own device, playing the same holes at the same time. The room lives in Boss's free Realtime Database.
    A room holds the course, the nicknames, the scores and where each ball lies, nothing else, and it is cleared away after a day.
    No sign-in: a seat belongs to whoever knows its secret, a random number that never leaves the device. Every write shows the last key and leaves the next one. */
 window.Live = (() => {
-  const ON = true, HOST = 'https://truearc-1c883-default-rtdb.asia-southeast1.firebasedatabase.app', MAX = 4;      // The address is not a secret: what anyone may do is decided by the rules kept there
+  const ON = true, HOST = 'https://truearc-1c883-default-rtdb.asia-southeast1.firebasedatabase.app', MAX = 6;      // The address is not a secret: what anyone may do is decided by the rules kept there
   const test = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.LIVE_URL, home = new URL(test || HOST), shared = !!(test || ON) && location.protocol !== 'file:' && !window.claude && !!(window.crypto && crypto.subtle);
   const KEY = 'ayun.live', AWAY = 75000, BEAT = 25000, HELD = 6 * 36e5, FREE = 185000, TS = { '.sv': 'timestamp' };
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }, put = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) { } };
@@ -86,7 +86,7 @@ window.Live = (() => {
     for (let k = 0; k < 8; k++) {
       if (!d || !d.info) throw fail('none'); if (d.info.st !== 'wait') throw fail('started'); const l = list4(d.seats);
       /* an empty chair first, then one whose player left, then one that has been empty for three minutes */
-      const i = [0, 1, 2, 3].find(i => !l[i]) ?? [0, 1, 2, 3].find(i => l[i].z) ?? [0, 1, 2, 3].find(i => now() - l[i].b > FREE); if (i === undefined || i >= MAX) throw fail('full');
+      const all = Array.from({ length: MAX }, (_, i) => i), i = all.find(i => !l[i]) ?? all.find(i => l[i].z) ?? all.find(i => now() - l[i].b > FREE); if (i === undefined || i >= MAX) throw fail('full');
       let got; try { got = await claim(code, i, me, l[i] ? l[i].n + 1 : 1, called(name, i)); } catch (e) { if (!seat()) hold(code, i, me, d.info.c); throw e; }      // it may still have landed
       if (got) { hold(code, i, me, d.info.c); return room(code, i, me); } d = await read(code);      // someone was quicker: look again
     }
