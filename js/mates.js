@@ -81,7 +81,8 @@ const Mates = (() => {
         w.key = key; let x, z; if (on) { const s = m.left ? 1 : -1; x = -s * .45; z = m.man.userData.reach() + .75; } else { const [l, r] = [-.62, .62].map(x => world(x, .2)), far = q => my ? Math.hypot(q[0] - my.ball.x, q[1] - my.ball.z) : 0; x = far(l) > far(r) ? -.62 : .62; z = .2; }
         const [gx, gz] = world(x, z); w.x = gx; w.z = gz; w.yaw = on ? PI_ + (x > 0 ? .35 : -.35) : x > 0 ? -.25 : .25; const y = h(gx, gz), q = a + w.yaw, sx = Math.sin(q) * .25, sz = Math.cos(q) * .25; w.gy = y; w.ok = Math.abs(y - B.y) < .8 && !(wet && wet(gx, gz)); c.root.position.set(x, y - B.y, z); c.root.rotation.set(-Math.atan2(h(gx + sx, gz + sz) - h(gx - sx, gz - sz), .5) * .9, w.yaw, 0); c.root.scale.setScalar(S);
       }
-      c.root.visible = w.ok; if (!w.ok || !m.box.visible && m.id !== want) return; const each = busy ? 1 : d < 14 ? 2 : 6; if ((w.t += dt) && (tick + p.n) % each) return; const step = Math.min(.25, w.t); w.t = 0;
+      const gone = my && my.putt && Cats.inWay(w.x, w.z, my.eye, my.ball, pin(), my.aim, .8); c.root.visible = w.ok && !gone; if (!c.root.visible ||      // never in the way of your own putt
+         !m.box.visible && m.id !== want) return; const each = busy ? 1 : d < 14 ? 2 : 6; if ((w.t += dt) && (tick + p.n) % each) return; const step = Math.min(.25, w.t); w.t = 0;
       /* it follows its player's ball, gets up when that is hit, and jumps for joy when it drops */
       const b = balls.get(m.id), fly = b && b.fly && !b.live.done; w.up += ((fly ? 1 : 0) - w.up) * Math.min(1, step * 6); if (b && b.live.done === 'cup' && w.won !== b) { w.won = b; w.joy = 0; } if (w.joy >= 0 && (w.joy += step) > 2.4) w.joy = -1;
       const v = t + p.n * 2.3; let o = w.joy >= 0 ? w.joy < 1.26 ? Cats.leap(w.joy / .42 % 1, .28) : POSE.cheer(v) : Cats.blend(POSE.sit(v), POSE.stand(v), Cats.ss(0, 1, w.up));

@@ -165,5 +165,19 @@ diffuseColor.rgb=cc;`;
     }
     return self;
   }
-  return { build, POSES, STAND, mk, blend, walk, run, leap, SCALE, ss, cl, mix, J };
+  /* a putt must stay in sight. True if a cat at x, z would sit on the line of the putt (from the ball past the hole, and wherever the player aims) or, seen from eye, in front of the ball, the hole or that line.
+     ball, pin: { x, z }, aim: the direction, room: metres to keep free beside the line */
+  function inWay(x, z, eye, ball, pin, aim, room = .7) {
+    const L = Math.hypot(pin.x - ball.x, pin.z - ball.z), a0 = Math.atan2(pin.x - ball.x, ball.z - pin.z), far = L + 1.4; let was = 0;
+    for (const a of [a0, aim]) {
+      const fx = Math.sin(a), fz = -Math.cos(a), on = (x - ball.x) * fx + (z - ball.z) * fz, side = (x - ball.x) * -fz + (z - ball.z) * fx;
+      if (on > -.3 && on < far && (Math.abs(side) < room || was * side < 0)) return true; if (on > -.3 && on < far) was = side;
+      if (eye) for (let i = 0; i <= 6; i++) {
+        const k = L * i / 6, tx = ball.x + fx * k - eye.x, tz = ball.z + fz * k - eye.z, d2 = tx * tx + tz * tz, u = ((x - eye.x) * tx + (z - eye.z) * tz) / d2; if (u < .02 || u > 1.02) continue;
+        if (Math.abs((x - eye.x) * tz - (z - eye.z) * tx) / Math.sqrt(d2) < .34 * SCALE && (1 - u) * (eye.y - (ball.y || 0)) < .62 * SCALE) return true;
+      }
+    }
+    return false;
+  }
+  return { build, inWay, POSES, STAND, mk, blend, walk, run, leap, SCALE, ss, cl, mix, J };
 })();
