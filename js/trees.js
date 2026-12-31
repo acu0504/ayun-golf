@@ -81,11 +81,11 @@ const Trees = (() => {
     const f = LITE ? .62 : 1, big = LITE ? 1.2 : 1;
     const lumps = (base, seed, k) => (x, y, z) => { const a = Math.atan2(z, x), w = 1 + k * (Math.sin(a * 3 + seed) * .5 + Math.sin(a * 5 + seed * 2 + y * .6) * .35 + Math.sin(y * 1.7 + a * 2) * .3); return base(x / w, y, z / w); };
     return [
-      broad({ seed: 21, wide: 6.6, lo: 4.7, hi: 9.6, light: 620, step: .52, trunk: [[.02, .4, 0], [.05, 1.1, .02], [.1, 1.8, .05]], forks: 5, open: .82, up: .12, tip: .016, girth: .4, thin: .02, leafy: .03, sprigs: 1650 * f, size: .60 * big, leaf: 'broad', droop: .1, crown: lumps((x, y, z) => { const r = Math.hypot(x, z) / 6.4, roof = 9.3 - 2.9 * r * r, floor = 6.9 - 1.6 * r; return y > floor ? Math.sqrt(r * r * .75 + Math.pow(Math.max(0, (y - floor) / Math.max(.3, roof - floor)), 2)) : 1 + floor - y; }, 1, .14) }),
-      broad({ seed: 22, wide: 4.5, lo: 3.3, hi: 10, light: 640, step: .46, trunk: [[0, .5, 0], [.03, 1.3, .02], [.02, 2.1, 0], [0, 2.7, .03]], forks: 4, open: .5, up: .2, tip: .015, girth: .27, thin: .018, leafy: .028, sprigs: 1600 * f, size: .54 * big, leaf: 'broad', droop: .16, crown: lumps(ell(6.7, 4.3, 3.3), 4, .42) }),
+      broad({ seed: 21, wide: 6.6, lo: 4.7, hi: 9.6, light: 620, step: .52, trunk: [[.02, .4, 0], [.05, 1.1, .02], [.1, 1.8, .05]], forks: 5, open: .82, up: .12, tip: .016, girth: .4, thin: .02, leafy: .03, sprigs: (LITE ? 1650 : 3000) * f, size: (LITE ? .60 : .42) * big, leaf: 'broad', droop: .1, crown: lumps((x, y, z) => { const r = Math.hypot(x, z) / 6.4, roof = 9.3 - 2.9 * r * r, floor = 6.9 - 1.6 * r; return y > floor ? Math.sqrt(r * r * .75 + Math.pow(Math.max(0, (y - floor) / Math.max(.3, roof - floor)), 2)) : 1 + floor - y; }, 1, .24) }),
+      broad({ seed: 22, wide: 4.5, lo: 3.3, hi: 10, light: 640, step: .46, trunk: [[0, .5, 0], [.03, 1.3, .02], [.02, 2.1, 0], [0, 2.7, .03]], forks: 4, open: .5, up: .2, tip: .015, girth: .27, thin: .018, leafy: .028, sprigs: (LITE ? 1600 : 2900) * f, size: (LITE ? .54 : .385) * big, leaf: 'broad', droop: .16, crown: lumps(ell(6.7, 4.3, 3.3), 4, .55) }),
       palm({ seed: 23, high: 9, girth: .185, lean: .9, rings: 30, fronds: LITE ? 22 : 30, len: 4.3, width: .5, fall: 2.35, sag: 1.75, parts: LITE ? 7 : 11 }),
       broad({ seed: 24, wide: 2, lo: 1.2, hi: 11.4, light: 420, step: .42, trunk: Array.from({ length: 24 }, (_, i) => [Math.sin(i * .5) * .05, .4 + i * .44, Math.cos(i * .6) * .05]), forks: 0, open: 0, up: .05, tip: .012, girth: .23, thin: .014, leafy: .024, sprigs: 1050 * f, size: .72 * big, leaf: 'needle', droop: .35, crown: lumps((x, y, z) => Math.hypot(x, z) / Math.max(.12, 1.85 * Math.pow(Math.max(0, 1 - (y - 1.2) / 10.6), .75)), 2, .25) }),
-      broad({ seed: 25, wide: 1.6, lo: .05, hi: 1.75, light: 230, step: .2, trunk: [[0, .02, 0]], forks: 5, open: .9, up: .25, tip: .008, girth: .05, thin: .012, leafy: .016, sprigs: 420 * f, size: .36 * big, leaf: 'broad', droop: 0, crown: lumps(ell(.62, 1.42, 1.02), 3, .2) }),
+      broad({ seed: 25, wide: 1.6, lo: .05, hi: 1.75, light: 230, step: .2, trunk: [[0, .02, 0]], forks: 5, open: .9, up: .25, tip: .008, girth: .05, thin: .012, leafy: .016, sprigs: (LITE ? 420 : 700) * f, size: (LITE ? .36 : .27) * big, leaf: 'broad', droop: 0, crown: lumps(ell(.62, 1.42, 1.02), 3, .2) }),
       palm({ seed: 26, high: 4.5, girth: .36, lean: .1, rings: 14, fronds: LITE ? 30 : 42, len: 4.7, width: .44, fall: 2.3, sag: 1.5, parts: LITE ? 7 : 10 })
     ];
   }
@@ -134,7 +134,7 @@ const Trees = (() => {
         vec2 p0=vec2(vU.x,vU.z)+wv,p1=vec2(vU.y,vU.z)+wv;float fm=smoothstep(.3,.7,vF);
         ${LITE ? 'if(hs<fm)p0=p1;vec4 ca=texture2D(uA,p0),cb=texture2D(uB,p0);' : 'vec4 ca=mix(texture2D(uA,p0),texture2D(uA,p1),fm),cb=mix(texture2D(uB,p0),texture2D(uB,p1),fm);'}
         vec2 dl=dFdx(p0)*${px},dm=dFdy(p0)*${px};float ll=max(0.,.5*log2(max(max(dot(dl,dl),dot(dm,dm)),1e-6)));ca.a*=1.+.22*min(ll,5.);
-        diffuseColor.rgb*=ca.rgb*ca.rgb;diffuseColor.a=ca.a;vec3 bn=cb.xyz*2.-1.;float open_=cb.a;`)
+        diffuseColor.rgb*=ca.rgb*ca.rgb${B.own || LITE ? '' : '*vec3(.90,1.05,1.02)'};diffuseColor.a=ca.a;vec3 bn=cb.xyz*2.-1.;float open_=cb.a;`)
         .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(bn.x*vR.x+bn.z*vR.y,bn.y,-bn.x*vR.y+bn.z*vR.x,0.)).xyz);vec3 nonPerturbedNormal=normal;`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=.45+.75*open_;\n' + Y.THRU(B.own ? .5 : 1.7, 'open_*.6'));
       if (!B.own) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '');

@@ -54,7 +54,7 @@ if(mb.w>0.){vec4 q=mv*vec4(vec3(v,texture2D(d,v).r)*2.-1.,1.);vec2 e=(q.xy/q.w*.
 if(ok>.5){vec2 q=px*1.5;float a=(texture2D(o,v+q*vec2(1.,.4)).r+texture2D(o,v+q*vec2(-.4,1.)).r+texture2D(o,v+q*vec2(-1.,-.4)).r+texture2D(o,v+q*vec2(.4,-1.)).r)*.25;c*=mix(vec3(a),vec3(1.),vec3(.02,.05,.0)+.12*a);}
 c+=texture2D(b,v).rgb*k.x+texture2D(r,v).rgb*k.y;c*=k.z;
 c=film(c);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(.41667))-.055,step(.0031308,c));
-float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*g.y;c*=mix(vec3(.97,1.,1.05),vec3(1.02,1.,.975),smoothstep(.08,.7,l));
+float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*g.y*mix(.74,1.,smoothstep(.03,.36,l));c+=vec3(-.002,.0,.012)*(1.-smoothstep(.0,.30,l));c*=mix(vec3(.97,1.,1.05),vec3(1.02,1.,.975),smoothstep(.08,.7,l));
 vec2 q=v-.5;c*=1.-.2*smoothstep(.35,1.,length(q*vec2(1.15,1.)));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
     /* shade where things meet: under the golfer's feet, inside the trees, along the edge of the rough */
     const occ = mat({ d: { value: null }, ox: { value: new T.Vector2() }, pi: { value: new T.Matrix4() }, f: { value: 1 }, nf: { value: new T.Vector2() } }, `uniform sampler2D d;uniform mat4 pi;uniform float f;uniform vec2 nf,ox;
@@ -63,7 +63,7 @@ vec3 at(vec2 u,float e){vec4 p=pi*vec4(u*2.-1.,1.,1.);return p.xyz/-p.z*e;}
 void main(){vec2 v0=(floor(v/ox)+.5)*ox;float e=z(v0);if(e>420.){gl_FragColor=vec4(1.);return;}vec2 dx=vec2(ox.x,0.),dy=vec2(0.,ox.y);vec3 P=at(v0,e),x0=P-at(v0-dx,z(v0-dx)),x1=at(v0+dx,z(v0+dx))-P,y0=P-at(v0-dy,z(v0-dy)),y1=at(v0+dy,z(v0+dy))-P,X=abs(x0.z)<abs(x1.z)?x0:x1,Y=abs(y0.z)<abs(y1.z)?y0:y1;vec3 N=normalize(cross(X,Y));if(dot(N,P)>0.)N=-N;
 float R=clamp(e*.035,.28,2.4),s=clamp(R*f/e*.5,.003,.09),an=6.2832*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))),o=0.;vec2 as=vec2(pi[1][1]/pi[0][0],1.);
 for(int i=0;i<12;i++){float r=(float(i)+.6)/12.,a=an+float(i)*2.4;vec2 u=(floor((v+vec2(cos(a),sin(a))*as*s*r)/ox)+.5)*ox;vec3 D=at(u,z(u))-P;float l=length(D);o+=max(0.,dot(N,D)/max(l,.001)-.2)*smoothstep(R*1.6,R*.3,l);}
-gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(160.,420.,e))),1.);}`);
+gl_FragColor=vec4(vec3(mix(pow(clamp(1.-o/12.*2.1,0.,1.),1.25),1.,smoothstep(22.,75.,e))),1.);}`);
     const vc = new T.PerspectiveCamera(), pl = new T.Plane(), q4 = new T.Vector4(), fr = new T.Frustum(), fm = new T.Matrix4(), vp = new T.Vector3(), look = new T.Vector3(), qq = new T.Vector4();
     function reflect(scene, view) {
       const M = mirror, U = M.u; if (!S.mirror || !S.rays || !M.pools.length) { U.uMy.value.y = 0; return; }
