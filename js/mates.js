@@ -74,7 +74,7 @@ const Mates = (() => {
       const id = p && p.look && p.look.cat, c = m.cat; if (!id || m.lent) { if (c) c.root.visible = false; return; }
       if (!c) { if (tick % 2) return; const n = m.cat = PETS.pop() || Cats.build({ layers: Real.tv ? 1 : Real.touch || Real.lite ? 3 : 5, fine: !(Real.touch || Real.lite) }); n.root.rotation.order = 'YXZ'; n.root.visible = false; m.box.add(n.root); m.paw = { coat: '', key: '', y: 0, p: 0, blink: 2, up: 0, joy: -1, t: 0 }; return; }
       if (!c.mesh) { if (!c.work(Real.touch ? 2 : 3)) return; c.mesh.castShadow = false; }
-      const w = m.paw, coat = id + p.look.gold; if (w.coat !== coat) { w.coat = coat; c.wear(CatFace.coatOf(id, p.look.gold)); }
+      const w = m.paw, coat = id + p.look.gold + (p.look.wear || ''); if (w.coat !== coat) { w.coat = coat; c.wear(CatFace.coatOf(id, p.look.gold, p.look.wear)); }
       /* across the ball from a golfer who swings, else by the feet, on the side away from your own ball */
       const h = height(), B = m.box.position, a = m.box.rotation.y, on = !!(act && act.m === m) || m.stay, key = [B.x.toFixed(2), B.z.toFixed(2), a.toFixed(2), on].join(), world = (x, z) => [B.x + Math.cos(a) * x + Math.sin(a) * z, B.z - Math.sin(a) * x + Math.cos(a) * z];
       if (w.key !== key) {

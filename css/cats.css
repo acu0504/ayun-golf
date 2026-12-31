@@ -20,3 +20,15 @@
 @media(orientation:landscape) and (max-height:560px){dialog[open]:has(.su-b .cats){grid-template-rows:max-content}dialog[open]:has(.su-b .cats)>.su-h{grid-area:1/1}dialog[open]:has(.su-b .cats)>.su-f{grid-area:1/1;align-self:end}dialog[open]:has(.su-b .cats)>.su-b{grid-area:1/2}}
 /* the ball thief's Skip button, as in the other short scenes */
 #catch{position:fixed;top:0;right:0;bottom:0;left:0;z-index:8}#catch[hidden]{display:none}#catch button{position:absolute;right:max(14px,env(safe-area-inset-right));top:14px;min-height:44px;padding:0 18px;border-radius:12px;background:#0b0b0dcc;color:#fff;font:700 16px Archivo,system-ui,sans-serif}#catch button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* dressing the caddie (js/catwear.js): hat, glasses or neck, then the piece, then its colour */
+.cw-o{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-top:8px;padding:0 14px;border-radius:12px;background:#eef2e4;font-size:15px;font-weight:700;text-align:left}.cw-o b{color:var(--mute);font-size:14px}
+.cw{margin-top:6px;padding:10px;border-radius:14px;background:#f4f6ec}.cw-h{display:flex;align-items:center;margin-bottom:8px}.cw-h>i{flex:none;width:84px;height:84px;margin-right:10px}
+.cw-t{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:5px}.cw-t button{min-width:0;min-height:46px;padding:0 2px;border-radius:11px;background:#e3e9d4;font-size:14px;font-weight:700}
+.cw-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-gap:5px}.cw-g button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:68px;padding:5px 1px;border:2px solid transparent;border-radius:12px;background:#fff;font-size:12px;line-height:1.15;font-weight:700;text-align:center}
+.cw-g svg{flex:none;width:48px;height:34px;margin-bottom:3px;fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round}.cw-g button:first-child svg{stroke:currentColor;stroke-width:2.500;opacity:.55}
+.cw-t .on{background:var(--deep);color:#fff}.cw-g .on{border-color:var(--deep);background:#dfeac4}
+.cw-c{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-gap:5px;margin-top:8px}.cw-c button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;border:2px solid transparent;border-radius:12px;background:none}.cw-c i{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}.cw-c .on{border-color:var(--deep);background:#fff}
+.cw-x{min-height:44px;margin-top:8px;padding:0 14px;border-radius:11px;background:#e3e9d4;font-size:14px;font-weight:700}
+.cw button:focus,.cw-o:focus{outline:3px solid var(--red);outline-offset:2px}.cw button:focus:not(:focus-visible),.cw-o:focus:not(:focus-visible){outline:0}.tv .cw button:focus,.tv .cw-o:focus{outline:4px solid #ffe08a;outline-offset:3px;box-shadow:0 0 0 3px var(--deep)}
+.tv .cw-c{grid-template-columns:repeat(10,minmax(0,1fr))}
+@media(max-width:400px){.cw-g button{font-size:11px;letter-spacing:-.02em}.cw-t button{font-size:13px}}

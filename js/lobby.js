@@ -66,7 +66,7 @@ window.Lobby = (() => {
 
   /* ---------- the waiting room ---------- */
   /* a player as the others will see them: golfer, clothes and caddie, with their colour */
-  const figure = p => { const o = p.look && Wardrobe.unpack(p.look); return o ? `<span class="lv-d" aria-hidden="true">${Wardrobe.doll(Wardrobe.kit(o.fit, p.i, o.who), o.who)}${o.cat ? `<i>${CatFace.face(o.cat, 'calm', o.gold)}</i>` : ''}${chip(p)}</span>` : chip(p); };
+  const figure = p => { const o = p.look && Wardrobe.unpack(p.look); return o ? `<span class="lv-d" aria-hidden="true">${Wardrobe.doll(Wardrobe.kit(o.fit, p.i, o.who), o.who)}${o.cat ? `<i>${CatFace.face(o.cat, 'calm', o.gold, o.wear)}</i>` : ''}${chip(p)}</span>` : chip(p); };
 
   /* kept: what the room knew before a visit to the dressing room */
   function room(r, kept) {
