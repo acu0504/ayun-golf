@@ -13,7 +13,7 @@ Moments.part('caddie', (K, api) => {
   P.gild = v => { gold = +v || 0; }; P.quiet = v => { mute = v; if (v) hush(); }; P.mesh = () => cat && cat.mesh;
   const hide = () => { at.on = false; hush(); if (cat) cat.root.visible = false; if (dull) dull.visible = false; };
   function ready(ms) {      // made a little at a time while the first hole is on screen
-    if (!cat) { const tv = Real.tv; cat = Cats.build({ layers: tv ? 1 : Real.touch ? 5 : lite ? 6 : 11, fine: !lite }); K.root.add(cat.root); cat.root.rotation.order = 'YXZ'; dull = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false })); dull.visible = false; K.root.add(dull); } return cat.work(ms);
+    if (!cat) { const tv = Real.tv; cat = Cats.build({ layers: tv ? 1 : Real.touch ? 5 : lite ? 6 : 11, fine: !lite }); K.root.add(cat.root); cat.root.rotation.order = 'YXZ'; dull = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: Scenery.soft(), transparent: true, depthWrite: false })); { const c = dull.clone(); c.visible = true; c.position.y = .004; c.scale.set(.74, 1, .78); dull.add(c); } dull.visible = false; K.root.add(dull); } return cat.work(ms);
   }
   /* somewhere dry, level and open */
   const free = (s, x, z, y) => { if (s.surface(x, z) === 4 || s.bushes(x, z) || s.home && s.home(x, z) > 0) return false; const q = s.clear({ x, z }); return q.x === x && q.z === z && Math.abs(s.height(x, z) - y) < .7; };
