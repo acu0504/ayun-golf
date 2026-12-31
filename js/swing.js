@@ -29,6 +29,14 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     cancel(why) { this.reset(); this.on.cancel && this.on.cancel(why); }
     /* a gap in the readings, or a club that left the arc altogether, means there is nothing honest to score */
     lost() { const q = this.s.filter(x => x.t >= this.start); let far = 0; for (let i = 1; i < q.length; i++) { if (q[i].t - q[i - 1].t > .12 && q[i].t > this.top.t) return true; if (Math.abs(q[i].dev) > 72) far++; } return far > q.length * .12; }
+    /* with only a phone in the hands and no ball to hit, many people stop the swing just before the ball. It was still a swing: a fast one that came nearly all the way
+       down and then stopped. It is read where it began to brake, because after that the speed and the wrists belong to the stop and not to the shot */
+    halted(x) {
+      if (this.top.th < 45 || x.th > clamp(this.top.th * .3, 20, 45)) return false; const q = this.s.filter(y => y.t >= this.top.t); let k = 0; q.forEach((y, i) => { if (y.sp > q[k].sp) k = i; });
+      const pk = q[k].sp; if (pk < 200 || x.sp > pk * .15 || x.t - q[k].t < .03) return false; let i = k; while (i < q.length - 1 && q[i + 1].sp > pk * .6) i++;
+      if (this.lost()) { this.cancel('unread'); return true; }
+      const h = q[i]; this.hit = { t: h.t, th: h.th, dev: h.dev, sp: h.sp, face: h.face, pl: h.pl }; this.state = 'through'; const r = analyse(this); r.halted = true; this.on.impact && this.on.impact(r); return true;
+    }
     /* arms take a third of a second or more to go back. Hands that were at the ball and then suddenly at the top were misread, so no swing was made */
     leapt() { const q = this.s, m = q.findIndex(y => y.t >= this.top.t); let hi = m, lo; while (hi > 0 && q[hi - 1].th > this.top.th * .85) hi--; lo = hi; while (lo > 0 && q[lo].th > this.top.th * .25) lo--; return m < 0 || q[hi].t - q[lo].t < .14; }
     feed(x) {
@@ -52,6 +60,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
         }
       } else if (this.state === 'down') {
         if (x.th > this.max.th + 2) { this.max = x; this.state = 'back'; return; }
+        if (this.src === 'motion' && !this.putt && x.th > 0 && this.halted(x)) return;
         if (x.t - this.top.t > (this.putt ? 2.5 : 1.8)) return this.cancel('slow');
         if (x.th <= 0) {
           if (own) { const q = this.s.filter(y => y.t > x.t - .08), v = q.reduce((a, y) => a + Math.abs(y.pl || 0), 0) / q.length; if (v < 14 || v < this.top.th * 1.7) { this.state = 'address'; this.s = []; this.start = x.t; this.stir = true; return; } }      // drifted back to the ball: no stroke was made
@@ -162,7 +171,10 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
   const middle = a => { const q = [...a].sort((x, y) => x - y), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; }, slack = r => gyro(r.src) ? 1.5 : 1;
   const kind = r => r.src + (r.topTh < 100 ? ' small' : '');
   /* two practice swings teach where this player's face and strike sit */
-  function learn(cal, got, src) { const lim = 20; cal.base[src] = { face: clamp(got.reduce((a, r) => a + r.face, 0) / got.length, -lim, lim), low: clamp(got.reduce((a, r) => a + r.low, 0) / got.length, -8, 8) }; cal.habit = cal.habit || {}; for (const k of Object.keys(cal.habit)) if (k.startsWith(src)) delete cal.habit[k]; for (const r of got) (cal.habit[kind(r)] = cal.habit[kind(r)] || []).push(Math.round(met(r) * 10) / 10); }
+  function learn(cal, got, src) { const lim = src === 'motion' ? 60 : 20; cal.base[src] = { face: clamp(got.reduce((a, r) => a + r.face, 0) / got.length, -lim, lim), low: clamp(got.reduce((a, r) => a + r.low, 0) / got.length, -8, 8) }; if (src === 'motion') cal.square = got.map(r => r.face); cal.habit = cal.habit || {}; for (const k of Object.keys(cal.habit)) if (k.startsWith(src)) delete cal.habit[k]; for (const r of got) (cal.habit[kind(r)] = cal.habit[kind(r)] || []).push(Math.round(met(r) * 10) / 10); }
+  /* two practice swings are few to go by, and one odd one of them would bend every shot after it. So the first three real swings on a phone still count towards where square is:
+     the middle one of the five decides. After that it stays put, and a slice is a slice */
+  function settle(cal, r) { const l = cal.square; if (!l || r.src !== 'motion' || r.putt || r.topTh < 100 || !cal.base || !cal.base.motion) return; cal.base.motion.face = clamp(middle(l.concat(r.face)), -60, 60); l.push(r.face); if (l.length > 4) delete cal.square; }
   /* what to measure this swing against. The swing then joins the player's last five */
   function habit(cal, r) { cal.habit = cal.habit || {}; const l = cal.habit[kind(r)] = (cal.habit[kind(r)] || []).filter(Number.isFinite), now = Math.round(met(r) * 10) / 10, b = { face: 0, low: 0, ...(cal.base || {})[r.src], strike: l.length ? middle(l) : now };
     /* one hand on a controller is less steady than two on a club: a player whose swings naturally differ more gets more room, up to three times as much */
@@ -339,6 +351,8 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
       if (!this.d.putt && ((this.fits === 0 && now === 'back' && x.th > 75) || (this.fits < 2 && now === 'down' && was === 'back'))) { if (now === 'down' && this.club && this.d.top.th < 30) this.line(); else this.refit(now === 'down' ? 2 : 1); }
       if (this.d.putt && was === 'back' && now === 'down') this.line();
     }
+    /* true when the club went back on the other side of the body than this player's hand says. The axis of a swing leans up and out from the player, so one that points down was turned the other way */
+    get mirrored() { return !!this.n && V.dot(this.n, this.up) < -.25; }
     plane(n) {                                          // n points out and up from the player
       this.n = n; const c = V.dot(this.s0, n); this.c0 = Math.asin(clamp(c, -1, 1)) * DEG;
       let u = V.sub(this.s0, V.mul(n, c)); if (Math.hypot(...u) < .35) { this.s0 = this.low(n); for (const y of this.buf.concat(this.d.s)) if (y.q) y.s = qrot(y.q, this.s0); this.c0 = 0; u = this.s0; }
@@ -473,6 +487,6 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     }
   }
 
-  return { hands, reach, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, pure, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
+  return { hands, reach, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, pure, clamp, gyro, headSpeed, learn, settle, habit, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;

@@ -19,10 +19,13 @@ const Input = (() => {
   /* how long this player's controller takes to feel a buzz, in milliseconds: measured from the buzz at every beep */
   let echo = null; const GUESS = { pad: () => /Blue/.test(Pad.link) ? 45 : 15, motion: () => 30 };
   let level = null, face = null; const flat = (w, a, t, pad) => { level = level || new Swing.Level(); level.push(w, a, t, pad ? 1 : trk.gravity); if (level.u) face = Swing.facing(level.u, pad, left); };
+  let since = 0, early = -9; const EARLY = 'Too early. Hold still, then swing after the beep';
   function onMotion(e) {
     const r = e.rotationRate, a = e.accelerationIncludingGravity; if (!r || r.alpha == null || !a || a.x == null) return; seen++;
-    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; const t = clock.at(e.timeStamp / 1000); flat(w, [a.x, a.y, a.z], t, false); keep(w, [a.x, a.y, a.z], t); if (!armed || !pass(t)) return;
-    const s = trk.push(w, [a.x, a.y, a.z], t); h.hint(det.state === 'idle' ? trk.hint || 'Hold still until it beeps' : ''); if (s && det.state !== 'idle') h.live(s);
+    const k = Math.PI / 180, w = [r.alpha * k, r.beta * k, r.gamma * k]   /* alpha, beta, gamma are about x, y, z here, unlike deviceorientation */; omega = Math.hypot(...w); if (mode !== 'motion') return; const t = clock.at(e.timeStamp / 1000); flat(w, [a.x, a.y, a.z], t, false); keep(w, [a.x, a.y, a.z], t);
+    if (armed && !trk.set && det.state === 'idle' && omega > 7 && t - since > 1.2) early = t; if (!armed) { since = t; early = -9; }      // a full swing before the beep: say so, or it looks as if the game missed it
+    if (!armed || !pass(t)) { if (armed && t - early < .1) h.hint(EARLY); return; }
+    const s = trk.push(w, [a.x, a.y, a.z], t); h.hint(det.state === 'idle' ? trk.hint || (t - early < 2.5 ? EARLY : 'Hold still until it beeps') : ''); if (s && det.state !== 'idle') h.live(s);
   }
   async function motion() {
     const fail = m => Object.assign(new Error(m), { friendly: true }), inApp = 'Motion is blocked here. If you opened this inside another app, open it in Safari or Chrome instead.';
