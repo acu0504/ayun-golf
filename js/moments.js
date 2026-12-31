@@ -28,7 +28,7 @@ if(a<.004)discard;gl_FragColor=lit(k*a,a);}`), 19); bits.visible = true; let pi 
     const api = { pace: 1, kit: K, part: {}, on: () => o.ult.level !== 'off' }, lent = new Map(); const skip = () => Effects.mirror.skip = K.root.children.filter(m => m.material && (!m.material.depthTest || m.userData.flat));      // what is painted on the lens has no reflection in a lake
     /* on a phone a scene with a play() of its own is only made the first time it is needed, to save memory */
     const later = n => ({ play: (...a) => { if (!api.on()) return false; try { api.part[n] = staged(n, parts[n](K, api)); skip(); return api.part[n].play(...a); } catch (e) { console.error(n, e); api.part[n] = { broken: true }; return false; } } });
-    for (const n in parts) api.part[n] = Real.touch && lazy.has(n) ? later(n) : staged(n, parts[n](K, api));
+    for (const n in parts) { const c = K.root.children, i = c.length; api.part[n] = Real.touch && lazy.has(n) ? later(n) : staged(n, parts[n](K, api)); for (let j = i; j < c.length; j++) c[j].userData.part = n; }      // whose it is, so the shapes an ordinary shot needs can be prepared first
     skip();
     /* ---------- the other players of an online match ----------
        A scene of theirs only borrows their golfer and ball: however it ends (played out, skipped, stopped, broken), both go back as they stood. My own scenes pass straight through */
