@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://firestore.googleapis.com https://truearc-1c883-default-rtdb.asia-southeast1.firebasedatabase.app; img-src 'self' data: blob: https://acu0504.goatcounter.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="version" content="e41c35b8">
+<meta name="version" content="b51e001d">
 <meta name="referrer" content="no-referrer">
 <title>TrueArc Beta</title>
 <meta name="description" content="No club. No caddie. No excuses. Your living room just became a fairway. Now chase the perfect arc on real Malaysian golf courses.">
@@ -9,19 +9,19 @@
 <link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f19">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TrueArc"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d3b2e">
-<link rel="stylesheet" href="fonts/archivo.css?v=e41c35b8">
-<link rel="stylesheet" href="css/game.css?v=e41c35b8">
-<link rel="stylesheet" href="css/duel.css?v=e41c35b8">
-<link rel="stylesheet" href="css/cats.css?v=e41c35b8">
-<link rel="stylesheet" href="css/plan.css?v=e41c35b8">
-<link rel="stylesheet" href="css/handicap.css?v=e41c35b8">
-<link rel="stylesheet" href="css/replay.css?v=e41c35b8">
-<link rel="stylesheet" href="css/mark.css?v=e41c35b8">
-<link rel="stylesheet" href="css/champion.css?v=e41c35b8">
-<link rel="stylesheet" href="css/pin.css?v=e41c35b8">
-<link rel="stylesheet" href="css/kampung.css?v=e41c35b8">
-<link rel="stylesheet" href="css/home.css?v=e41c35b8">
-<link rel="stylesheet" href="css/glass.css?v=e41c35b8">
+<link rel="stylesheet" href="fonts/archivo.css?v=b51e001d">
+<link rel="stylesheet" href="css/game.css?v=b51e001d">
+<link rel="stylesheet" href="css/duel.css?v=b51e001d">
+<link rel="stylesheet" href="css/cats.css?v=b51e001d">
+<link rel="stylesheet" href="css/plan.css?v=b51e001d">
+<link rel="stylesheet" href="css/handicap.css?v=b51e001d">
+<link rel="stylesheet" href="css/replay.css?v=b51e001d">
+<link rel="stylesheet" href="css/mark.css?v=b51e001d">
+<link rel="stylesheet" href="css/champion.css?v=b51e001d">
+<link rel="stylesheet" href="css/pin.css?v=b51e001d">
+<link rel="stylesheet" href="css/kampung.css?v=b51e001d">
+<link rel="stylesheet" href="css/home.css?v=b51e001d">
+<link rel="stylesheet" href="css/glass.css?v=b51e001d">
 </head><body>
 <div id="whose" hidden></div>
 <canvas id="scene" aria-label="Golf course"></canvas>
@@ -65,12 +65,12 @@
 
 <dialog id="dlg"></dialog>
 <video id="cam" playsinline muted hidden></video>
-<script src="js/old.js?v=e41c35b8"></script><script src="vendor/three.min.js?v=e41c35b8"></script>
-<script src="js/swing.js?v=e41c35b8"></script><script src="js/physics.js?v=e41c35b8"></script><script src="js/worlds.js?v=e41c35b8"></script>
-<script src="js/real.js?v=e41c35b8"></script>
-<script src="js/effects.js?v=e41c35b8"></script><script src="js/scenery.js?v=e41c35b8"></script><script src="js/trees.js?v=e41c35b8"></script>
-<script src="js/buildings.js?v=e41c35b8"></script><script src="js/course3d.js?v=e41c35b8"></script><script src="js/grip.js?v=e41c35b8"></script>
-<script src="js/stances.js?v=e41c35b8"></script><script src="js/guide.js?v=e41c35b8"></script><script src="js/clubcam.js?v=e41c35b8"></script><script src="js/arcview.js?v=e41c35b8"></script><script src="js/controller.js?v=e41c35b8"></script><script src="js/feel.js?v=e41c35b8"></script><script src="js/input.js?v=e41c35b8"></script><script src="js/sounds.js?v=e41c35b8"></script><script src="js/ambience.js?v=e41c35b8"></script><script src="js/music.js?v=e41c35b8"></script><script src="js/coach.js?v=e41c35b8"></script><script src="js/ultimate.js?v=e41c35b8"></script><script src="js/moments.js?v=e41c35b8"></script><script src="js/m-shots.js?v=e41c35b8"></script><script src="js/m-drama.js?v=e41c35b8"></script><script src="js/m-fails.js?v=e41c35b8"></script><script src="js/m-party.js?v=e41c35b8"></script><script src="js/n-beast.js?v=e41c35b8"></script><script src="js/n-whirl.js?v=e41c35b8"></script><script src="js/n-monkey.js?v=e41c35b8"></script><script src="js/n-wau.js?v=e41c35b8"></script><script src="js/n-wild.js?v=e41c35b8"></script><script src="js/pair.js?v=e41c35b8"></script><script src="js/people.js?v=e41c35b8"></script><script src="js/wardrobe.js?v=e41c35b8"></script><script src="js/mates.js?v=e41c35b8"></script><script src="js/week.js?v=e41c35b8"></script><script src="js/board.js?v=e41c35b8"></script><script src="js/champion.js?v=e41c35b8"></script><script src="js/mark.js?v=e41c35b8"></script><script src="js/duel.js?v=e41c35b8"></script><script src="js/share.js?v=e41c35b8"></script><script src="js/live.js?v=e41c35b8"></script><script src="js/face.js?v=e41c35b8"></script><script src="js/lobby.js?v=e41c35b8"></script><script src="js/badges.js?v=e41c35b8"></script><script src="js/plan.js?v=e41c35b8"></script>
-<script src="js/handicap.js?v=e41c35b8"></script><script src="js/catwear.js?v=e41c35b8"></script><script src="js/catface.js?v=e41c35b8"></script><script src="js/cats.js?v=e41c35b8"></script><script src="js/caddie.js?v=e41c35b8"></script><script src="js/mp4.js?v=e41c35b8"></script><script src="js/replay.js?v=e41c35b8"></script><script src="js/still.js?v=e41c35b8"></script><script src="js/pin.js?v=e41c35b8"></script><script src="js/mini.js?v=e41c35b8"></script><script src="js/kampung.js?v=e41c35b8"></script><script src="js/main.js?v=e41c35b8"></script><script src="js/tv.js?v=e41c35b8"></script>
-<script src="count.js?v=e41c35b8" async></script>
+<script src="js/old.js?v=b51e001d"></script><script src="vendor/three.min.js?v=b51e001d"></script>
+<script src="js/swing.js?v=b51e001d"></script><script src="js/physics.js?v=b51e001d"></script><script src="js/worlds.js?v=b51e001d"></script>
+<script src="js/real.js?v=b51e001d"></script>
+<script src="js/effects.js?v=b51e001d"></script><script src="js/scenery.js?v=b51e001d"></script><script src="js/trees.js?v=b51e001d"></script>
+<script src="js/buildings.js?v=b51e001d"></script><script src="js/course3d.js?v=b51e001d"></script><script src="js/grip.js?v=b51e001d"></script>
+<script src="js/stances.js?v=b51e001d"></script><script src="js/guide.js?v=b51e001d"></script><script src="js/clubcam.js?v=b51e001d"></script><script src="js/arcview.js?v=b51e001d"></script><script src="js/controller.js?v=b51e001d"></script><script src="js/feel.js?v=b51e001d"></script><script src="js/input.js?v=b51e001d"></script><script src="js/sounds.js?v=b51e001d"></script><script src="js/ambience.js?v=b51e001d"></script><script src="js/music.js?v=b51e001d"></script><script src="js/coach.js?v=b51e001d"></script><script src="js/ultimate.js?v=b51e001d"></script><script src="js/moments.js?v=b51e001d"></script><script src="js/m-shots.js?v=b51e001d"></script><script src="js/m-drama.js?v=b51e001d"></script><script src="js/m-fails.js?v=b51e001d"></script><script src="js/m-party.js?v=b51e001d"></script><script src="js/n-beast.js?v=b51e001d"></script><script src="js/n-whirl.js?v=b51e001d"></script><script src="js/n-monkey.js?v=b51e001d"></script><script src="js/n-wau.js?v=b51e001d"></script><script src="js/n-wild.js?v=b51e001d"></script><script src="js/pair.js?v=b51e001d"></script><script src="js/people.js?v=b51e001d"></script><script src="js/wardrobe.js?v=b51e001d"></script><script src="js/mates.js?v=b51e001d"></script><script src="js/week.js?v=b51e001d"></script><script src="js/board.js?v=b51e001d"></script><script src="js/champion.js?v=b51e001d"></script><script src="js/mark.js?v=b51e001d"></script><script src="js/duel.js?v=b51e001d"></script><script src="js/share.js?v=b51e001d"></script><script src="js/live.js?v=b51e001d"></script><script src="js/face.js?v=b51e001d"></script><script src="js/lobby.js?v=b51e001d"></script><script src="js/badges.js?v=b51e001d"></script><script src="js/plan.js?v=b51e001d"></script>
+<script src="js/handicap.js?v=b51e001d"></script><script src="js/catwear.js?v=b51e001d"></script><script src="js/catface.js?v=b51e001d"></script><script src="js/cats.js?v=b51e001d"></script><script src="js/caddie.js?v=b51e001d"></script><script src="js/mp4.js?v=b51e001d"></script><script src="js/replay.js?v=b51e001d"></script><script src="js/still.js?v=b51e001d"></script><script src="js/pin.js?v=b51e001d"></script><script src="js/mini.js?v=b51e001d"></script><script src="js/kampung.js?v=b51e001d"></script><script src="js/main.js?v=b51e001d"></script><script src="js/tv.js?v=b51e001d"></script>
+<script src="count.js?v=b51e001d" async></script>
 </body></html>
