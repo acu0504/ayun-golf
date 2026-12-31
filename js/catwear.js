@@ -3,9 +3,9 @@
    CatWear.svg(outfit) draws it on the portraits of js/catface.js (64 x 64), CatWear.fit(bones, outfit, long) puts it on the 3D cat of js/cats.js. Changing a piece here changes it everywhere */
 const CatWear = (() => {
   const COLOURS = [['Red', '#c8323c'], ['Orange', '#e8752a'], ['Yellow', '#f2b92e'], ['Green', '#1f7a52'], ['Teal', '#2aa7a1'], ['Blue', '#2c62b5'], ['Purple', '#8a4fc0'], ['Pink', '#ee7fa8'], ['Black', '#33333d'], ['White', '#f4f1ea']];
-  const PIECES = { h: ['Hat', [['cap', 'Golf cap'], ['visor', 'Visor'], ['bucket', 'Bucket hat'], ['beanie', 'Beanie'], ['straw', 'Straw hat'], ['band', 'Sweatband']]], g: ['Glasses', [['sun', 'Sunglasses'], ['round', 'Round'], ['star', 'Stars'], ['sport', 'Sport']]], n: ['Neck', [['bow', 'Bow tie'], ['bandana', 'Bandana'], ['scarf', 'Scarf'], ['tie', 'Tie']]] }, KINDS = Object.keys(PIECES);
+  const PIECES = { h: ['Hat', [['cap', 'Golf cap'], ['visor', 'Visor'], ['bucket', 'Bucket hat'], ['beanie', 'Beanie'], ['straw', 'Straw hat'], ['band', 'Sweatband']]], g: ['Glasses', [['sun', 'Sunglasses'], ['round', 'Round'], ['star', 'Stars'], ['sport', 'Sport']]], n: ['Neck', [['bow', 'Bow tie'], ['bandana', 'Bandana'], ['scarf', 'Scarf'], ['tie', 'Tie']]] }, KINDS = Object.keys(PIECES), MORE = ['f', 'm', 'l'];      // three more digits, only when chosen: the coat, the mane (or a cat's stripes) and the colour of the collar. 0 is the animal's own
   /* whatever comes in (saved long ago, or from another player) goes out as an outfit that exists */
-  const read = s => { const o = {}, t = typeof s === 'string' && /^\d{6}$/.test(s) ? s : '000000'; KINDS.forEach((k, i) => { o[k] = +t[i * 2] <= PIECES[k][1].length ? +t[i * 2] : 0; o[k + 'c'] = +t[i * 2 + 1]; }); return o; }, code = o => KINDS.map(k => `${o[k] || 0}${o[k + 'c'] || 0}`).join(''), bare = s => { const o = read(s); return !KINDS.some(k => o[k]); };
+  const read = s => { const o = {}, t = typeof s === 'string' && /^\d{6}(\d{3})?$/.test(s) ? s : '000000'; KINDS.forEach((k, i) => { o[k] = +t[i * 2] <= PIECES[k][1].length ? +t[i * 2] : 0; o[k + 'c'] = +t[i * 2 + 1]; }); MORE.forEach((k, i) => { o[k] = +t[6 + i] || 0; }); return o; }, code = o => KINDS.map(k => `${o[k] || 0}${o[k + 'c'] || 0}`).join('') + (MORE.some(k => o[k]) ? MORE.map(k => o[k] || 0).join('') : ''), bare = s => { const o = read(s); return ![...KINDS, ...MORE].some(k => o[k]); };
 
   /* ---------- drawn ---------- */
   const dk=(h,t=.5)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*(1-t)).toString(16).padStart(2,'0')).join(''),lt=(h,t=.35)=>'#'+[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16);return Math.round(v+(255-v)*t).toString(16).padStart(2,'0')}).join('');
@@ -84,14 +84,14 @@ const CatWear = (() => {
       let m = on[k]; if (!o[k]) { if (m) m.visible = false; continue; } const id = PIECES[k][1][o[k] - 1][0];
       if (!m) { m = on[k] = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: k === 'g' ? .22 : .82, metalness: 0, envMapIntensity: k === 'g' ? 1.1 : .5 })); m.castShadow = k !== 'g'; m.receiveShadow = true; if (k === 'n') { m.matrixAutoUpdate = false; m.frustumCulled = false; self.mesh.add(m); } else self.bones[2].add(m); }
       const long = self.coat && self.coat.long; if (m.key !== id + o[k + 'c']) { m.key = id + o[k + 'c']; dye(m, id, COLOURS[o[k + 'c']][1]); }
-      if (k === 'h') { const q = long ? 1.07 : 1; m.scale.setScalar(HS * q); m.position.set(0, long ? -.0030 : 0, 0); } if (k === 'g') m.scale.setScalar(HS); if (k === 'n') m.long = long ? 1 : 0; m.visible = true;
+      if (k === 'h') { const q = long ? 1.07 : 1; m.scale.setScalar(HS * q); m.position.set(0, long ? -.0030 : 0, 0); } if (k === 'g') m.scale.setScalar(HS); if (k === 'n') { m.long = long ? 1 : 0; const q = self.U.uHd.value; m.off = [q.x - HP[0], q.y - HP[1], q.z - HP[2]]; } m.visible = true;
     }
     self.hold = on.n && on.n.visible ? hold : null;
   }
   const A = new T.Matrix4(), B = new T.Matrix4(), W = new T.Matrix4();
   function hold(self) {
     const m = self.on.n, inv = self.mesh.skeleton.boneInverses, a = A.multiplyMatrices(self.bones[1].matrix, inv[1]).elements, b = B.multiplyMatrices(self.bones[2].matrix, inv[2]).elements, e = m.matrix.elements; for (let i = 0; i < 16; i++) e[i] = a[i] * .55 + b[i] * .45;
-    if (m.long) { const s = 1.13; m.matrix.multiply(W.makeScale(s, s, s).setPosition(HP[0] * (1 - s), (HP[1] - .012) * (1 - s) - .003, (HP[2] - .008) * (1 - s) + .006)); } m.matrixWorldNeedsUpdate = true;
+    if (m.off) m.matrix.multiply(W.makeTranslation(...m.off)); if (m.long) { const s = 1.13; m.matrix.multiply(W.makeScale(s, s, s).setPosition(HP[0] * (1 - s), (HP[1] - .012) * (1 - s) - .003, (HP[2] - .008) * (1 - s) + .006)); } m.matrixWorldNeedsUpdate = true;
   }
 
   /* ---------- choosing ----------
@@ -100,7 +100,7 @@ const CatWear = (() => {
   const own = l => { for (const k in mine) delete mine[k]; if (l && typeof l === 'object') for (const k of CatFace.ids) if (!bare(l[k])) mine[k] = code(read(l[k])); };
   /* one piece drawn on its own, for a tile. i: which, from 0. c: which colour, or the one it comes in */
   const first = (k, i) => FIRST[PIECES[k][1][i][0]], tile = (k, i, c = first(k, i)) => `<svg viewBox="${BOX[k]}" aria-hidden="true">${ART[k][PIECES[k][1][i][0]](COLOURS[c][1])}</svg>`;
-  /* the way into the cats' dressing room (js/catroom.js) */
-  const panel = id => `<button class="cw-o" data-a="cw"><span>Dress ${CatFace.LIST[id].name}</span><b>Hat, glasses, neck</b></button>`;
-  return { COLOURS, PIECES, KINDS, read, code, bare, svg, fit, mine, own, first, tile, panel };
+  /* the way into the cats' dressing room (js/wardrobe.js) */
+  const panel = id => `<button class="cw-o" data-a="cw"><span>Dress ${CatFace.LIST[id].name}</span><b>Coat, hat, glasses, collar</b></button>`;
+  return { COLOURS, PIECES, KINDS, MORE, read, code, bare, svg, fit, mine, own, first, tile, panel };
 })();

@@ -17,6 +17,18 @@ const Sounds = (() => {
   /* where the sound really starts: some browsers leave a few hundredths of silence in front of an mp3 */
   function lead(b) { const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * .09 | 0); let top = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > top) top = v; } for (let i = 0; i < n; i++) if (Math.abs(d[i]) > top * .03) return Math.max(0, i / b.sampleRate - .001); return 0; }
   const size = c => c.b.length * 4;
+  /* the calls of the other caddies, made here in code: [seconds, pitch at t, loudness at t, how breathy, how reedy]. k runs from 0 to 1 */
+  const sw = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), MADE = {
+    whinny: [1.15, (t, k) => (980 - 520 * k + 260 * Math.sin(Math.min(1, k * 5) * 1.57)) * (1 + (.05 + .07 * k) * Math.sin(t * 72)), (t, k) => sw(k, 0, .07) * sw(k, 1, .45) * (.72 + .28 * Math.sin(t * 72)), .16, .62],
+    bark: [.62, (t, k) => { const q = t % .33; return 250 + 330 * Math.exp(-q * 9) * sw(q, 0, .02); }, (t, k) => { const q = t % .33; return sw(q, 0, .012) * Math.exp(-q * 17) * (t < .33 ? 1 : .8); }, .34, .80],
+    yip: [.55, (t, k) => { const q = t % .19; return 780 + 620 * Math.sin(Math.min(1, q / .11) * 3.1); }, (t, k) => { const q = t % .19; return sw(q, 0, .015) * sw(q, .13, .05) * (1 - .25 * k); }, .14, .60],
+    wheek: [.86, (t, k) => { const q = t % .29 / .29; return 900 + 1300 * q * q; }, (t, k) => { const q = t % .29 / .29; return sw(q, 0, .1) * sw(q, 1, .72) * (.55 + .45 * k); }, .07, .42]
+  };
+  function make(name) {
+    if (!ac) return false; if (clips[name]) return true; const [len, hz, amp, air, reed] = MADE[name], R = ac.sampleRate, n = len * R | 0, b = ac.createBuffer(1, n, R), d = b.getChannelData(0); let ph = 0, lp = 0, seed = 7;
+    for (let i = 0; i < n; i++) { const t = i / R, k = t / len; ph += hz(t, k) / R * 6.28318; let v = 0, g = 1; for (let h = 1; h < 7; h++) { v += Math.sin(ph * h + h) * g; g *= reed; } seed = seed * 16807 % 2147483647; lp += ((seed / 1073741824 - 1) - lp) * .35; d[i] = (v * (1 - air) * .30 + lp * air * 1.3) * amp(t, k); }
+    clips[name] = { b, busy: 0, at: performance.now(), from: 0, to: 0 }; return true;
+  }
   function tidy() { if (room <= ROOM) return; for (const [n, c] of Object.entries(clips).filter(([, c]) => c.fx && !c.busy).sort((a, b) => a[1].at - b[1].at)) { room -= size(c); delete clips[n]; delete asked[n]; if (room <= ROOM) return; } }
   function decode(name) {
     return asked[name] = asked[name] || (async () => {
@@ -25,7 +37,7 @@ const Sounds = (() => {
       const c = clips[name] = { b, fx: p === 'fx', busy: 0, at: performance.now(), from: at[2] ? .1 : lead(b), to: at[2] ? .1 + at[2] : 0 }; if (c.fx) { room += size(c); tidy(); } return true;
     })();
   }
-  async function need(names) { names = [].concat(names); if (!ac) return false; if (!await pack('base')) return false; if (names.some(n => !packs.base.ix[n]) && !await pack('fx')) return false; return (await Promise.all(names.map(decode))).every(Boolean); }
+  async function need(names) { names = [].concat(names); if (!ac) return false; names = names.filter(n => !(MADE[n] && make(n))); if (!names.length) return true; if (!await pack('base')) return false; if (names.some(n => !packs.base.ix[n]) && !await pack('fx')) return false; return (await Promise.all(names.map(decode))).every(Boolean); }
   async function use(ctx) { if (!ctx) return false; ac = ctx; if (!await pack('base')) return false; for (const n in packs.base.ix) if (!LATER.test(n)) await decode(n); return true; }
   function clip(name) { const c = clips[name]; if (!c) { if (ac) need(name); return null; } c.at = performance.now(); return c; }
   function play(name, o = {}) {

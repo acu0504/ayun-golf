@@ -12,6 +12,9 @@ float wideShade(){return mix(1.,getShadow(directionalShadowMap[1],directionalLig
 		#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
 		directLight.color *= receiveShadow ? wideShade() : 1.0;
 		#endif`);
+  /* leaves and hairs with soft edges: how much of a dot a leaf covers goes to the smoothing samples. three.js itself puts it back to 1 for solid things, which left every leaf jagged. Materials ask for it with defines: { A2C: '' } */
+  C.opaque_fragment = C.opaque_fragment.replace('#ifdef OPAQUE', '#if defined( OPAQUE ) && ! defined( A2C )');
+  C.alphatest_fragment = '#if defined( USE_ALPHATEST ) && defined( A2C )\ndiffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);if(diffuseColor.a<=0.)discard;\n#else\n' + C.alphatest_fragment + '\n#endif';
   /* haze: thicker with distance, warmer towards the sun */
   C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogV=mvPosition.xyz;\n#endif';
   C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform vec3 uSun;uniform float uHz;varying vec3 vFogV;\n#endif';
