@@ -48,7 +48,7 @@ const Trees = (() => {
     /* thickness comes from what a branch carries */
     const E = 2.35, tipR = o.tip; for (let i = nodes.length - 1; i >= 0; i--) { const n = nodes[i]; n.r = n.kids ? Math.pow(n.sum, 1 / E) : tipR; if (n.from >= 0) nodes[n.from].sum = (nodes[n.from].sum || 0) + Math.pow(n.r, E); }
     const big = nodes[1].r, k = o.girth / big; for (const n of nodes) n.r = Math.max(tipR * .8, n.r * (n.r > tipR * 3 ? k + (1 - k) * Math.max(0, 1 - n.r / big) * .5 : 1)); nodes[0].r = nodes[1].r * 1.12;
-    const out = p => Math.min(1, o.crown(p.x, p.y, p.z)), bark = p => { const s = .34 + .4 * Math.min(1, Math.max(0, p.y) / o.lo) - .42 * Math.max(0, Math.min(1, (p.y - o.lo) / 1.5)) * (1 - out(p) * .5), t = .62 * Math.max(.26, s + .25); return [t, t * .97, t * .93]; };
+    const out = p => Math.min(1, o.crown(p.x, p.y, p.z)), bark = p => { const s = .52 + .4 * Math.min(1, Math.max(0, p.y) / o.lo) - .42 * Math.max(0, Math.min(1, (p.y - o.lo) / 1.5)) * (1 - out(p) * .5), t = .62 * Math.max(.26, s + .25); return [t, t * .97, t * .93]; };
     const kids = nodes.map(() => []); nodes.forEach((n, i) => n.from >= 0 && kids[n.from].push(i)); const walk = (i, from) => { const pts = from >= 0 ? [nodes[from].p] : [], rad = from >= 0 ? [Math.min(nodes[from].r, nodes[i].r * 1.35)] : [];
       if (from > 0 && nodes[i].r > .07) { const f = nodes[from], up = nodes[f.from]; if (up) { pts.unshift(up.p.clone().lerp(f.p, .25)); rad.unshift(Math.min(up.r * .86, nodes[i].r * 1.5)); rad[1] = Math.min(f.r * .98, nodes[i].r * 1.45); } } /* a thick branch starts inside the trunk and swells out of it */ let j = i; for (;;) { pts.push(nodes[j].p); rad.push(nodes[j].r); const l = kids[j]; if (!l.length) break; let b = l[0]; for (const q of l) if (nodes[q].r > nodes[b].r) b = q; for (const q of l) if (q !== b) walk(q, j); j = b; }
       if (pts.length > 1 && (rad[0] > o.thin || pts.length > 5)) g.tube(pts, rad, rad[0] > .16 ? 9 : rad[0] > .05 ? 5 : 3, bark, from < 0 ? .5 : 0); }; walk(0, -1);
@@ -57,7 +57,7 @@ const Trees = (() => {
     const holes = nodes.filter(n => !n.kids || n.r < o.leafy); const per = o.sprigs / holes.length;
     for (const n of holes) { const c = Math.floor(per * (n.kids ? .75 : 1.5) + R()), way = nodes[n.from] ? n.p.clone().sub(nodes[n.from].p).normalize() : v3(0, 1, 0), tone = .8 + R() * .4, warm = R();
       for (let i = 0; i < c; i++) { const d = way.clone().multiplyScalar(.75).add(v3(R() - .5, R() - .5 - o.droop, R() - .5).multiplyScalar(1.7)).normalize(), size = o.size * (.7 + R() * .6);
-        g.sprig(n.p.clone().addScaledVector(d, -size * .12), d, size, o.leaf, p => { const e = out(p), h = Math.max(0, Math.min(1, (p.y - o.lo) / (o.hi - o.lo))), q = (.13 + .87 * e * e * (.42 + .58 * h)) * tone; return [q * (.93 + warm * .2), q * .92, q * (.8 + .15 * (1 - warm))]; }, norm); } }
+        g.sprig(n.p.clone().addScaledVector(d, -size * .12), d, size, o.leaf, p => { const e = out(p), h = Math.max(0, Math.min(1, (p.y - o.lo) / (o.hi - o.lo))), q = (LITE ? .13 + .87 * e * e * (.42 + .58 * h) : .20 + .80 * e * e * (.50 + .50 * h)) * tone; return [q * (.93 + warm * .2), q * .92, q * (.8 + .15 * (1 - warm))]; }, norm); } }
     return g.done();
   }
 
@@ -81,8 +81,8 @@ const Trees = (() => {
     const f = LITE ? .62 : 1, big = LITE ? 1.2 : 1;
     const lumps = (base, seed, k) => (x, y, z) => { const a = Math.atan2(z, x), w = 1 + k * (Math.sin(a * 3 + seed) * .5 + Math.sin(a * 5 + seed * 2 + y * .6) * .35 + Math.sin(y * 1.7 + a * 2) * .3); return base(x / w, y, z / w); };
     return [
-      broad({ seed: 21, wide: 6.6, lo: 4.7, hi: 9.6, light: 620, step: .52, trunk: [[.02, .4, 0], [.05, 1.1, .02], [.1, 1.8, .05]], forks: 5, open: .82, up: .12, tip: .016, girth: .4, thin: .02, leafy: .03, sprigs: (LITE ? 1650 : 3000) * f, size: (LITE ? .60 : .42) * big, leaf: 'broad', droop: .1, crown: lumps((x, y, z) => { const r = Math.hypot(x, z) / 6.4, roof = 9.3 - 2.9 * r * r, floor = 6.9 - 1.6 * r; return y > floor ? Math.sqrt(r * r * .75 + Math.pow(Math.max(0, (y - floor) / Math.max(.3, roof - floor)), 2)) : 1 + floor - y; }, 1, .24) }),
-      broad({ seed: 22, wide: 4.5, lo: 3.3, hi: 10, light: 640, step: .46, trunk: [[0, .5, 0], [.03, 1.3, .02], [.02, 2.1, 0], [0, 2.7, .03]], forks: 4, open: .5, up: .2, tip: .015, girth: .27, thin: .018, leafy: .028, sprigs: (LITE ? 1600 : 2900) * f, size: (LITE ? .54 : .385) * big, leaf: 'broad', droop: .16, crown: lumps(ell(6.7, 4.3, 3.3), 4, .55) }),
+      broad({ seed: 21, wide: 6.6, lo: 4.7, hi: 9.6, light: 620, step: .52, trunk: [[.02, .4, 0], [.05, 1.1, .02], [.1, 1.8, .05]], forks: 5, open: .82, up: .12, tip: .016, girth: .4, thin: .02, leafy: .03, sprigs: (LITE ? 1650 : 4300) * f, size: (LITE ? .60 : .34) * big, leaf: 'broad', droop: .1, crown: lumps((x, y, z) => { const r = Math.hypot(x, z) / 6.4, roof = 9.3 - 2.9 * r * r, floor = 6.9 - 1.6 * r; return y > floor ? Math.sqrt(r * r * .75 + Math.pow(Math.max(0, (y - floor) / Math.max(.3, roof - floor)), 2)) : 1 + floor - y; }, 1, .24) }),
+      broad({ seed: 22, wide: 4.5, lo: 3.3, hi: 10, light: 640, step: .46, trunk: [[0, .5, 0], [.03, 1.3, .02], [.02, 2.1, 0], [0, 2.7, .03]], forks: 4, open: .5, up: .2, tip: .015, girth: .27, thin: .018, leafy: .028, sprigs: (LITE ? 1600 : 4100) * f, size: (LITE ? .54 : .31) * big, leaf: 'broad', droop: .16, crown: lumps(ell(6.7, 4.3, 3.3), 4, .55) }),
       palm({ seed: 23, high: 9, girth: .185, lean: .9, rings: 30, fronds: LITE ? 22 : 30, len: 4.3, width: .5, fall: 2.35, sag: 1.75, parts: LITE ? 7 : 11 }),
       broad({ seed: 24, wide: 2, lo: 1.2, hi: 11.4, light: 420, step: .42, trunk: Array.from({ length: 24 }, (_, i) => [Math.sin(i * .5) * .05, .4 + i * .44, Math.cos(i * .6) * .05]), forks: 0, open: 0, up: .05, tip: .012, girth: .23, thin: .014, leafy: .024, sprigs: 1050 * f, size: .72 * big, leaf: 'needle', droop: .35, crown: lumps((x, y, z) => Math.hypot(x, z) / Math.max(.12, 1.85 * Math.pow(Math.max(0, 1 - (y - 1.2) / 10.6), .75)), 2, .25) }),
       broad({ seed: 25, wide: 1.6, lo: .05, hi: 1.75, light: 230, step: .2, trunk: [[0, .02, 0]], forks: 5, open: .9, up: .25, tip: .008, girth: .05, thin: .012, leafy: .016, sprigs: (LITE ? 420 : 700) * f, size: (LITE ? .36 : .27) * big, leaf: 'broad', droop: 0, crown: lumps(ell(.62, 1.42, 1.02), 3, .2) }),
@@ -133,7 +133,7 @@ const Trees = (() => {
         float hs=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));${NEAR > 0 ? `if(vD<${NEAR}.+3.&&hs>(vD-${NEAR}.)/3.)discard;` : ''}
         vec2 p0=vec2(vU.x,vU.z)+wv,p1=vec2(vU.y,vU.z)+wv;float fm=smoothstep(.3,.7,vF);
         ${LITE ? 'if(hs<fm)p0=p1;vec4 ca=texture2D(uA,p0),cb=texture2D(uB,p0);' : 'vec4 ca=mix(texture2D(uA,p0),texture2D(uA,p1),fm),cb=mix(texture2D(uB,p0),texture2D(uB,p1),fm);'}
-        vec2 dl=dFdx(p0)*${px},dm=dFdy(p0)*${px};float ll=max(0.,.5*log2(max(max(dot(dl,dl),dot(dm,dm)),1e-6)));ca.a*=1.+.22*min(ll,5.);
+        vec2 dl=dFdx(p0)*${px},dm=dFdy(p0)*${px};float ll=max(0.,.5*log2(max(max(dot(dl,dl),dot(dm,dm)),1e-6)));ca.a*=1.+${LITE ? '.22' : '.11'}*min(ll,5.);
         diffuseColor.rgb*=ca.rgb*ca.rgb${B.own || LITE ? '' : '*vec3(.90,1.05,1.02)'};diffuseColor.a=ca.a;vec3 bn=cb.xyz*2.-1.;float open_=cb.a;`)
         .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(bn.x*vR.x+bn.z*vR.y,bn.y,-bn.x*vR.y+bn.z*vR.x,0.)).xyz);vec3 nonPerturbedNormal=normal;`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=.45+.75*open_;\n' + Y.THRU(B.own ? .5 : 1.7, 'open_*.6'));

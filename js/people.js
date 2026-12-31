@@ -96,6 +96,7 @@ if(zn==0){if(cuff>0.){vec3 a=vec3(abs(vB.x),vB.yz)-armO;float al=dot(a,armD),f=l
 if(vB.z>0.&&(pt==0||pt==4||pt==12||pt==14||pt==15)){vec2 c=(vB.xy-vec2(.088,neckY-.15))/.0115;float r=length(c),f=length(fwidth(vB))/.0115;if(r<1.6){float g=1.-smoothstep(.15,.15+f,abs(r-.85));g*=1.-step(c.x,.9)*step(-.05,c.x)*step(c.y,-.35);g=max(g,1.-smoothstep(.2,.2+f,length(c-vec2(.5,-.8))));top=mix(top,k2,g*(1.-smoothstep(.5,1.6,f)));}}
 if(knit>.5){float f=length(fwidth(vB));vec2 g=vec2(vB.x+vB.z*.6,vB.y)*620.;top*=1.+(vn(g)+vn(g*vec2(.23,.31))-1.)*.2*(1.-smoothstep(.0008,.004,f));}}}
 if(q.g>.02){float m=weave(pl,vB,1);leg=mix(k1,mix(k3,k5,third),m);}vec3 k=(top*q.r+leg*q.g+k2*q.b)/max(.02,q.r+q.g+q.b);diffuseColor.rgb=mix(diffuseColor.rgb,k*.84*pow(diffuseColor.g/.42,1.35),w);}
+if(w<.98){float sl=dot(diffuseColor.rgb,vec3(.3,.6,.1)),pr=vn(vMapUv*900.)*.6+vn(vMapUv*2100.)*.4,sk=smoothstep(.0,.12,diffuseColor.r-diffuseColor.b)*(1.-w);diffuseColor.rgb=mix(diffuseColor.rgb,(sl+(diffuseColor.rgb-sl)*.80)*(.93+.14*pr),sk);}
 else if(isHead<.5&&vMapUv.x>shoeR.x&&vMapUv.y>shoeR.y&&vMapUv.x<shoeR.x+shoeR.z&&vMapUv.y<shoeR.y+shoeR.w){float hi=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),lo=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)),st=smoothstep(.35,.7,(hi-lo)/max(hi,.001))*smoothstep(.02,.06,hi);diffuseColor.rgb=mix(kShoe*clamp(hi*1.25,.03,1.),k2*min(1.,hi*2.4),st);}}`;
   const TRIM = `varying vec3 vB;
 `, CUT = `#include <begin_vertex>
