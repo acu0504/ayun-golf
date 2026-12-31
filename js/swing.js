@@ -130,7 +130,7 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     };
     let score = Math.round(parts.plane * .42 + parts.match * .2 + parts.tempo * .26 + parts.release * .12);
     /* the score can never be better than the arc that is drawn, going back as well as coming down */
-    if (gyro(src)) { let q = 0, far = 0; for (const x of curve(back, 60).concat(curve(down, 60))) { q += x[1] * x[1]; far = Math.max(far, Math.abs(x[1])); } q = Math.sqrt(q / 120); score = Math.min(score, Math.round(30 + 70 * Math.min(fall(q, p.free * 1.3 * tight, p.bad * 1.1 * tight), fall(far, p.free * 2.6 * tight, p.bad * 2.2 * tight)) / 100)); }
+    let sway = null; if (gyro(src)) { let q = 0, far = 0; for (const x of curve(back, 60).concat(curve(down, 60))) { q += x[1] * x[1]; far = Math.max(far, Math.abs(x[1])); } q = Math.sqrt(q / 120); sway = [q, far]; score = Math.min(score, Math.round(30 + 70 * Math.min(fall(q, p.free * 1.3 * tight, p.bad * 1.1 * tight), fall(far, p.free * 2.6 * tight, p.bad * 2.2 * tight)) / 100)); }
     // path: is the club still moving outward (+) or cutting inward (-) through the last 40 degrees?
     const hand = d.left ? -1 : 1, d40 = at(down, Math.min(40, top.th * .5));
     let path = d40 == null ? 0 : Math.atan((hit.dev - d40) / Math.min(40, top.th * .5)) * 57.3 * .6 * hand;
@@ -141,12 +141,20 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     if (real) { let hole = 0; for (let i = 1; i < down.length - 1; i++) { const g = (down[i].t - down[i - 1].t) * (down[i].sp + down[i - 1].sp) / 2; if (down[i].t - down[i - 1].t > .03) hole += g; } const sure = clamp(1.2 - hole / 60, .1, 1); face *= sure; path *= sure; low *= sure; }
     if (!measured) { path = clamp(path, -10, 10); face = clamp(hand * (-hit.dev * .5 + (ratio < 2 && !putt ? 3 : 0)), -10, 10); }
     const up = curve(back, 40), r = {
-      src, putt, score, parts, ratio, bt, dt, topTh: top.th, rms, over, worst: { th: worst.th, dev: worst.dev }, release,
+      src, putt, score, parts, ratio, bt, dt, topTh: top.th, rms, over, sway, worst: { th: worst.th, dev: worst.dev }, release,
       rate: hit.pl == null ? null : Math.max(...last.map(x => even(x, putt ? 'pl' : 'sp'))), stroke: roll, clip: last.some(x => x.clip), speed: near, power: near / p.ref, path: clamp(path, -30, 30), face: clamp(face, -90, 90), low: clamp(low, -45, 45), slow: clamp(near / (top_ || 1), 0, 1), measured,
       trace: up.concat(curve(down, 40)).map(x => x.map(v => Math.round(v * 10) / 10)), split: up.length
     };
     r.tip = tip(r); if (!putt && score >= 86 && !/^Cantik/.test(r.tip[0])) r.tip = ['Good swing', 'One thing to polish: ' + r.tip[0].toLowerCase() + '. ' + r.tip[1]];
     return r;
+  }
+  /* how pure a swing was, by one hard ruler that is the same on every level: the animals of js/n-wild.js are earned with it. The score itself is not touched, and this is never better than the score */
+  function pure(r) {
+    const p = PROFILE[r.src] || PROFILE.motion, real = gyro(r.src), k = real ? .18 : .4, want = real ? 3.3 : 3, ease = real ? .25 : .1, f = r.release;
+    let n = fall(r.rms, p.free * k, p.bad * k) * .42 + fall(r.over, p.free * .8 * k, p.bad * .9 * k) * .2 + 26 * clamp(1 - (Math.abs(Math.log(r.ratio / want)) - ease * k) / (.85 * k), 0, 1) + 12 * clamp(1 - (f - .3) / (.5 * k), 0, 1);
+    if (r.sway) n = Math.min(n, 30 + .7 * Math.min(fall(r.sway[0], p.free * 1.3 * k, p.bad * 1.1 * k), fall(r.sway[1], p.free * 2.6 * k, p.bad * 2.2 * k)));
+    if (r.turn != null) { const z = slack(r), zl = z * (r.room || 1); n *= .35 + .4 * clamp(1 - (Math.abs(r.turn) - 4 * k * z) / (32 * k * z), 0, 1) + .25 * clamp(1 - (Math.abs(r.z) - 4 * k * zl) / (16 * k * zl), 0, 1); }
+    return clamp(Math.round(Math.min(n, r.score)) || 0, 0, 99);
   }
   /* A sensor can't see the ground, so how the club met the ball is worked out from its height and from when it was fastest. Everybody has their own habit there:
      hands that come back higher, a swing that slows before the ball. What counts as a miss is a swing unlike the player's own last few, never the habit itself. */
@@ -465,6 +473,6 @@ Object.assign(PROFILE.motion, { free: 8, bad: 34 });      // a phone or controll
     }
   }
 
-  return { hands, reach, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
+  return { hands, reach, curve, PROFILE, Detector, StickTracker, MotionTracker, Clock, BodyTracker, analyse, pure, clamp, gyro, headSpeed, learn, habit, grade, flight, facing, Level, strict };
 })();
 if (typeof module !== 'undefined') module.exports = Swing;
