@@ -125,7 +125,7 @@ window.Live = (() => {
     /* the last hole is in and has landed: nothing left to come back to */
     const full = () => data.v && data.v.info && my.s.length >= holes(data.v.info.l);
     function end() { if (over) return; close(); if ((get() || {}).u === me.u) put(null); fire('end'); }
-    function close() { over = true; if (src) src.close(); src = null; clearTimeout(again); clearInterval(beat); clearInterval(tick); clearInterval(pinger); for (const [t, e, f] of ears) t.removeEventListener(e, f); }
+    function close() { over = true; if (src) src.close(); src = null; clearTimeout(again); clearTimeout(asks); clearInterval(beat); clearInterval(tick); clearInterval(pinger); for (const [t, e, f] of ears) t.removeEventListener(e, f); }
     function show() { if (over) return; if (!data.v || !data.v.info) return end(); const s = list4(data.v.seats)[i]; if (!s || s.u !== me.u) return end(); const v = view(data.v, me.u, ping), own_ = v.players.find(p => p.me); if (own_ && v.s === 'play' && my.s.length > own_.scores.length) { own_.scores = [...my.s]; own_.done = my.s.length === holes(v.long); } const t = JSON.stringify(v); if (t === last) return; last = t; r.state = v; fire('change', v); }
 
     /* ---------- writing: one at a time, always the whole seat, so a repeat does no harm ---------- */
@@ -140,7 +140,7 @@ window.Live = (() => {
         const body = { [`keys/${code}/${i}`]: key, [`rooms/${code}/seats/${i}`]: { n: n + 1, u: me.u, m: my.m, j: mine.j, b: TS, r: my.r, z: my.z, g: ping, s: play ? line(my.s) : '', ...(my.v ? { v: my.v } : {}), h: play ? my.h : null, ...(rich && my.d ? { d: my.d } : {}), ...(rich && play && my.w ? { w: my.w } : {}), ...(rich && play && my.f.length ? { f: my.f.map(e => e.join(',')).join(';') } : {}) } };
         if (next) body[`rooms/${code}/info`] = { ...rest, ...(go ? { go } : {}), q: next.st === 'wait' && next.o ? next.t : 0, by: String(i) };
         const sent = body[`rooms/${code}/seats/${i}`], done = () => { bad = slow = 0; if (job) { data.v.info = { ...next, ...(next.go ? { go: now() } : {}) }; jobs.shift(); job.ok(); show(); } if (play && full() && sent.s === line(my.s) && (get() || {}).u === me.u) put(null); };
-        try { await patch(body); n++; done(); const k = n, line_ = src; setTimeout(() => { const s = data.v && list4(data.v.seats)[i]; if (!over && line_ && src === line_ && s && s.u === me.u && s.n < k) drop(); }, 7000); } catch (e) {
+        try { await patch(body); n++; done(); const k = n, line_ = src; setTimeout(() => { if (!over && line_ && src === line_ && told < k && data.v && data.v.info && data.v.info.st === 'play') ask_(); }, 1600); setTimeout(() => { const s = data.v && list4(data.v.seats)[i]; if (!over && line_ && src === line_ && s && s.u === me.u && s.n < k) drop(); }, 7000); } catch (e) {
           let d; try { d = await read(code); } catch (x) { dirty = true; await nap(Math.min(8000, 700 << slow++)); if (my.z && slow > 2) return; continue; }
           const s = d && d.info && list4(d.seats)[i]; if (!s || s.u !== me.u) { jobs.splice(0).forEach(j => j.no(fail('none'))); if (d) data.v = d; else data.v = null; end(); return; }
           data.v = d; if (s.n > n) { const landed = s.n === n + 1 && s.s === sent.s && s.z === sent.z && s.r === sent.r && (!next || d.info.st === next.st && ['c', 'k', 'l', 'v', 'o', 'e'].every(k => d.info[k] === next[k])); n = s.n; if (landed) done(); else dirty = true; show(); continue; }
@@ -171,12 +171,18 @@ window.Live = (() => {
     }
     const alive = () => { heard = Date.now(); tries = 0; if (lost) { lost = false; fire('back'); } };
     function listen() {
-      if (over) return; if (src) src.close(); const me_ = src = new EventSource(url('rooms/' + code)); heard = Date.now();
-      const took = merge => e => { if (src !== me_ || over) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } alive(); if (m && typeof m.path === 'string') { apply(m.path, m.data, merge); show(); } };
+      if (over) return; clearTimeout(asks); asks = 0; if (src) src.close(); const me_ = src = new EventSource(url('rooms/' + code)); heard = Date.now();
+      const took = merge => e => { if (src !== me_ || over) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } alive(); if (m && typeof m.path === 'string') { apply(m.path, m.data, merge); const s = data.v && list4(data.v.seats)[i]; if (s && s.u === me.u) told = s.n; show(); } };
       src.addEventListener('put', took(false)); src.addEventListener('patch', took(true)); src.addEventListener('keep-alive', () => src === me_ && alive()); for (const ev of ['cancel', 'auth_revoked']) src.addEventListener(ev, () => src === me_ && drop()); src.onerror = () => src === me_ && drop();
     }
+    /* some networks hold the stream back and hand it over in lumps: my own news should come round within a moment. If it doesn't, ask every second instead,
+       and try the stream again later. After the second time it stays with asking */
+    let told = 0, lumps = 0, asks = 0; function ask_() {
+      if (src) src.close(); src = null; clearTimeout(asks); lumps++; const since = Date.now();
+      (async function go() { if (over || src) return; try { const d = await read(code); if (over || src) return; data.v = d; alive(); show(); } catch (e) { if (!over && !src && Date.now() - heard > 9000) return drop(); } if (over || src) return; if (lumps < 2 && Date.now() - since > 30000) return listen(); asks = setTimeout(go, document.hidden ? 5000 : 1000); })();
+    }
     /* the line went dead, or the database is full: ask plainly every few seconds until it streams again */
-    function drop() { if (over) return; if (src) src.close(); src = null; if (!lost) { lost = true; fire('lost'); } clearTimeout(again); again = setTimeout(async () => { if (over) return; try { const d = await read(code); if (over) return; data.v = d; show(); } catch (e) { } if (!over) listen(); }, Math.min(8000, 600 << Math.min(4, tries++))); }
+    function drop() { if (over) return; clearTimeout(asks); asks = 0; if (src) src.close(); src = null; if (!lost) { lost = true; fire('lost'); } clearTimeout(again); again = setTimeout(async () => { if (over) return; try { const d = await read(code); if (over) return; data.v = d; show(); } catch (e) { } if (!over) listen(); }, Math.min(8000, 600 << Math.min(4, tries++))); }
     /* ping: how long the server takes to answer a tiny question, in ms, there and back. The middle one of the last three, so one hiccup doesn't count.
        The others see it with this seat's next sign of life. 0: not known */
     const took3 = []; let asking = false; async function gauge() {
@@ -184,7 +190,7 @@ window.Live = (() => {
       if (!ms) { took3.length = 0; ping = 0; return show(); } took3.push(ms); if (took3.length > 3) took3.shift(); const first = !ping; ping = [...took3].sort((x, y) => x - y)[took3.length >> 1]; if (first) push(); show();
     }
     const pinger = setInterval(gauge, 6000); ask(`rooms/${code}/info/st`).catch(() => { }).then(gauge);      // the first question only opens the line
-    const wake = () => { if (over || document.hidden) return; if (woke) woke(); push(); if (!src || Date.now() - heard > 35000) { tries = 0; drop(); } }, gone = () => { if (!over && src) drop(); };
+    const wake = () => { if (over || document.hidden) return; if (woke) woke(); push(); if (!src && !asks || Date.now() - heard > 35000) { tries = 0; drop(); } }, gone = () => { if (!over && src) drop(); };
     const ears = [[document, 'visibilitychange', wake], [window, 'online', wake], [window, 'pageshow', wake], [window, 'offline', gone]]; for (const [t, e, f] of ears) t.addEventListener(e, f);
     const beat = setInterval(() => document.hidden || push(), BEAT), tick = setInterval(() => { if (Date.now() - heard > 42000) { heard = Date.now(); drop(); } show(); }, 3000);
     last = JSON.stringify(r.state); if (data.v.info.st !== 'play' || !full()) save(); listen(); if (mine.z || old.length > was.length || now() - mine.b > 10000) push(); return r;

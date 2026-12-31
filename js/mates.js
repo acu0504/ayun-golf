@@ -1,7 +1,7 @@
 /* The other players of an online match, out on the course with you. Each one stands by their ball in their own clothes. When they hit, js/live.js brings the numbers
    of that swing, and their golfer makes it again here: the same length of backswing, the same tempo, and the ball flies with the same start in the same wind */
 const Mates = (() => {
-  const T = THREE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OLD = 15, STEP = 1 / 240, SET = .35, TOP = .06, HOLD = 3.7, SOON = 1.75, SHOW = 1.6, WAIT = 12, TRAIL = 150, FAR = 45, GONE = 220;
+  const T = THREE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OLD = 6, STEP = 1 / 240, SET = .35, TOP = .06, HOLD = 3.7, SOON = 1.75, SHOW = 1.6, WAIT = 12, TRAIL = 150, FAR = 45, GONE = 220;
 
   const PETS = [], PI_ = Math.PI;      // cats left over from the last match
 
@@ -90,8 +90,10 @@ const Mates = (() => {
     }
 
     /* ---------- a swing ---------- */
-    function play(id, v) {
-      if (dead || !Array.isArray(v) || v.length < 17 || !v.every(Number.isFinite) || !P.CLUBS[v[2]]) return false; const old = queue.findIndex(q => q.id === id); if (old >= 0) queue.splice(old, 1); const p = all.get(id); if (!p) return false; queue.push({ id, v, p, at: performance.now() }); return true;
+    /* real time: a swing comes in twice. First, with a ball that stands still, when the club goes back (pre), then the moment the ball is hit. lag: how long it was on its way, in seconds */
+    const early = v => !v[10] && !v[11] && !v[12];
+    function play(id, v, lag = 0) {
+      if (dead || !Array.isArray(v) || v.length < 17 || !v.every(Number.isFinite) || !P.CLUBS[v[2]]) return false; const old = queue.findIndex(q => q.id === id); if (old >= 0) queue.splice(old, 1); const p = all.get(id); if (!p) return false; const at = performance.now(), pre = early(v); if (!pre && act && act.pre && act.id === id && act.v[0] === v[0] && act.v[1] === v[1] && act.v[2] === v[2]) { strike(act, v, at, lag); return true; } queue.push({ id, v, p, at, pre, lag }); return true;
     }
     /* at a ball at bx, bz with a club in hand, ready to hit along aim. What comes back: where they stand, their side of the ball, and how far they had to step aside for you */
     function address(m, bx, bz, aim, c, left) {
@@ -101,21 +103,25 @@ const Mates = (() => {
     }
     function begin(q) {
       const p = all.get(q.id) || q.p, m = of(q.id), away = !!p.away, v = away ? q.v.slice() : q.v; if (away) { const e = pin(); v[3] = p.ball.x; v[4] = p.ball.z; v[5] = Math.atan2(e.x - p.ball.x, p.ball.z - e.z); } const c = P.CLUBS[v[2]], putt = !!c.putt, left = !!v[9], { x, z, ox, oz, fx, fz, rx, rz } = address(m, v[3], v[4], v[5], c, left);
-      act = { id: q.id, m, v, putt, left, t: 0, ox, oz, near: !!my && Math.hypot(v[3] - my.ball.x, v[4] - my.ball.z) < 2.5, hit: false, at: 0, done: false, top: clamp(v[6], putt ? 8 : 25, 270), back: clamp(v[7], .5, 1.4), down: clamp(v[8], .18, .5) };
+      act = { id: q.id, m, v, putt, left, t: 0, ox, oz, near: !!my && Math.hypot(v[3] - my.ball.x, v[4] - my.ball.z) < 2.5, hit: false, at: 0, done: false, top: clamp(v[6], putt ? 8 : 25, 270), pre: !!q.pre, recv: q.at, lag: q.lag || 0, back: q.pre ? .75 : .4, down: clamp(v[8], .18, .28) }; act.t = SET;      // the ball is already on its way over there: no time for a long backswing
       if (act.near) for (const o of men) if (o !== m && !balls.has(o.id)) o.home = false;
-      act.at = SET + act.back + TOP + act.down; told.id = p.id; told.name = p.name; told.color = p.color;
+      act.at = act.pre ? 1e9 : SET + act.back + TOP + act.down; told.id = p.id; told.name = p.name; told.color = p.color;
       /* the little picture looks the golfer in the face, from a bit behind the line, high enough to clear the ground */
       const h = height(), y = h(x, z), me = act.near && left !== !!my.left, along = me ? 3.7 : -1.35, out = me ? 1.7 : 4.25, cx = x + rx * out + fx * along, cz = z + rz * out + fz * along;      // somebody who faces you is seen from up the line: your own golfer would stand in the way
       let top = y + 1.3; for (let i = 1; i <= 4; i++) { const k = i / 4; top = Math.max(top, h(x + (cx - x) * k, z + (cz - z) * k) + .45); } cam.position.set(cx, top, cz); cam.lookAt(x + rx * .2, y + 1.02, z + rz * .2); cam.updateMatrixWorld(); if (q.id === want) { eyeW.position.copy(cam.position); eyeW.quaternion.copy(cam.quaternion); eyeW.updateMatrixWorld(); }
-      act.away = away; drop(q.id); if (away) { act.near = false; return; } const b = launch(p, act); b.mesh.position.set(v[3] + ox, h(v[3] + ox, v[4] + oz) + .0214, v[4] + oz); balls.set(q.id, b);
+      act.away = away; drop(q.id); if (away) act.near = false; else if (!act.pre) tee(p, act);
     }
+    function tee(p, a) { const h = height(), x = a.v[3] + a.ox, z = a.v[4] + a.oz, b = launch(p, a); b.mesh.position.set(x, h(x, z) + .0214, z); balls.set(p.id, b); }
+    const turned = a => a.top * (.5 - .5 * Math.cos(Math.PI * clamp((a.t - SET) / a.back, 0, 1)));
+    /* they hit it: down from wherever the club is now */
+    function strike(a, v, at, lag) { a.top = Math.max(a.putt ? 5 : 15, turned(a)); a.v = v; a.pre = false; a.recv = at; a.lag = lag; a.down = clamp(v[8], .15, .25); a.t = SET + a.back + TOP; a.at = a.t + a.down; if (!a.away) tee(all.get(a.id), a); }
     function launch(p, a) {
       const v = a.v, mesh = new T.Mesh(box, new T.MeshLambertMaterial({ color: p.color, emissive: p.color, emissiveIntensity: .45 })), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 3), 3)); g.setDrawRange(0, 0);
       const trail = new T.Line(g, new T.LineBasicMaterial({ color: p.color, transparent: true, opacity: .85, fog: false, toneMapped: false })); trail.frustumCulled = false; trail.visible = !a.putt;
       /* a ball far away is drawn bigger, by whoever looks at it: the big picture and the small one each get their own size */
       mesh.frustumCulled = false; mesh.onBeforeRender = (R, s, view) => { const e = view.matrixWorld.elements, q = mesh.position, r = Math.max(1, Math.hypot(e[12] - q.x, e[13] - q.y, e[14] - q.z) * (mesh.userData.zoom || (a.putt ? .16 : .24))); mesh.scale.setScalar(r); mesh.updateMatrix(); mesh.matrixWorld.copy(mesh.matrix); };      // zoom: the close call and the tiger want it bigger
       scene.add(mesh, trail); const y = height()(v[3], v[4]);
-      const live = { x: v[3], y: y + .02, z: v[4], vx: v[10], vy: v[11], vz: v[12], w: v[13], ax: v[14], ay: v[15], az: v[16], air: !a.putt, acc: 0 }, b = { id: p.id, k: v[1], k0: p.strokes || 0, px: p.ball ? p.ball.x || .001 : 0, pz: p.ball ? p.ball.z : 0, x: v[3], z: v[4], ox: a.ox, oz: a.oz, putt: a.putt, mesh, trail, n: 0, since: 0, fly: false, t: 0, idle: 0, sure: (p.strokes || 0) >= v[1] && p.strokes < v[1] + 3, live, env: env(a.putt), act: a };
+      const live = { x: v[3], y: y + .02, z: v[4], vx: v[10], vy: v[11], vz: v[12], w: v[13], ax: v[14], ay: v[15], az: v[16], air: !a.putt, acc: 0 }, b = { id: p.id, k: v[1], k0: p.strokes || 0, px: p.ball ? p.ball.x || .001 : 0, pz: p.ball ? p.ball.z : 0, x: v[3], z: v[4], ox: a.ox, oz: a.oz, putt: a.putt, mesh, trail, n: 0, since: 0, debt: 0, fly: false, t: 0, idle: 0, sure: (p.strokes || 0) >= v[1] && p.strokes < v[1] + 3, live, env: env(a.putt), act: a };
       /* the ball as you see it: beside its true line at first, when their golfer had to step aside */
       b.seen = Object.create(live, { x: { get: () => mesh.position.x }, z: { get: () => mesh.position.z } });
       const e = pin(); b.over = a.putt ? Math.max(1, Math.hypot(e.x - v[3], e.z - v[4]) * .9) : 60; return b;
@@ -125,7 +131,7 @@ const Mates = (() => {
     function state(id) { const b = balls.get(id); if (!b) return null; const m = of(id), a = b.act; return { live: b.fly ? b.seen : null, mesh: b.mesh, line: b.trail, act: a, t: b.t, from: { x: a.v[3] + a.ox, z: a.v[4] + a.oz }, man: m ? m.box : null, shade: m ? m.shade : null, left: a.left }; }
     function finish(id) { drop(id); const m = of(id); if (m && !(act && act.m === m)) m.home = false; ended(id); }
     function fly(b, dt) {
-      const q = b.live, e = pin(), hit = bump(); b.t += dt; q.acc += Math.min(dt, .1);
+      const q = b.live, e = pin(), hit = bump(), more = b.sure ? dt * 2 : Math.min(b.debt, dt * .8); b.debt -= more; dt += more; b.t += dt; q.acc += Math.min(dt, .3);      // makes up for the time the news was on its way, and hurries when theirs lies still already
       while (q.acc >= STEP && !q.done) {
         q.acc -= STEP; P.step(q, STEP, b.env); if (!b.putt && q.air && hit) hit(q, STEP);
         if (!q.air) { const r = Math.hypot(q.x - e.x, q.z - e.z), c = cup(b.id); if (r < c && Math.hypot(q.vx, q.vz) < 1.75 * (1.12 - .75 * r / c)) { q.done = 'cup'; q.x = e.x; q.z = e.z; q.y = e.y - .1; } }
@@ -140,14 +146,16 @@ const Mates = (() => {
       if (dead) return; my = s && s.ball ? s : null; tick++; const now = performance.now();
       while (queue.length && now - queue[0].at > OLD * 1000) ended(queue.shift().id);
       if (want && !act && !queue.length && !balls.size && tick % 20 === 0 && all.has(want)) { const w = of(want); if (!w || w.fail && !w.ready) { const n = cast(all.get(want), true); if (n) n.home = false; } }
-      if (!act && !(s && s.hold)) for (let i = 0; i < queue.length; i++) { const q = queue[i]; if ((of(q.id) || {}).lent) continue; const m = cast(all.get(q.id) || q.p, true); if (m && m.ready) { queue.splice(i, 1); begin(q); break; } }
+      if (!act) for (let i = 0; i < queue.length; i++) { const q = queue[i]; if ((of(q.id) || {}).lent) continue; const m = cast(all.get(q.id) || q.p, true); if (m && m.ready) { queue.splice(i, 1); begin(q); break; } }
+      if (act && act.pre && ((act.t += dt) > SET + 6 || queue.some(q => !q.pre))) { const m = act.m; act = null; m.home = m.stay = false; if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } }      // pulled out of it
       if (act) {
-        const a = act, m = a.m, u = m.man.userData; a.t += dt; const back = a.t - SET, down = back - a.back - TOP;
+        const a = act, m = a.m, u = m.man.userData; if (a.pre) u.go(turned(a), a.left); else {
+        a.t += dt; const back = a.t - SET, down = back - a.back - TOP;
         if (!a.hit) {
           if (back > 0) u.go(down < 0 ? a.top * (.5 - .5 * Math.cos(Math.PI * clamp(back / a.back, 0, 1))) : a.top * Math.max(0, 1 - clamp(down / a.down, 0, 1) ** 1.7), a.left);
-          if (down >= a.down) { a.hit = true; u.swing(); const b = balls.get(a.id); if (b) { b.fly = true; if (hit) try { hit(a.id, b.seen, b.mesh, b.trail, a); } catch (e) { console.error('mates hit', e); } } }
+          if (down >= a.down) { a.hit = true; u.swing(); const b = balls.get(a.id); if (b) { b.fly = true; b.debt = clamp((now - a.recv) / 1000 + a.lag, 0, OLD); if (hit) try { hit(a.id, b.seen, b.mesh, b.trail, a); } catch (e) { console.error('mates hit', e); } } }
         }
-        const after = a.t - a.at; const hold = queue.length ? SOON : HOLD; if (after < hold) u.flow(dt, t); if (after > hold + .45) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } }
+        const after = a.t - a.at; const hold = queue.length ? SOON : HOLD; if (after < hold) u.flow(dt, t); if (after > hold + .45) { if (a.near) for (const o of men) if (!balls.has(o.id)) o.home = false; act = null; m.home = false; m.stay = !!balls.get(a.id); if (!all.has(m.id)) { m.id = null; m.box.visible = m.shade.visible = false; } } }
       }
       for (const [id, b] of balls) {
         if (!b.fly) continue; if (!b.live.done) { fly(b, dt); if (!b.live.done) continue; } b.idle += dt; if (!(act && act.id === id) && !(b.mesh.userData.zoom && b.idle < WAIT) && (b.sure && b.idle > .25 || b.live.done === 'cup' && b.idle > 1 || !all.has(id) || b.idle > WAIT)) finish(id);
