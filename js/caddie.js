@@ -5,7 +5,7 @@ Moments.part('caddie', (K, api) => {
   const VOICE = { dobby: ['cat-meow2', 1], mylo: ['cat-meow3', 1.05], koyaa: ['cat-meow4', 1.06], koyee: ['cat-meow1', 1], becky: ['cat-meow1', .84] }, CLIPS = ['cat-chirp', 'cat-purr', 'cat-yowl', 'cat-hiss'];
   let id = 'none', gold = 0, cat = null, dull = null, made = '', now = null, from = null, fade = 1, len = .3, last = null;
   const at = { x: 0, z: 0, yaw: 0, on: false }, home = { x: 0, z: 0, yaw: 0, ok: false }, gaze = { y: 0, p: 0 }, eye = { lid: .66, low: -.8, pup: .45, blink: 2 }; let key = '', act = null, idle = null, next = 6, still = 0, clock = 0, hitT = -1, job = null, thief = null, mute = false, purr = null;
-  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, b, k) => a + wrap(b - a) * k, coat = k => { const g = k === id ? gold : 0, n = k + (g ? '+' + g : ''); if (made !== n) { made = n; cat.wear(CatFace.coatOf(k, g)); } };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, b, k) => a + wrap(b - a) * k, coat = k => { const g = k === id ? gold : 0, w = CatWear.mine[k] || '', n = k + (g ? '+' + g : '') + '.' + w; if (made !== n) { made = n; cat.wear(CatFace.coatOf(k, g, w)); } };
   const play = (n, o) => { if (mute) return null; const s = Sounds.play(n, o); if (!s) Sounds.need([n]); return s; }, meow = (who, v = .5) => { const [n, r] = VOICE[who]; play(n, { gain: v, rate: r * (.97 + .06 * Math.random()) }); }, hush = () => { if (purr) { purr.stop(.4); purr = null; } };
   /* a new pose fades in from wherever the cat is */
   const to = (f, d = .3) => { if (now) { from = last; fade = 0; len = d; } now = f; };
